@@ -131,6 +131,8 @@ insert into public.events (user_id, name, props, created_at) values
   ('62222222-2222-2222-2222-222222222222', 'alert_sent',    '{"notification_id": 9605}', now() - interval '1 hour'),
   ('63333333-3333-3333-3333-333333333333', 'listing_status_changed', '{"listing_id": 9605, "status": "visit_scheduled"}', now() - interval '1 day'),
   ('65555555-5555-5555-5555-555555555555', 'listing_outbound_clicked', '{"listing_id": 9603}', now() - interval '10 days'),
+  -- A system email is not activity: u5 stays out of retention (20261227120000).
+  ('65555555-5555-5555-5555-555555555555', 'lifecycle_email_sent', '{}', now() - interval '1 day'),
   ('6aaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'alert_clicked', '{"notification_id": 9610}', now() - interval '1 day');
 
 -- X-01 (20261119130000_x01_outcome_metric.sql): u2 only contacted a seller. Since
