@@ -100,9 +100,24 @@ class ListingEvidence(_Strict):
                    "down_payment", "installment_amount", "installment_count", "price_currency",
                    "published_price_kind", "mileage_km", "year", "trim", "engine", "equipment",
                    "tires_condition", "commercial_use", "repairs", "damage_details", "vtv_current",
-                   "documentation", "negotiable", "urgent_sale", "sale_reason"]
+                   "documentation", "negotiable", "urgent_sale", "sale_reason", "gnc"]
     quote: str = Field(min_length=1, max_length=600,
                        description="Cita literal y suficiente del aviso que respalda el dato, con su contexto y negaciones.")
+
+
+# description_facts v3 (docs/superpowers/specs/2026-11-27-por-que-a-este-precio-design.md §5.2).
+DefectType = Literal["chapa", "pintura", "mecanica", "interior", "vidrios", "cubiertas", "papeles"]
+MAX_DEFECTS = 10
+
+
+class ListingDefect(_Strict):
+    """A defect, detail or pending job the seller declares, with its own literal quote."""
+
+    type: DefectType = Field(description="chapa, pintura, mecanica, interior, vidrios, cubiertas o papeles.")
+    where: str | None = Field(max_length=120,
+                              description="Dónde, con las palabras del aviso («lateral derecho», «paragolpes»); null si no lo dice.")
+    quote: str = Field(min_length=1, max_length=600,
+                       description="Cita literal del aviso que declara el detalle, con su contexto.")
 
 
 class ListingFacts(_Strict):
@@ -144,6 +159,12 @@ class ListingFacts(_Strict):
     negotiable: bool | None = Field(default=None, description="Si declara precio negociable/conversable o fijo/no negociable.")
     urgent_sale: bool | None = Field(default=None, description="Si declara urgencia de venta, no deducir del precio.")
     sale_reason: str | None = Field(default=None, description="Motivo de venta expresado literalmente, sin inferir.")
+    # v3. Defaulted, like trim, so recordings from before the fields stay valid;
+    # json_schema() still sends them as required.
+    gnc: bool | None = Field(default=None, description="true si declara equipo de GNC; false si dice que no tiene; null si no lo dice.")
+    defects: list[ListingDefect] = Field(default_factory=list, max_length=MAX_DEFECTS,
+                                         description="Cada detalle, daño o arreglo pendiente que el vendedor declara, "
+                                                     "con su cita; vacío si no declara ninguno.")
     evidence: list[ListingEvidence] = Field(default_factory=list, max_length=60,
                                            description="Una o más citas por cada campo no null o lista no vacía.")
 

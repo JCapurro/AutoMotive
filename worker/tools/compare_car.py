@@ -51,7 +51,7 @@ import db
 from aio import run
 from db.repos import fx as fx_repo
 from normalization.description_claims import claim, grounded_values
-from normalization.description_facts import trim_page_noise
+from normalization.description_facts import VERSION, trim_page_noise
 
 # The panel's twin (20270102120000_dealer_market_ref_km.sql, web/lib/dealer-insights.ts).
 MIN_N = 5                  # comparables.min_n: under this the cascade widens, and no percentage is given
@@ -370,7 +370,7 @@ def facts_from_answer(answer: Any, title: str | None, description: str | None) -
     """The LLM answer as the claims layout, grounded in the text (no citation, no claim). Never stored."""
     text = "\n".join((title or "", trim_page_noise(description) or ""))
     values, evidence = grounded_values(answer, text)
-    return {"source": "llm", "v": 2, "claims": values, "evidence": evidence, "in_memory": True}
+    return {"source": "llm", "v": VERSION, "claims": values, "evidence": evidence, "in_memory": True}
 
 
 async def read_now(extract: Callable[[str, str], Awaitable[Any]],

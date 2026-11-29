@@ -10,3 +10,5 @@ Leés el título y la descripción de una publicación de un auto usado en Argen
 - «No acepto permuta», «sin choques», «VTV vencida» son false explícitos en los campos correspondientes. Ausencia, frases condicionales o información incierta son null. Equipamiento negado no pertenece a equipment.
 - Un comentario sobre km de cubiertas/distribución no es el kilometraje actual. Una fecha de vencimiento de VTV no prueba que esté vigente hoy.
 - Daños, services y dueño único son afirmaciones del vendedor. No calcules su efecto económico ni atribuyas causas del precio.
+- defects: un elemento por cada detalle, daño o arreglo pendiente que el vendedor declara, con type (chapa, pintura, mecanica, interior, vidrios, cubiertas o papeles), where con las palabras del aviso (null si no dice dónde) y quote, la cita literal que lo declara. «Sin detalles», «impecable» o «no tiene choques» no son defects: dejá la lista vacía. Lo que ya está reparado tampoco es un defect; va en repairs.
+- gnc: true si declara equipo de GNC, false si dice que no tiene, null si no lo menciona. Agregá su evidence como los demás campos.

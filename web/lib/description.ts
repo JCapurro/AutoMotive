@@ -29,7 +29,14 @@ const LABEL: Record<string, string> = {
   accepts_trade_in: "Permuta", negotiable: "Negociación", urgent_sale: "Venta urgente", sale_reason: "Motivo de venta",
   transmission: "Caja", fuel: "Combustible", year: "Año", mileage_km: "Kilometraje",
   cash_price: "Precio de contado", list_price: "Precio de lista", down_payment: "Anticipo", installment_amount: "Cuota",
+  // description_facts v3 (worker/normalization/description_facts.py).
+  defects: "Detalles declarados", gnc: "GNC",
 };
+const DEFECT_TYPE: Record<string, string> = {
+  chapa: "Chapa", pintura: "Pintura", mecanica: "Mecánica", interior: "Interior",
+  vidrios: "Vidrios", cubiertas: "Cubiertas", papeles: "Papeles",
+};
+export type DeclaredDefect = { type: string; label: string; where: string | null; quote: string };
 const BOOL: Record<string, [string, string]> = {
   single_owner: ["Declara ser único dueño", "Indica que tuvo más de un dueño"],
   service_history: ["Declara historial de mantenimiento", "Indica que no tiene historial de mantenimiento"],
@@ -39,11 +46,34 @@ const BOOL: Record<string, [string, string]> = {
   vtv_current: ["Declara VTV vigente", "Indica que no tiene VTV vigente"],
   accepts_trade_in: ["Acepta permuta", "No acepta permuta"],
   negotiable: ["Precio conversable", "Precio fijo"], urgent_sale: ["Declara urgencia de venta", "Declara que no tiene apuro"],
+  gnc: ["Declara equipo de GNC", "Indica que no tiene GNC"],
 };
 
-export function sellerStatements(listing: DescriptionListing): SellerStatement[] {
+/** Facts read by the LLM with the claims layout: v2, and v3 with defects and gnc. */
+export function readFacts(listing: DescriptionListing): RecordValue | null {
   const facts = record(listing.description_facts);
-  if (facts.source !== "llm" || facts.v !== 2) return [];
+  return facts.source === "llm" && typeof facts.v === "number" && facts.v >= 2 ? facts : null;
+}
+
+/** The defects the seller declares (v3), only those whose quote is in the text. */
+export function declaredDefects(listing: DescriptionListing): DeclaredDefect[] {
+  const facts = readFacts(listing);
+  const raw = facts ? record(facts.claims).defects : null;
+  if (!Array.isArray(raw)) return [];
+  const text = folded(`${listing.title ?? ""}
+${listing.description ?? ""}`);
+  return raw.map(record).flatMap((d) => {
+    const type = typeof d.type === "string" ? d.type : "";
+    const quote = typeof d.quote === "string" ? d.quote.trim() : "";
+    if (!DEFECT_TYPE[type] || !quote || !text.includes(folded(quote))) return [];
+    const where = typeof d.where === "string" && d.where.trim() ? d.where.trim() : null;
+    return [{ type, label: DEFECT_TYPE[type], where, quote }];
+  });
+}
+
+export function sellerStatements(listing: DescriptionListing): SellerStatement[] {
+  const facts = readFacts(listing);
+  if (!facts) return [];
   const claims = record(facts.claims);
   const text = folded(`${listing.title ?? ""}\n${listing.description ?? ""}`);
   const evidence = Array.isArray(facts.evidence) ? facts.evidence.map(record) : [];
@@ -61,7 +91,10 @@ export function sellerStatements(listing: DescriptionListing): SellerStatement[]
     }
     let value: string | null = null;
     if (typeof raw === "boolean" && BOOL[field]) value = BOOL[field][raw ? 0 : 1];
-    else if (field === "equipment" && Array.isArray(raw)) {
+    else if (field === "defects") {
+      const defects = declaredDefects(listing);
+      value = defects.map((d) => d.where ? `${d.label}: ${d.where}` : d.label).join(" · ") || null;
+    } else if (field === "equipment" && Array.isArray(raw)) {
       value = raw.filter((s): s is string => typeof s === "string" && quotes.some((q) => folded(q).includes(folded(s)))).join(", ") || null;
     } else if (field === "mileage_km" && typeof raw === "number") value = km(raw);
     else if (field === "year" && typeof raw === "number") value = String(raw);

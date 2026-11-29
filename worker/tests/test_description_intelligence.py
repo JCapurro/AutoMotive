@@ -18,7 +18,7 @@ from intelligence.seller_questions import seller_questions
 
 def answer(**values):
     data = {k: None for k in ListingFacts.model_fields}
-    data.update(equipment=[], evidence=[])
+    data.update(equipment=[], defects=[], evidence=[])
     data.update(values)
     return ListingFacts.model_validate(data)
 
@@ -42,7 +42,7 @@ def test_preserves_seller_claims_and_literal_evidence_round_trip():
     assert stored.claims == {"single_owner": True, "timing_belt_changed": True,
                              "engine": "1.6", "equipment": ["techo solar"], "accepts_trade_in": True}
     assert len(stored.evidence) == 5
-    assert stored.input_hash and stored.to_json()["v"] == 2
+    assert stored.input_hash and stored.to_json()["v"] == 3
 
 
 def test_rejects_missing_or_invented_evidence_and_unknown_values():
@@ -191,3 +191,49 @@ def test_cache_uses_title_description_and_analysis_version():
             await helper.refine(1, item)
             provider.extract_listing_facts.assert_awaited_once()
     asyncio.run(run())
+
+
+# description_facts v3: defects and gnc (spec 2026-11-27 §5.2)
+
+def test_v3_keeps_declared_defects_with_their_quote_and_place():
+    text = "Único detalle de chapa en el lateral derecho, sin reparar. Tren delantero a realizar."
+    facts = read(text, defects=[
+        {"type": "chapa", "where": "lateral derecho", "quote": "detalle de chapa en el lateral derecho"},
+        {"type": "mecanica", "where": "tren delantero", "quote": "Tren delantero a realizar"},
+    ])
+    stored = DescriptionFacts.from_json(facts.to_json())
+    assert stored.claims["defects"] == [
+        {"type": "chapa", "where": "lateral derecho", "quote": "detalle de chapa en el lateral derecho"},
+        {"type": "mecanica", "where": "tren delantero", "quote": "Tren delantero a realizar"},
+    ]
+    assert {"field": "defects", "quote": "Tren delantero a realizar"} in stored.evidence
+    assert stored.to_json()["v"] == 3
+
+
+def test_v3_drops_invented_or_denied_defects_and_invented_places():
+    text = "Impecable, sin detalles. No tiene choques. Sin choques, detalle de pintura en el capot."
+    facts = read(text, defects=[
+        {"type": "chapa", "where": None, "quote": "detalles"},                 # crops «sin»
+        {"type": "chapa", "where": None, "quote": "No tiene choques"},
+        {"type": "chapa", "where": "puerta", "quote": "un bollo en la puerta"},  # not in the text
+        {"type": "pintura", "where": "baúl", "quote": "detalle de pintura en el capot"},
+    ])
+    assert facts.claims["defects"] == [
+        {"type": "pintura", "where": None, "quote": "detalle de pintura en el capot"}]
+
+
+def test_v3_gnc_needs_its_quote_and_respects_an_explicit_no():
+    yes = read("Tiene GNC de 5ta generación con oblea vencida.", gnc=True,
+               evidence=[{"field": "gnc", "quote": "Tiene GNC de 5ta generación con oblea vencida"}])
+    assert yes.claims["gnc"] is True and yes.gnc is True
+    no = read("Nafta. No tiene GNC.", gnc=False, evidence=[{"field": "gnc", "quote": "No tiene GNC"}])
+    assert no.claims["gnc"] is False and no.gnc is False
+    invented = read("Nafta, único dueño.", gnc=True, evidence=[{"field": "gnc", "quote": "Nafta"}])
+    assert "gnc" not in invented.claims and invented.gnc is False
+
+
+def test_v3_reads_v2_stored_facts_without_new_fields():
+    v2 = {"source": "llm", "v": 2, "claims": {"damage_mentioned": True},
+          "evidence": [{"field": "damage_mentioned", "quote": "Tiene detalles"}]}
+    stored = DescriptionFacts.from_json(v2)
+    assert stored.claims == {"damage_mentioned": True} and "defects" not in stored.claims

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { priceContext, sellerStatements } from "./description";
+import { declaredDefects, priceContext, sellerStatements } from "./description";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SellerDescription, DescriptionPriceContext } from "../components/app/description-insights";
@@ -46,5 +46,29 @@ describe("seller description", () => {
     const price = renderToStaticMarkup(createElement(DescriptionPriceContext, { listing, refs: null, minN: 5 }));
     expect(price).toContain("Qué puede influir en el precio");
     expect(price).toContain("Faltan publicaciones comparables");
+  });
+});
+
+describe("description_facts v3", () => {
+  const v3 = {
+    title: "Gol Trend", description: "Detalles de chapa a la vista en el paragolpes. Tiene GNC. Único dueño.",
+    description_facts: { v: 3, source: "llm",
+      claims: { single_owner: true, gnc: true, defects: [
+        { type: "chapa", where: "paragolpes", quote: "Detalles de chapa a la vista en el paragolpes" },
+        { type: "pintura", where: null, quote: "un rayón en el capot" }] },
+      evidence: [{ field: "single_owner", quote: "Único dueño" }, { field: "gnc", quote: "Tiene GNC" },
+        { field: "defects", quote: "Detalles de chapa a la vista en el paragolpes" }] },
+  };
+  it("shows defects and gnc next to the v2 fields, only with a quote in the text", () => {
+    expect(declaredDefects(v3)).toEqual([
+      { type: "chapa", label: "Chapa", where: "paragolpes", quote: "Detalles de chapa a la vista en el paragolpes" }]);
+    const byField = Object.fromEntries(sellerStatements(v3).map((s) => [s.field, s]));
+    expect(byField.defects).toMatchObject({ label: "Detalles declarados", value: "Chapa: paragolpes" });
+    expect(byField.gnc).toMatchObject({ value: "Declara equipo de GNC" });
+    expect(byField.single_owner).toBeTruthy();
+  });
+  it("keeps showing v2 reads, which have no defects", () => {
+    expect(declaredDefects(listing)).toEqual([]);
+    expect(sellerStatements(listing)).toHaveLength(3);
   });
 });
