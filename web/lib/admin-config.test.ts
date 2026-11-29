@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { FAIR_VALUE_DEFAULTS, FAIR_VALUE_LABELS, FAIR_VALUE_MODES, FairValueInput, fairValueProblem } from "@/lib/admin-config";
-import { OPPORTUNITY_GATE_CONFIG_MESSAGE, TRIM_SOFT_CAP_CONFIG_MESSAGE, AdminLifecycleInput, AdminOfferInput, AdminPlanLimitsInput, configDifferences, configFieldLabel, CONFIRM_SOURCES_MESSAGE, DEALER_MARGIN_MESSAGE, LEVEL_THRESHOLDS_ORDER_MESSAGE, LIFECYCLE_KINDS, MAX_OFFER_ARS, RESCORE_EVERY_HOURS_MESSAGE, RESCORE_HOUR_MESSAGE, sameConfig, SCORE_GUARDS_ORDER_MESSAGE, SCORE_MODEL_F3_BOUNDS, SCORE_MODEL_F3_DEFAULTS, SCORE_MODEL_F3_LABELS, SCORE_MODEL_F3_MODES, SCORE_WEIGHTS_ZERO_MESSAGE, ScoreModelF3Input, scoreModelF3Problem, SourceUpdateInput, TRIAL_RESERVE_CONFIG_MESSAGE, validateConfigChange, visibleConfigRows, ZONE_NOTICE_CONFIG_MESSAGE, LANDING_HERO_CONFIG_MESSAGE, UNMET_DEMAND_CONFIG_MESSAGE, DEALER_PROGRAM_CONFIG_MESSAGE } from "@/lib/admin-config";
+import { FX_RESTATE_CONFIG_MESSAGE, OPPORTUNITY_GATE_CONFIG_MESSAGE, TRIM_SOFT_CAP_CONFIG_MESSAGE, AdminLifecycleInput, AdminOfferInput, AdminPlanLimitsInput, configDifferences, configFieldLabel, CONFIRM_SOURCES_MESSAGE, DEALER_MARGIN_MESSAGE, LEVEL_THRESHOLDS_ORDER_MESSAGE, LIFECYCLE_KINDS, MAX_OFFER_ARS, RESCORE_EVERY_HOURS_MESSAGE, RESCORE_HOUR_MESSAGE, sameConfig, SCORE_GUARDS_ORDER_MESSAGE, SCORE_MODEL_F3_BOUNDS, SCORE_MODEL_F3_DEFAULTS, SCORE_MODEL_F3_LABELS, SCORE_MODEL_F3_MODES, SCORE_WEIGHTS_ZERO_MESSAGE, ScoreModelF3Input, scoreModelF3Problem, SourceUpdateInput, TRIAL_RESERVE_CONFIG_MESSAGE, validateConfigChange, visibleConfigRows, ZONE_NOTICE_CONFIG_MESSAGE, LANDING_HERO_CONFIG_MESSAGE, UNMET_DEMAND_CONFIG_MESSAGE, DEALER_PROGRAM_CONFIG_MESSAGE } from "@/lib/admin-config";
 import { DEFAULT_PRO_OFFER } from "@/lib/pro";
 
 describe("guided config validators", () => {
@@ -531,6 +531,21 @@ describe("trim_soft_cap (trim blando)", () => {
       expect(validateConfigChange("trim_soft_cap", value, { enabled: false })).toBe(TRIM_SOFT_CAP_CONFIG_MESSAGE);
     }
     expect(configFieldLabel("trim_soft_cap", "enabled")).toBe("Otra versión no alerta (tope en «coincide»)");
+  });
+});
+
+describe("fx_restate (dólar de hoy)", () => {
+  const seeded = { enabled: false, refresh_minutes: 60, min_change_pct: 0.5, min_hours: 20, urgent_change_pct: 2, window_days: 45 };
+  it("takes the seeded row and rejects bad values", () => {
+    expect(validateConfigChange("fx_restate", seeded, seeded)).toBeNull();
+    expect(validateConfigChange("fx_restate", { enabled: true }, seeded)).toBeNull();
+    for (const value of [{}, { ...seeded, enabled: "true" }, { ...seeded, refresh_minutes: 0 }, { ...seeded, refresh_minutes: 1.5 }, { ...seeded, min_change_pct: 51 }, { ...seeded, min_change_pct: -1 }, { ...seeded, min_hours: -1 }, { ...seeded, min_hours: 721 }, { ...seeded, urgent_change_pct: 51 }, { ...seeded, window_days: 366 }, { ...seeded, window_days: "45" }]) {
+      expect(validateConfigChange("fx_restate", value, seeded)).toBe(FX_RESTATE_CONFIG_MESSAGE);
+    }
+  });
+  it("names its fields", () => {
+    expect(configFieldLabel("fx_restate", "enabled")).toBe("Dólar de hoy en los precios en pesos");
+    expect(configFieldLabel("fx_restate", "window_days")).toBe("Días de avisos vistos que se reconvierten (los activos siempre)");
   });
 });
 

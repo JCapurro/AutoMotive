@@ -126,7 +126,7 @@ async def insert_snapshot(cx: AsyncConnection, listing_id: int, row: dict[str, A
                           change_kind: str, attrs_hash: str) -> int:
     fx_rate = None
     if row.get("currency") == "ARS" and row.get("price") and row.get("price_usd"):
-        # The rate that produced the frozen price_usd.
+        # The rate that produced price_usd (the day's quote, or the one pipeline/fx_restate converted it with).
         fx_rate = round(row["price"] / row["price_usd"], 4)
     snap = await (await cx.execute(
         "INSERT INTO listing_snapshots (listing_id, price, currency, price_usd, fx_rate, "
