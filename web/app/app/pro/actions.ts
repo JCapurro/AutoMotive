@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 import { track } from "@/lib/events";
+import { IN_MOMENT_EVENTS } from "@/lib/in-moment-offer";
 import { isPlacement, isWaitlistPlan, type Placement, type WaitlistPlan } from "@/lib/pro";
 import { createClient } from "@/lib/supabase/server";
 import { TRIAL_OFFER_SURFACES, type TrialOfferSurface } from "@/lib/trial-offer";
@@ -110,4 +111,21 @@ export async function reportVisibleResults(profileId: number, total: number): Pr
     p_limit: "max_visible_results",
     p_props: { search_profile_id: profileId, total },
   });
+}
+
+/**
+ * Oferta en el momento, pieza C (docs/superpowers/specs/2026-11-29-oferta-en-el-momento-design.md):
+ * the card on a listing page reached from an alert was seen, closed or its
+ * button tapped. Its view is what keeps it to once a day (public.in_moment_offer).
+ * Never throws: a failed event must not get in the way of the checkout.
+ */
+export async function trackInMomentCard(action: keyof typeof IN_MOMENT_EVENTS, notificationId: number): Promise<void> {
+  if (!(action in IN_MOMENT_EVENTS) || !Number.isInteger(notificationId) || notificationId <= 0) return;
+  try {
+    const user = await requireUser();
+    const supabase = await createClient();
+    await track(supabase, user.id, IN_MOMENT_EVENTS[action], { piece: "detail_card", notification_id: notificationId });
+  } catch (error) {
+    console.error("in-moment card event not recorded:", error);
+  }
 }

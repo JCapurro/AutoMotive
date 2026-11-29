@@ -1658,6 +1658,9 @@ isOneToOne: false
 "record_email_feedback":
 { Args: { "p_email": number,"p_reason": string,"p_comment": string | null }; Returns: number | null
                            },
+"in_moment_offer":
+{ Args: { "p_piece": string,"p_user": string }; Returns: Json
+                           },
 "track_notification_click":
 { Args: { "p_listing_id"?: number,"p_notification_id": number,"p_to"?: string }; Returns: {
               "listing_id": number,"url": string

@@ -230,6 +230,15 @@ def render(c: Content, *, kind: str, now: datetime, day: str | None,
         if detail_url:
             body.append(_p("Mirá el análisis, guardá el auto y accedé a la publicación original.",
                            style=f"margin-top:10px;font-size:12px;line-height:19px;color:{MUTED}"))
+    if c.offer_line and c.offer:
+        # Oferta en el momento (pieza A): one line with what the pass gives, and its button.
+        body.append(_table(
+            f'<tr><td style="padding:16px 18px;background:{PANEL};border-radius:5px">'
+            + _p(c.offer_line, style=f"font-size:14px;line-height:22px;color:{INK}")
+            + f'<p style="margin:10px 0 0;font-size:15px;line-height:22px"><a href="{escape(c.offer.url)}" '
+            f'style="display:inline-block;padding:10px 16px;border:2px solid {INK};border-radius:5px;color:{INK};'
+            f'font-weight:bold;text-decoration:none">{escape(c.offer.label)} &rarr;</a></p></td></tr>',
+            style="margin-top:18px"))
     if secondary:
         body.append(f'<p style="margin:16px 0 0;font-size:13px;line-height:20px"><a href="{escape(secondary.url)}" '
                     f'style="color:{MUTED};text-decoration:underline">{escape(secondary.label)}</a></p>')

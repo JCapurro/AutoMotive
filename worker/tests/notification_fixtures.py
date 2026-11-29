@@ -121,6 +121,9 @@ OPPORTUNITY_PRO_TEASER = notification("opportunity", {**OPPORTUNITY.payload, "li
                                                       "margin_teaser": True, "contact_teaser": True})
 NEW_MATCH_MARGIN_TEASER = notification("new_match", {**NEW_MATCH.payload, "margin_teaser": True})
 PRICE_DROP_MARGIN_TEASER = notification("price_drop", {**PRICE_DROP.payload, "margin_teaser": True})
+# Oferta en el momento, pieza A: the line the worker adds from the account's 2nd alert.
+IN_MOMENT_OFFER = {"plan": "pass_7", "amount": 5000, "currency": "ARS", "days": 7}
+NEW_MATCH_IN_MOMENT_OFFER = notification("new_match", {**NEW_MATCH.payload, "in_moment_offer": IN_MOMENT_OFFER})
 
 # PAR-02 resto: the email's two flags cut by app_config.red_flags.order, from
 # the stored flags as intelligence/red_flags.py builds them.
@@ -169,4 +172,5 @@ CASES = {"opportunity": OPPORTUNITY, "new_match": NEW_MATCH, "price_drop": PRICE
          "price_drop_margin_teaser": PRICE_DROP_MARGIN_TEASER,
          "opportunity_private_many_listings": OPPORTUNITY_PRIVATE_MANY,
          "opportunity_duplicate_photos": OPPORTUNITY_DUPLICATE_PHOTOS,
-         "opportunity_guide_questions": OPPORTUNITY_GUIDE_QUESTIONS}
+         "opportunity_guide_questions": OPPORTUNITY_GUIDE_QUESTIONS,
+         "new_match_in_moment_offer": NEW_MATCH_IN_MOMENT_OFFER}

@@ -13,6 +13,12 @@ marked gone there, so prepare_delivery skips the alert or drops the item, as
 it already does with what it knows. Each check has its time limit
 (timeout_s) and the whole pass too (batch_timeout_s); a check that fails or
 runs out of time never holds the alert back: it goes out as it would have.
+
+Oferta en el momento, pieza A (app_config.in_moment_offer.email, off by
+default): just before a match alert goes out by email, public.in_moment_offer
+says whether the account gets the 7-day pass's line (free plan, from its 2nd
+alert) and at what price; it rides in the payload (kept on the sent row) and
+the template adds the line. A failed read sends the alert without it.
 """
 from __future__ import annotations
 
@@ -113,6 +119,23 @@ def to_notification(row: Mapping) -> Notification:
                         unsubscribe_token=row.get("unsubscribe_token"))
 
 
+IN_MOMENT_KINDS = ("new_match", "opportunity")
+
+
+async def email_offer(row: Mapping) -> dict[str, Any] | None:
+    """The 7-day pass's price for a match alert's email, when the account gets
+    the line (public.in_moment_offer, piece 'email'); None otherwise or when
+    the read fails (the database may not have the function yet)."""
+    if row.get("channel") != "email" or row.get("kind") not in IN_MOMENT_KINDS:
+        return None
+    try:
+        offer = await repo.in_moment_offer(str(row["user_id"]), "email")
+    except Exception as e:
+        log.debug("in_moment_offer not read for notification %s: %s", row.get("id"), e)
+        return None
+    return dict(offer) if isinstance(offer, Mapping) else None
+
+
 async def send_one(channel: Channel | None, n: Notification) -> SendResult:
     if channel is None:
         return SendResult(False, f"canal {n.channel} no configurado")
@@ -139,10 +162,14 @@ async def deliver_pending(channels: Mapping[str, Channel], *, limit: int = 200,
                 if prepared is None:
                     continue
                 row["payload"] = prepared
+            offer = await email_offer(row)
+            if offer:
+                row["payload"] = {**(row["payload"] or {}), "in_moment_offer": offer}
             n = to_notification(row)
             result = await send_one(channels.get(n.channel), n)
             if result.ok:
-                await repo.mark_sent(n.id, provider_id=result.provider_id, extra=dict(result.extra))
+                extra = {**dict(result.extra), **({"in_moment_offer": offer} if offer else {})}
+                await repo.mark_sent(n.id, provider_id=result.provider_id, extra=extra)
                 sent += 1
             elif result.retry and row["attempts"] + 1 < MAX_ATTEMPTS:
                 await repo.mark_retry(n.id, result.error or "")

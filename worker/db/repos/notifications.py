@@ -293,6 +293,16 @@ async def prepare_delivery(notification_id: int) -> bool:
     return bool(row and row["allowed"])
 
 
+async def in_moment_offer(user_id: str, piece: str) -> dict[str, Any] | None:
+    """Oferta en el momento: the 7-day pass's price when `piece` applies to the
+    account right now (public.in_moment_offer: its switch, the free plan and,
+    for the email, a previous alert sent), else None."""
+    async with connection() as cx:
+        row = await (await cx.execute(
+            "SELECT public.in_moment_offer(%s::uuid, %s) AS offer", (user_id, piece))).fetchone()
+    return row["offer"] if row else None
+
+
 async def delivery_payload(notification_id: int) -> dict[str, Any] | None:
     """The digest's payload after dispatch preparation removed ended ads."""
     async with connection() as cx:
@@ -320,6 +330,10 @@ async def mark_sent(notification_id: int, *, provider_id: str | None = None,
                 "notification_id": notification_id, "kind": row["kind"], "channel": row["channel"],
                 "listing_id": row["listing_id"], "level": row["level"], "plan": row["plan"],
                 "search_profile_id": row["search_profile_id"]})
+            if (extra or {}).get("in_moment_offer"):
+                # Oferta en el momento, pieza A: the email went out with the pass's line.
+                await insert_event(cx, row["user_id"], "in_moment_offer_viewed", {
+                    "piece": "email", "notification_id": notification_id, "kind": row["kind"]})
 
 
 async def mark_retry(notification_id: int, error: str) -> None:
