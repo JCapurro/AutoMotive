@@ -62,8 +62,12 @@ def _published_reason(row: dict[str, Any]) -> str | None:
 
 
 def recompute(row: dict[str, Any], facts: DescriptionFacts | None, *,
-              today_rate: float | None, catalog: list[CatalogModel] | None = None) -> dict[str, Any]:
-    """The columns that change for a stored row given a reading of its text."""
+              today_rate: float | None, catalog: list[CatalogModel] | None = None,
+              derive_body_color: bool = True) -> dict[str, Any]:
+    """The columns that change for a stored row given a reading of its text.
+    `derive_body_color=False` leaves body_type and color alone: they change what
+    the searches by body type or color match, and are not what a reading gives
+    (pipeline/description_reads.py)."""
     pub, pub_cur = _published(row)
     rate = _usd_rate(row) or today_rate
     price = resolve_price(pub, pub_cur, partial_reason=_published_reason(row), facts=facts, usd_rate=rate)
@@ -91,14 +95,14 @@ def recompute(row: dict[str, Any], facts: DescriptionFacts | None, *,
             attrs = dict(row.get("attributes") or {})
             attrs["_description_filled"] = list(dict.fromkeys([*attrs.get("_description_filled", []), *filled]))
             new["attributes"] = attrs
-    if not row.get("body_type"):
+    if derive_body_color and not row.get("body_type"):
         # Never from the description: from the title, the version, the
         # source's value and the catalog (normalization/body_type.py).
         code, how = stored_body_type(row, catalog or [])
         if code:
             new["body_type"] = code
             new["attributes"] = {**(new.get("attributes") or row.get("attributes") or {}), "_body_type": how}
-    if update := stored_color_update(row):
+    if derive_body_color and (update := stored_color_update(row)):
         new["color"] = update[0]
         new["attributes"] = {**(new.get("attributes") or row.get("attributes") or {}), "_color": update[1]}
     return {k: v for k, v in new.items() if v != row.get(k)}

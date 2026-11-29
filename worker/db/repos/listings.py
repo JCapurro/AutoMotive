@@ -5,6 +5,7 @@ only reads, locks and writes rows. Callers own the transaction.
 """
 from __future__ import annotations
 
+import time
 from typing import Any, Iterable, Mapping
 
 from psycopg import AsyncConnection
@@ -348,10 +349,101 @@ async def reserve_description_run(listing_id: int, input_hash: str, daily_cap: i
             return int(run["id"])
 
 
-async def finish_description_run(run_id: int, *, error: str | None) -> None:
+# Whether description_llm_runs has input_tokens/output_tokens (migration 20270117120200).
+# A True is kept for the process; a False is asked again after _TOKENS_RECHECK_SECONDS, so a
+# worker started before the migration starts writing tokens without a restart.
+_has_llm_tokens: bool | None = None
+_llm_tokens_checked_at: float = 0.0
+_TOKENS_RECHECK_SECONDS = 600.0
+
+
+async def _llm_token_columns(cx: AsyncConnection) -> bool:
+    global _has_llm_tokens, _llm_tokens_checked_at
+    if _has_llm_tokens is None or (not _has_llm_tokens
+                                   and time.monotonic() - _llm_tokens_checked_at >= _TOKENS_RECHECK_SECONDS):
+        row = await (await cx.execute(
+            "SELECT count(*) = 2 AS ok FROM information_schema.columns WHERE table_schema = 'public' "
+            "  AND table_name = 'description_llm_runs' "
+            "  AND column_name IN ('input_tokens', 'output_tokens')")).fetchone()
+        _has_llm_tokens = bool(row["ok"])
+        _llm_tokens_checked_at = time.monotonic()
+    return _has_llm_tokens
+
+
+async def finish_description_run(run_id: int, *, error: str | None, input_tokens: int | None = None,
+                                 output_tokens: int | None = None) -> None:
+    """Close a reservation; the tokens the provider reported go with it, when it did and the columns exist."""
     async with connection() as cx:
+        if (input_tokens is not None or output_tokens is not None) and await _llm_token_columns(cx):
+            await cx.execute(
+                "UPDATE description_llm_runs SET completed_at = now(), error = %s, "
+                "       input_tokens = %s, output_tokens = %s WHERE id = %s",
+                (error, input_tokens, output_tokens, run_id))
+            return
         await cx.execute("UPDATE description_llm_runs SET completed_at = now(), error = %s WHERE id = %s",
                          (error, run_id))
+
+
+async def description_attempts_left(daily_cap: int) -> int:
+    """Attempts the rolling 24 h ledger still allows under `daily_cap` (0 when spent)."""
+    async with connection() as cx:
+        row = await (await cx.execute(
+            "SELECT count(*) AS n FROM description_llm_runs WHERE started_at > now() - interval '1 day'")).fetchone()
+    return max(int(daily_cap) - int(row["n"]), 0)
+
+
+# Failed attempts at one listing in a week after which the read pass leaves it alone.
+_MAX_READ_FAILURES = 3
+
+
+async def unread_description_queue(*, limit: int, version: int) -> list[int]:
+    """Ids of the active listings with a description and no current LLM reading
+    (source 'llm' of this `version`), whom somebody can see: an agency's car
+    (dealer_id) or one that matches a search with access in force
+    (search_access_active, through the `live` CTE). The detail page is not
+    needed, the stored text is read (pipeline/description_reads.py;
+    description_rows gives the rows). Order:
+
+      1. a partial price (an anticipo or a cuota): the reading gives the total;
+      2. an agency's car;
+      3. the newest first.
+
+    It starts from the candidates (matches of live searches plus the agencies'
+    cars), not from every active listing: the other way scans them all.
+    Left out: the listings the ledger already holds an attempt for in the last
+    day (the same attempt can't repeat, and a failure would sit at the head of
+    the queue), and the ones that failed _MAX_READ_FAILURES times this week.
+    The exact check (same title and text hash, a description of spaces only)
+    is the pass's and DescriptionLLM.refine's."""
+    async with connection() as cx:
+        return [r["id"] for r in await (await cx.execute(
+            "WITH live AS MATERIALIZED (SELECT id FROM search_profiles WHERE public.search_access_active(id)), "
+            "cand AS MATERIALIZED ("
+            "  SELECT m.listing_id AS id FROM matches m JOIN live ON live.id = m.search_profile_id "
+            "  UNION "
+            "  SELECT id FROM listings WHERE dealer_id IS NOT NULL AND status = 'active') "
+            "SELECT l.id FROM cand JOIN listings l ON l.id = cand.id "
+            " WHERE l.status = 'active' AND l.description IS NOT NULL AND octet_length(l.description) > 0 "
+            "   AND NOT (coalesce(l.description_facts->>'source', '') = 'llm' "
+            "            AND coalesce(l.description_facts->>'v', '') = %(version)s) "
+            "   AND NOT EXISTS (SELECT 1 FROM description_llm_runs r WHERE r.listing_id = l.id "
+            "                    AND r.started_at > now() - interval '1 day') "
+            "   AND (SELECT count(*) FROM description_llm_runs r WHERE r.listing_id = l.id "
+            "         AND r.error IS NOT NULL AND r.started_at > now() - interval '7 days') < %(max_failures)s "
+            " ORDER BY coalesce(l.price_partial, false) DESC, (l.dealer_id IS NOT NULL) DESC, "
+            "          l.first_seen_at DESC, l.id DESC "
+            " LIMIT %(limit)s",
+            {"version": str(version), "max_failures": _MAX_READ_FAILURES, "limit": limit})).fetchall()]
+
+
+async def description_rows(ids: list[int]) -> list[dict]:
+    """The full rows of `ids`, in that order."""
+    if not ids:
+        return []
+    async with connection() as cx:
+        found = {r["id"]: _pythonic(dict(r)) for r in await (await cx.execute(
+            "SELECT * FROM listings WHERE id = ANY(%s)", (ids,))).fetchall()}
+    return [found[i] for i in ids if i in found]
 
 
 async def mark_detail_checked(listing_ids: Iterable[int]) -> None:

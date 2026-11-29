@@ -16,6 +16,25 @@ El worker usa el proveedor LLM ya configurado para leer títulos y descripciones
 
 El caché válido requiere `source=llm`, `v=2` y la huella del título + descripción. Incluso una lectura sin datos nuevos se conserva para no volver a pagarla. Para cambiar el contrato/prompt de forma incompatible, aumentar `VERSION`.
 
+## Cobertura y costo
+
+La lectura ocurre en dos lugares, con el mismo tope y el mismo registro:
+
+1. Durante el enriquecimiento (`pipeline/enrich.py`), como siempre: avisos nunca enriquecidos con una coincidencia o con precio parcial. Esa cola no cambió.
+2. La pasada de lectura (`pipeline/description_reads.py`, cada `DESCRIPTION_READS_TICK_SECONDS`, 600 s): lee la descripción **ya guardada** de los avisos activos que nadie leyó, sin bajar la página ni molestar a la fuente. Orden: primero los de precio parcial (la lectura corrige el precio), después los autos de agencias (`dealer_id`), después los que tienen una coincidencia en una búsqueda con acceso vigente, el más nuevo primero. Si el tope se agota, frena; al día siguiente sigue donde quedó. Escribe lo mismo que `tools.reprocess --facts --llm` y recalcula los puntajes de lo que cambió, sin avisar a nadie.
+
+Un aviso con lectura vigente (fuente `llm`, misma versión, mismo título y texto) no se vuelve a leer. Un aviso con un intento en el último día, o con 3 fallas en la semana, espera. La pasada nace apagada: corre solo con `app_config.description_facts.read_stored: true` explícito (la migración agrega la clave en `false`; se prende desde `/admin/config`). Antes de consultar la cola mira cuántos intentos quedan del tope en las últimas 24 h; si no queda ninguno, termina sin consultarla. No completa tipo de carrocería ni color: escribe solo lo que sale de la lectura (datos, precio efectivo y año, km, caja, combustible y versión que dice el texto). El tope (`llm_daily_cap`) acepta cualquier entero y `/admin/config` lo deja editar; no hay máximo en el código.
+
+`description_llm_runs` guarda `input_tokens` y `output_tokens` de cada llamada (migración `20270117120200`; nulos si el proveedor no informa uso, como `claude_cli` y `local`, o antes de la migración). El worker conserva la respuesta afirmativa y, mientras las columnas no existan, vuelve a consultarlo cada 10 minutos, así que se puede actualizar antes o después de aplicarla.
+
+Para medir (solo lectura, seguro contra producción):
+
+```powershell
+python -m tools.description_coverage
+```
+
+Muestra la cobertura en búsquedas vivas y en autos de agencias, los intentos y tokens de las últimas 24 horas y 7 días, el costo a US$ 0,10 y 0,50 por millón de tokens de entrada y salida, el costo por cada mil lecturas y lo que cuesta leer lo que falta. Cobertura = lectura de fuente `llm` y versión vigente sobre avisos con descripción; no recalcula la huella del texto.
+
 ## Activación y reproceso
 
 1. Aplicar `supabase/migrations/20261014120000_description_intelligence.sql` antes de actualizar el worker. Si falta la tabla de presupuesto, el worker conserva las reglas y no llama al proveedor.
