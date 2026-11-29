@@ -16,7 +16,10 @@ re-reads them). The description's facts (normalization/description_facts.py)
 come from rules; when app_config.description_facts.llm is on, the LLM also
 reads each complete description, retaining evidence and seller statements.
 The text/version cache and a persistent ledger enforce llm_daily_cap across
-concurrent sources and failed attempts.
+concurrent sources and failed attempts. What the enrichment never reads (already
+enriched, or past the cap) is read later from the stored text, in priority order,
+by pipeline/description_reads.py, within the same cap; the ledger also keeps the
+tokens of each call.
 
 Then the photo hash pass (PAR-02 resto, pipeline/photo_hash.py; off by
 default) hashes the first photos of the listings worth comparing.
@@ -46,7 +49,7 @@ from db.repos import listings as repo
 from db.repos import raw_pages
 from db.repos.runs import log_error
 from db.repos.targets import enabled_sources
-from llm.provider import LLMProvider, build_provider
+from llm.provider import LLMProvider, build_provider, capture_usage
 from normalization.description_claims import input_hash
 from normalization.description_facts import VERSION, from_llm, parse as parse_facts, trim_page_noise
 from normalization.listing import Target
@@ -67,6 +70,9 @@ class DescriptionLLM:
     def __init__(self, provider: LLMProvider, *, daily_cap: int) -> None:
         self.provider = provider
         self.daily_cap = daily_cap
+        # Set when the ledger had no attempt left (the cap, or the same attempt
+        # already made today): the pass of pipeline/description_reads.py stops there.
+        self.budget_hit = False
 
     @classmethod
     async def create(cls) -> "DescriptionLLM | None":
@@ -99,23 +105,26 @@ class DescriptionLLM:
             log.warning("description facts: budget unavailable (%s)", type(e).__name__)
             return
         if run_id is None:
+            self.budget_hit = True
             return
         error = None
-        try:
-            answer = await asyncio.wait_for(
-                self.provider.extract_listing_facts(item.titulo, description),
-                timeout=config.LLM_TIMEOUT_SECONDS + 5)
-            facts = from_llm(answer, rules, llm_at=datetime.now(timezone.utc).isoformat(),
-                             title=item.titulo, description=description)
-            item.extra["description_facts"] = facts.to_json()
-        except Exception as e:
-            error = type(e).__name__
-            log.info("description facts: LLM failed for listing %s: %s", listing_id, type(e).__name__)
-        finally:
+        with capture_usage() as usage:
             try:
-                await repo.finish_description_run(run_id, error=error)
+                answer = await asyncio.wait_for(
+                    self.provider.extract_listing_facts(item.titulo, description),
+                    timeout=config.LLM_TIMEOUT_SECONDS + 5)
+                facts = from_llm(answer, rules, llm_at=datetime.now(timezone.utc).isoformat(),
+                                 title=item.titulo, description=description)
+                item.extra["description_facts"] = facts.to_json()
             except Exception as e:
-                log.warning("description facts: run completion unavailable (%s)", type(e).__name__)
+                error = type(e).__name__
+                log.info("description facts: LLM failed for listing %s: %s", listing_id, type(e).__name__)
+            finally:
+                try:
+                    # The tokens the provider billed, also for a failed read; none when it reports none.
+                    await repo.finish_description_run(run_id, error=error, **usage)
+                except Exception as e:
+                    log.warning("description facts: run completion unavailable (%s)", type(e).__name__)
 
 
 async def refresh_listing(row: dict[str, Any], *, stage: str,

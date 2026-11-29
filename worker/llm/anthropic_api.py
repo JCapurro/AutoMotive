@@ -26,7 +26,7 @@ import anthropic
 from pydantic import BaseModel, ValidationError
 
 from llm import prompts
-from llm.provider import LLMError, LLMTimeout, color_result
+from llm.provider import LLMError, LLMTimeout, color_result, record_usage
 from llm.schemas import (LISTING_COLOR_MAX_IMAGES, STOCK_SHEET_MEDIA_TYPES, STOCK_SHEET_TEXT_TYPE, STOCK_SHEET_TIMEOUT_SECONDS,
                          ListingColorAnswer, ListingFacts, LowResultsExplanation, ModelGuideDraft, PolishedQuestions,
                          SearchDraft, SearchDrafts, StockSheetRead)
@@ -87,6 +87,8 @@ class AnthropicApiProvider:
         except anthropic.APIConnectionError as e:
             raise LLMError(f"no se pudo conectar con la API de Claude: {type(e).__name__}") from None
 
+        # Counted before the checks below: a refused or cut answer was billed too.
+        record_usage({"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens})
         if response.stop_reason == "refusal":
             raise LLMError("la API de Claude no quiso responder (refusal)")
         if response.stop_reason == "max_tokens":

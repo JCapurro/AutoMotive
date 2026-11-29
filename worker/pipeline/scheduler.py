@@ -23,6 +23,9 @@ could match and whose color is unknown get it from their photos, within
 ~20 s per batch (pipeline/color_vision.py), so the notification carries it.
 The color pass (color_vision.color_vision_pass) runs beside the loop every
 COLOR_VISION_TICK_SECONDS and fills in the rest, never notifying.
+The description read pass (description_reads.description_reads_pass) runs beside it
+every DESCRIPTION_READS_TICK_SECONDS: the AI's reading of the listings somebody can
+see, within the same daily cap as the enrichment's.
 
 Scraping no longer happens per alert: two users searching the same model
 share one crawl.
@@ -37,8 +40,8 @@ from datetime import datetime
 from typing import Any, Iterable
 
 import db
-from config import (COLOR_VISION_TICK_SECONDS, CRAWL_JITTER_SECONDS, RECOMMENDED_MAX_AGE_DAYS,
-                    TICK_INTERVAL_SECONDS)
+from config import (COLOR_VISION_TICK_SECONDS, CRAWL_JITTER_SECONDS, DESCRIPTION_READS_TICK_SECONDS,
+                    RECOMMENDED_MAX_AGE_DAYS, TICK_INTERVAL_SECONDS)
 from db.repos import expired_matches
 from db.repos import matches as matches_repo
 from db.repos.runs import bootstrapped_at, log_error
@@ -47,7 +50,7 @@ from intelligence.matching import malformed_vehicle, model_less, wanted_body_typ
 from normalization.normalize import normalize_brand, normalize_text
 from notifications.service import MatchCandidate, Notifier
 from normalization.color import wanted_colors
-from pipeline import color_vision, crawl, news, rematch
+from pipeline import color_vision, crawl, description_reads, news, rematch
 from pipeline.scoring import Scorer
 
 log = logging.getLogger("scheduler")
@@ -458,6 +461,7 @@ async def run_loop(notifier: Notifier, stop_event: asyncio.Event,
     global _last_round
     lanes = crawl.Lanes()
     colors_task = asyncio.create_task(color_vision.run_loop(stop_event, COLOR_VISION_TICK_SECONDS))
+    reads_task = asyncio.create_task(description_reads.run_loop(stop_event, DESCRIPTION_READS_TICK_SECONDS))
     try:
         while not stop_event.is_set():
             try:
@@ -471,4 +475,5 @@ async def run_loop(notifier: Notifier, stop_event: asyncio.Event,
                 pass
     finally:
         colors_task.cancel()
+        reads_task.cancel()
         await lanes.close()

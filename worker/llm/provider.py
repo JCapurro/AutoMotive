@@ -13,13 +13,43 @@ sees it (§44). Providers:
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Protocol, runtime_checkable
 
 import config
 from llm.schemas import (ListingColorAnswer, ListingFacts, LowResultsExplanation, ModelGuideDraft, SearchDraft,
                          StockSheetRead)
 from normalization.vehicle import CatalogModel
+
+
+_usage_sink: ContextVar[dict[str, int] | None] = ContextVar("llm_usage_sink", default=None)
+
+
+@contextmanager
+def capture_usage() -> Iterator[dict[str, int]]:
+    """Collect the tokens the provider reports for the calls made inside the
+    block: {"input_tokens", "output_tokens"}, empty when it reports none
+    (claude_cli, local). The provider interface stays the same: the ledger of
+    description reads (pipeline/enrich.py) is the only reader."""
+    sink: dict[str, int] = {}
+    token = _usage_sink.set(sink)
+    try:
+        yield sink
+    finally:
+        _usage_sink.reset(token)
+
+
+def record_usage(usage: Any) -> None:
+    """Called by a provider with the usage its API returned; a no-op outside capture_usage."""
+    sink = _usage_sink.get()
+    if sink is None or not isinstance(usage, dict):
+        return
+    for key in ("input_tokens", "output_tokens"):
+        value = usage.get(key)
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            sink[key] = sink.get(key, 0) + value
 
 
 class LLMError(Exception):

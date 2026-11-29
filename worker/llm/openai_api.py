@@ -17,7 +17,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from llm import prompts
-from llm.provider import LLMError, LLMTimeout, color_result
+from llm.provider import LLMError, LLMTimeout, color_result, record_usage
 from llm.schemas import (LISTING_COLOR_MAX_IMAGES, LISTING_COLOR_SCHEMA, STOCK_SHEET_MEDIA_TYPES, STOCK_SHEET_TEXT_TYPE,
                          STOCK_SHEET_TIMEOUT_SECONDS, ListingColorAnswer, ListingFacts, LowResultsExplanation,
                          ModelGuideDraft, PolishedQuestions, SearchDraft, SearchDrafts, StockSheetRead, json_schema)
@@ -121,6 +121,8 @@ class OpenAIApiProvider:
             raise LLMError("la API de OpenAI no devolvió JSON") from None
         if not isinstance(answer, dict):
             raise LLMError("la API de OpenAI devolvió una respuesta inválida")
+        # Counted before the checks below: a cut or invalid answer was billed too.
+        record_usage(answer.get("usage"))
         if answer.get("status") == "incomplete":
             raise LLMError("la respuesta de la API de OpenAI quedó cortada (incomplete)")
         if answer.get("status") != "completed":
