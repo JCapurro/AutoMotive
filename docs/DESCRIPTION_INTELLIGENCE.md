@@ -25,7 +25,7 @@ La lectura ocurre en dos lugares, con el mismo tope y el mismo registro:
 
 Un aviso con lectura vigente (fuente `llm`, misma versión, mismo título y texto) no se vuelve a leer. Un aviso con un intento en el último día, o con 3 fallas en la semana, espera. La pasada nace apagada: corre solo con `app_config.description_facts.read_stored: true` explícito (la migración agrega la clave en `false`; se prende desde `/admin/config`). Antes de consultar la cola mira cuántos intentos quedan del tope en las últimas 24 h; si no queda ninguno, termina sin consultarla. No completa tipo de carrocería ni color: escribe solo lo que sale de la lectura (datos, precio efectivo y año, km, caja, combustible y versión que dice el texto). El tope (`llm_daily_cap`) acepta cualquier entero y `/admin/config` lo deja editar; no hay máximo en el código.
 
-`description_llm_runs` guarda `input_tokens` y `output_tokens` de cada llamada (migración `20270117120000`; nulos si el proveedor no informa uso, como `claude_cli` y `local`, o antes de la migración). El worker conserva la respuesta afirmativa y, mientras las columnas no existan, vuelve a consultarlo cada 10 minutos, así que se puede actualizar antes o después de aplicarla.
+`description_llm_runs` guarda `input_tokens` y `output_tokens` de cada llamada (migración `20270117120200`; nulos si el proveedor no informa uso, como `claude_cli` y `local`, o antes de la migración). El worker conserva la respuesta afirmativa y, mientras las columnas no existan, vuelve a consultarlo cada 10 minutos, así que se puede actualizar antes o después de aplicarla.
 
 Para medir (solo lectura, seguro contra producción):
 

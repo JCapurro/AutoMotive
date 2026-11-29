@@ -7,7 +7,7 @@ Prints, in Spanish markdown:
     access in force, public.search_access_active), how many have a current reading (description_facts of
     source 'llm' and the current VERSION), and the same for an agency's cars (dealer_id);
   * the readings of the last 24 hours and 7 days (description_llm_runs): attempts, failures, and the tokens the
-    provider reported (columns of migration 20270117120000; the runs before it have none);
+    provider reported (columns of migration 20270117120200; the runs before it have none);
   * the cost at US$ 0,10 per million input tokens and US$ 0,50 per million output tokens (gpt-6-luna, the
     prices pipeline/color_vision.py uses), the cost of each thousand readings, and what reading the rest costs.
 
@@ -52,7 +52,7 @@ class Window:
 class Data:
     version: int = VERSION
     available: bool = True        # the ledger exists
-    tokens_available: bool = True # its token columns exist (migration 20270117120000)
+    tokens_available: bool = True # its token columns exist (migration 20270117120200)
     cap: int | None = None
     llm_on: bool | None = None
     live_listings: int = 0        # active, in a live search, with or without description
@@ -184,7 +184,7 @@ def render(data: Data) -> str:
                 f"US$ {str(PRICE_OUT).replace('.', ',')} por millón de salida. "
                 "El costo cuenta solo los intentos que informaron tokens.", ""]
     if not data.tokens_available:
-        out += ["Las columnas de tokens todavía no existen (migración `20270117120000`): el registro cuenta "
+        out += ["Las columnas de tokens todavía no existen (migración `20270117120200`): el registro cuenta "
                 "intentos, no tokens.", ""]
     else:
         week = data.windows[-1] if data.windows else None

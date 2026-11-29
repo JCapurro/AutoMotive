@@ -41,7 +41,7 @@ def test_the_report_shows_coverage_windows_and_the_cost_of_the_rest():
 def test_the_report_says_so_before_the_migration_and_without_a_ledger():
     before = cov.render(data(tokens_available=False, windows=[cov.Window("24 horas", runs=50),
                                                               cov.Window("7 días", runs=350)]))
-    assert "migración `20270117120000`" in before and "| 24 horas | 50 | 0 | 0 | 0 | 0 | — | — |" in before
+    assert "migración `20270117120200`" in before and "| 24 horas | 50 | 0 | 0 | 0 | 0 | — | — |" in before
     missing = cov.render(data(available=False, windows=[]))
     assert "No existe `description_llm_runs`" in missing
     empty = cov.render(data(live_described=0, live_read=0, cap=None, llm_on=None))

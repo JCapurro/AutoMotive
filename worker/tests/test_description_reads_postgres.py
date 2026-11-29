@@ -1,6 +1,6 @@
 """The description reads' queue and ledger on Postgres (docs/DESCRIPTION_INTELLIGENCE.md, «Cobertura»).
 
-Needs the test database with migration 20270117120000 (the tokens' columns) applied."""
+Needs the test database with migration 20270117120200 (the tokens' columns) applied."""
 from __future__ import annotations
 
 import pytest

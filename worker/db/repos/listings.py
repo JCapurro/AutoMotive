@@ -349,7 +349,7 @@ async def reserve_description_run(listing_id: int, input_hash: str, daily_cap: i
             return int(run["id"])
 
 
-# Whether description_llm_runs has input_tokens/output_tokens (migration 20270117120000).
+# Whether description_llm_runs has input_tokens/output_tokens (migration 20270117120200).
 # A True is kept for the process; a False is asked again after _TOKENS_RECHECK_SECONDS, so a
 # worker started before the migration starts writing tokens without a restart.
 _has_llm_tokens: bool | None = None
