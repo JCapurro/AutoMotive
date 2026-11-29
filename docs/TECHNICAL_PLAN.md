@@ -1063,7 +1063,7 @@ F8 separa la captura de la demanda. Por fuente, se recorre el catálogo de usado
 | **Host del worker** (decisión abierta) | Necesita Playwright y las sesiones `fb_state.json`/`ml_state.json`. Piloto: la PC actual. Después: un VPS chico en Argentina o Brasil (conviene IP residencial para FB) |
 | `claude -p` en el piloto | Límites de uso de la suscripción y latencia de 5–20 s: aceptables para la creación de búsquedas. Revisar que el uso automatizado desde un servicio sea compatible con los términos del plan de Claude Code. La salida prevista es el LLM local o una API key |
 | Crecimiento de `listing_snapshots` y `listings` en el free tier de Supabase (500 MB) | Snapshots solo cuando hay cambios; retención de 180 días para listings `gone` sin interacción; índices justos |
-| Tipo de cambio | `price_usd` se congela con la cotización del día de observación (blue, con fallback al oficial) y se guarda en `fx_rates` para reproducir cálculos |
+| Tipo de cambio | `price_usd` se calcula con la cotización blue (con fallback al oficial) guardada en `fx_rates`; con `app_config.fx_restate` prendido el worker la mantiene al día y reconvierte los avisos en pesos (docs/DOLAR_DE_HOY.md); cada snapshot guarda `fx_rate` para reproducir cálculos |
 | Precisión de la detección de re-publicaciones | Aceptada como imperfecta (§15). Se mide en el admin con los reposts marcados y los descartes con motivo "ya lo vi" (se puede sumar al enum si aparece seguido) |
 | Datos incompletos en las cards | Enrichment de publicaciones con match + `normalization_confidence` + penalización de `unknown` en el score |
 | Demasiadas alertas (§47) | `notify_min_level` por defecto en `good`, tope diario, digest, un solo aviso por listing por usuario |

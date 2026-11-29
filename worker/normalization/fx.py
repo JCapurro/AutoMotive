@@ -69,6 +69,19 @@ def usd_ars_quote() -> FxQuote:
         return FxQuote(_FALLBACK_RATE, None, None)
 
 
+def fresh_blue_quote() -> FxQuote | None:
+    """A new blue quote straight from the API, ignoring the TTL cache (and refreshing it), or None when the API
+    fails or answers with anything but the blue (the oficial one is a fallback, not a refresh). Used by
+    pipeline/fx_restate to keep today's fx_rates row current through the day."""
+    quote = _fetch_quote()
+    if quote is None or quote.kind != "blue" or quote.rate <= 0:
+        return None
+    with _lock:
+        _cache["quote"] = quote
+        _cache["fetched_at"] = time.time()
+    return quote
+
+
 def usd_ars_rate() -> float:
     """Return the current USD→ARS rate (see `usd_ars_quote`)."""
     return usd_ars_quote().rate

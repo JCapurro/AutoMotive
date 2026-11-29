@@ -133,6 +133,18 @@ export const OPPORTUNITY_GATE_CONFIG_MESSAGE = "opportunity_gate necesita enable
 export const OpportunityGateConfigInput = z
   .object({ enabled: z.boolean(), min_pct: z.number().min(0).max(100), min_n: z.number().int().min(1).max(1000) })
   .passthrough();
+/** Dólar de hoy: app_config.fx_restate (docs/DOLAR_DE_HOY.md), twin of worker intelligence/config.fx_restate. */
+export const FX_RESTATE_CONFIG_MESSAGE = "fx_restate necesita enabled (true/false); refresh_minutes (entero de 1 a 1440), min_change_pct (0 a 50), min_hours (0 a 720), urgent_change_pct (0 a 50) y window_days (entero de 1 a 365) son opcionales.";
+export const FxRestateConfigInput = z
+  .object({
+    enabled: z.boolean(),
+    refresh_minutes: z.number().int().min(1).max(1440).optional(),
+    min_change_pct: z.number().min(0).max(50).optional(),
+    min_hours: z.number().min(0).max(720).optional(),
+    urgent_change_pct: z.number().min(0).max(50).optional(),
+    window_days: z.number().int().min(1).max(365).optional(),
+  })
+  .passthrough();
 /** Portada: app_config.landing_hero, the new hero's switch and the share of visitors who see it (lib/landing-hero.ts). */
 export const LANDING_HERO_CONFIG_MESSAGE = "landing_hero necesita enabled (true/false), share (entero de 0 a 100) y events_per_minute (entero de 0 a 10000).";
 export const LandingHeroConfigInput = z.object({ enabled: z.boolean(), share: z.number().int().min(0).max(100), events_per_minute: z.number().int().min(0).max(10000) }).passthrough();
@@ -505,6 +517,7 @@ export function validateConfigChange(key: string, value: unknown, current: unkno
   if (key === "zone_notice" && !ZoneNoticeConfigInput.safeParse(value).success) return ZONE_NOTICE_CONFIG_MESSAGE;
   if (key === "trim_soft_cap" && !TrimSoftCapConfigInput.safeParse(value).success) return TRIM_SOFT_CAP_CONFIG_MESSAGE;
   if (key === "opportunity_gate" && !OpportunityGateConfigInput.safeParse(value).success) return OPPORTUNITY_GATE_CONFIG_MESSAGE;
+  if (key === "fx_restate" && !FxRestateConfigInput.safeParse(value).success) return FX_RESTATE_CONFIG_MESSAGE;
   if (key === "unmet_demand" && !UnmetDemandConfigInput.safeParse(value).success) return UNMET_DEMAND_CONFIG_MESSAGE;
   if (key === "trial_reserve" && !TrialReserveConfigInput.safeParse(value).success) return TRIAL_RESERVE_CONFIG_MESSAGE;
   if (key === "landing_hero" && !LandingHeroConfigInput.safeParse(value).success) return LANDING_HERO_CONFIG_MESSAGE;
@@ -626,6 +639,9 @@ export function configFieldLabel(key: string, path: string): string {
   if (key === "trim_soft_cap" && path === "enabled") return "Otra versión no alerta (tope en «coincide»)";
   if (key === "opportunity_gate") {
     return ({ enabled: "Oportunidad solo con descuento creíble", min_pct: "Descuento mínimo para llamarla oportunidad (%)", min_n: "Comparables mínimos" } as Record<string, string>)[path] ?? path;
+  }
+  if (key === "fx_restate") {
+    return ({ enabled: "Dólar de hoy en los precios en pesos", refresh_minutes: "Minutos entre dos consultas de la cotización", min_change_pct: "Variación mínima de la cotización para reconvertir (%)", min_hours: "Horas mínimas entre dos reconversiones", urgent_change_pct: "Variación que reconvierte sin esperar (%)", window_days: "Días de avisos vistos que se reconvierten (los activos siempre)" } as Record<string, string>)[path] ?? path;
   }
   if (key === "landing_hero") {
     return ({ enabled: "Prueba de la portada nueva", share: "Visitantes que ven la portada nueva (%)", events_per_minute: "Tope de eventos de la portada por minuto" } as Record<string, string>)[path] ?? path;

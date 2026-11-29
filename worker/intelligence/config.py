@@ -199,6 +199,25 @@ def opportunity_gate(raw: Any) -> dict[str, Any]:
     return out
 
 
+# Dólar de hoy (docs/DOLAR_DE_HOY.md): app_config.fx_restate. Off by default; only a JSON true turns it on, a
+# missing or bad number takes its default. Same bounds as the /admin/config validator (web/lib/admin-config.ts).
+DEFAULT_FX_RESTATE = {"enabled": False, "refresh_minutes": 60, "min_change_pct": 0.5, "min_hours": 20,
+                      "urgent_change_pct": 2, "window_days": 45}
+_FX_RESTATE_BOUNDS = {"refresh_minutes": Bound(1, 1440, integer=True), "min_change_pct": Bound(0, 50),
+                      "min_hours": Bound(0, 720), "urgent_change_pct": Bound(0, 50),
+                      "window_days": Bound(1, 365, integer=True)}
+
+
+def fx_restate(raw: Any) -> dict[str, Any]:
+    """app_config.fx_restate as pipeline/fx_restate.py uses it: enabled (only a real true), refresh_minutes (how
+    often the quote is refreshed), min_change_pct and min_hours (the move since the last applied rate and the hours
+    since that application that, together, trigger the reconversion), urgent_change_pct (a move that triggers it
+    without waiting) and window_days (the listings seen in the last days are reconverted, with the active ones)."""
+    out = _merge(DEFAULT_FX_RESTATE, raw, _FX_RESTATE_BOUNDS)
+    out["enabled"] = isinstance(raw, Mapping) and raw.get("enabled") is True
+    return out
+
+
 @dataclass(frozen=True)
 class IntelligenceConfig:
     weights: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
