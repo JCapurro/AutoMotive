@@ -47,7 +47,7 @@ from intelligence.matching import malformed_vehicle, model_less, wanted_body_typ
 from normalization.normalize import normalize_brand, normalize_text
 from notifications.service import MatchCandidate, Notifier
 from normalization.color import wanted_colors
-from pipeline import color_vision, crawl, news, rematch
+from pipeline import color_vision, crawl, fx_restate, news, rematch
 from pipeline.scoring import Scorer
 
 log = logging.getLogger("scheduler")
@@ -458,6 +458,7 @@ async def run_loop(notifier: Notifier, stop_event: asyncio.Event,
     global _last_round
     lanes = crawl.Lanes()
     colors_task = asyncio.create_task(color_vision.run_loop(stop_event, COLOR_VISION_TICK_SECONDS))
+    fx_task = asyncio.create_task(fx_restate.run_loop(stop_event))
     try:
         while not stop_event.is_set():
             try:
@@ -471,4 +472,5 @@ async def run_loop(notifier: Notifier, stop_event: asyncio.Event,
                 pass
     finally:
         colors_task.cancel()
+        fx_task.cancel()
         await lanes.close()

@@ -330,7 +330,8 @@ def merge(existing: dict[str, Any], incoming: dict[str, Any], *,
     out["price_partial"], out["price_partial_reason"] = price.partial, price.partial_reason
     effective_changed = not _same_number(price.price, existing.get("price"))         or price.currency != existing.get("currency")
     if not effective_changed and existing.get("price_usd") is not None:
-        # Frozen at the rate of the day it was first observed (sección 14).
+        # Kept while the price in pesos is the same: the rate it was converted with is the stored one, which
+        # pipeline/fx_restate.py moves to the day's quote (app_config.fx_restate), and a stale one is never put back.
         out["price_usd"] = existing["price_usd"]
     elif published_changed and _same_number(price.price, incoming.get("price"))             and price.currency == incoming.get("currency") and incoming.get("price_usd") is not None:
         out["price_usd"] = incoming["price_usd"]
