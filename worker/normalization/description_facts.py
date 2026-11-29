@@ -33,7 +33,10 @@ from normalization.description_claims import CLAIM_FIELDS, grounded_values, inpu
 from normalization.money import (MIN_ARS_VEHICLE_PRICE, MIN_USD_VEHICLE_PRICE, parse_number,
                                  plain_dollar_currency, plausible_vehicle_price)
 
-VERSION = 2
+# 3 (2026-11-29): claims.defects (type, where, quote) and claims.gnc, on top of
+# everything v2 has. Raising it makes each stored read be read again when its
+# turn comes (pipeline/description_reads.py, enrich), within the daily cap.
+VERSION = 3
 
 TOTAL_KINDS = ("cash", "list", "generic")
 PARTIAL_KINDS = ("down_payment", "installment")
@@ -628,7 +631,7 @@ def from_llm(llm: Any, rules: DescriptionFacts | None, *, llm_at: str,
         year=year if year and 1980 <= year <= 2040 else base.year,
         transmission=value("transmission") or base.transmission,
         fuel=value("fuel") or base.fuel,
-        gnc=base.gnc or value("fuel") == "gnc",
+        gnc=(base.gnc or value("fuel") == "gnc" or value("gnc") is True) and value("gnc") is not False,
         ambiguous=base.ambiguous and not (amounts or km),
         source="llm",
         llm_at=llm_at,

@@ -454,3 +454,10 @@ def test_the_tool_source_has_no_forbidden_words():
 def test_pool_and_demand_against_a_real_database():
     from pgcase import requires_db  # noqa: F401  (the marker's skip reason lives there)
     pytest.skip("run with TEST_DATABASE_URL: python -m tools.test_db")
+
+
+def test_v3_defects_classify_as_damage_with_their_quote():
+    facts = {"source": "llm", "v": 3, "claims": {"defects": [
+        {"type": "chapa", "where": "paragolpes", "quote": "Detalles de chapa a la vista"}]},
+        "evidence": [{"field": "defects", "quote": "Detalles de chapa a la vista"}]}
+    assert cc.classify(facts, "t", "Detalles de chapa a la vista")[:2] == ("damage", "llm")
