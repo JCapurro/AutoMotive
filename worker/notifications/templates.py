@@ -63,6 +63,13 @@ UNSUBSCRIBE_ALERTS = "Dejá de recibirlos"
 UNSUBSCRIBE = "Dejar de recibir estos emails"
 # Red flags shown in an alert, warnings first.
 MAX_FLAGS = 2
+# Oferta en el momento, pieza A (docs/superpowers/specs/2026-11-29-oferta-en-el-momento-design.md):
+# under the car of a match alert, from the account's 2nd alert on, while
+# app_config.in_moment_offer.email is on. The worker puts the 7-day pass's
+# price in payload.in_moment_offer at send time (public.in_moment_offer).
+IN_MOMENT_KINDS = ("new_match", "opportunity")
+IN_MOMENT_LINE = "Con el pase de {days} días te seguimos avisando de los nuevos."
+IN_MOMENT_CTA = "Activar por {price}"
 
 
 # ---------------------------------------------------------------------------
@@ -247,6 +254,8 @@ class Content:
     images: list[str] = field(default_factory=list)
     price: str | None = None
     previous_price: str | None = None
+    offer_line: str | None = None                        # oferta en el momento (email only)
+    offer: Link | None = None
 
 
 def dealer_line(listing: Mapping[str, Any]) -> str | None:
@@ -448,8 +457,21 @@ class EmailMessage:
     logo: bool = True
 
 
+def in_moment_offer(raw: Any) -> tuple[str, str] | None:
+    """The pass's line and button text from payload.in_moment_offer
+    ({"amount", "currency": "ARS", "days"}), or None when it isn't usable."""
+    if not isinstance(raw, Mapping) or raw.get("currency") != "ARS":
+        return None
+    amount, days = _pesos(raw.get("amount")), raw.get("days")
+    if not amount or isinstance(days, bool) or not isinstance(days, (int, float)) or days <= 0 or days != int(days):
+        return None
+    return IN_MOMENT_LINE.format(days=int(days)), IN_MOMENT_CTA.format(price=amount)
+
+
 def email(n: Notification, links: Links, now: datetime) -> EmailMessage:
     c = content(n, links, now, owner=n.user_id)
+    if n.kind in IN_MOMENT_KINDS and links.tracked and (offer := in_moment_offer(n.payload.get("in_moment_offer"))):
+        c.offer_line, c.offer = offer[0], Link(offer[1], links.pass_offer(n.id, "email"))
     detail = links.detail(n.id, owner=n.user_id) if n.kind != "digest" and n.listing_id is not None else None
     # Keep Telegram/source links as they are. Email's main action brings people
     # to the analysis in Ese Auto, using the existing click-tracking route.
@@ -487,6 +509,8 @@ def email(n: Notification, links: Links, now: datetime) -> EmailMessage:
                  copy.PRO_TEASER["contact_note"] + see_plans]
     if c.link:
         text.append(f"{c.link.label}: {c.link.url}")
+    if c.offer_line and c.offer:
+        text += ["", c.offer_line, f"{c.offer.label}: {c.offer.url}"]
     for title, rows in c.sections:
         text += ["", title]
         text += [f"{r.prefix}{r.text}{r.suffix}\n  {r.detail_url or r.url}" for r in rows]

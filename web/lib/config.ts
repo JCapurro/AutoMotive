@@ -5,6 +5,7 @@ import { cache } from "react";
 import { type CostConfig, parseCostEstimator } from "@/lib/cost-estimator";
 import { type DealerSellersConfig, parseDealerSellers } from "@/lib/dealer-buying";
 import { type DealerProgram, parseDealerProgram } from "@/lib/dealer-program";
+import { type InMomentSwitches, inMomentSwitches } from "@/lib/in-moment-offer";
 import { type LandingHeroConfig, landingHeroConfig } from "@/lib/landing-hero";
 import { type PlanLimitsConfig, planLimits, type ProOffer, proOffer } from "@/lib/pro";
 import { type RiskConfig, riskConfig } from "@/lib/risk-checklist";
@@ -44,6 +45,8 @@ export type WebConfig = {
   landingHero: LandingHeroConfig | null;
   /** app_config.dealer_program (docs/superpowers/specs/2026-11-18-agencias-design.md §1): the agencies' panel and channel, both off without the row or when app_config couldn't be read. */
   dealerProgram: DealerProgram;
+  /** app_config.in_moment_offer (docs/superpowers/specs/2026-11-29-oferta-en-el-momento-design.md): the three pieces' switches, all off without the row or when app_config couldn't be read. */
+  inMomentOffer: InMomentSwitches;
   /** app_config.dealer_program, fase 3: «Vendedores» (sellers_enabled, off without it) and the dealers' daily cap of requests. */
   dealerSellers: DealerSellersConfig;
 };
@@ -81,7 +84,7 @@ export const webConfig = cache(async (): Promise<WebConfig> => {
   const { data, error } = await createAdminClient()
     .from("app_config")
     .select("key, value")
-    .in("key", ["comparables", "watchlist_stale_days", "pro_offer", "commercial_pilot", "plan_limits", "alerts_max_per_user_day", "email_only_signup", "risk", "cost_estimator", "sell_intent", "zone_notice", "trial_reserve", "landing_hero", "dealer_program"]);
+    .in("key", ["comparables", "watchlist_stale_days", "pro_offer", "commercial_pilot", "plan_limits", "alerts_max_per_user_day", "email_only_signup", "risk", "cost_estimator", "sell_intent", "zone_notice", "trial_reserve", "landing_hero", "dealer_program", "in_moment_offer"]);
   const values = Object.fromEntries((data ?? []).map((row) => [row.key, row.value]));
   const comparables = (values.comparables ?? {}) as { min_n?: number; year_tol?: number; km_tol_pct?: number; max_age_days?: number };
   return {
@@ -105,5 +108,6 @@ export const webConfig = cache(async (): Promise<WebConfig> => {
     landingHero: error ? null : landingHeroConfig(values.landing_hero),
     dealerProgram: parseDealerProgram(error ? null : values.dealer_program),
     dealerSellers: parseDealerSellers(error ? null : values.dealer_program),
+    inMomentOffer: inMomentSwitches(error ? null : values.in_moment_offer),
   };
 });

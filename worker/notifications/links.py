@@ -3,6 +3,7 @@
     <WEB_BASE_URL>/r/<id>?to=listing        → the listing at its source
     <WEB_BASE_URL>/r/<id>?to=detail         → the listing's page in Ese Auto
     <WEB_BASE_URL>/r/<id>?to=listing&l=<listing_id>   (one item of a digest)
+    <WEB_BASE_URL>/r/<id>?to=pass&p=email   → the 7-day pass's checkout (oferta en el momento)
 
 the button of a plan email (docs/MAILS_DE_PLAN.md) is /m/<lifecycle_email_id>,
 the feedback link of a remarketing email is /f/<lifecycle_email_id>,
@@ -76,6 +77,13 @@ class Links:
     def detail(self, notification_id: int, listing_id: int | None = None, *, owner: str | None = None) -> str | None:
         """Unsigned navigation; `owner` is accepted for caller compatibility."""
         return self._r(notification_id, "detail", listing_id) if self.tracked else None
+
+    def pass_offer(self, notification_id: int, piece: str) -> str:
+        """Oferta en el momento: /r/<id>?to=pass records the click (alert_clicked
+        with to=pass, plus in_moment_offer_clicked with the piece) and goes to
+        the 7-day pass's checkout, a code for an email-only account. Unsigned:
+        a forwarded alert leads to the login, never into the account."""
+        return f"{self.base_url}/r/{notification_id}?{urlencode({'to': 'pass', 'p': piece})}"
 
     def lifecycle(self, email_id: int, *, owner: str | None = None) -> str:
         """The button of a plan email (lifecycle_emails): /m/<id> records the

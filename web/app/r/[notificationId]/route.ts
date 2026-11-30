@@ -1,5 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { webConfig } from "@/lib/config";
+import { interstitialCar, interstitialHtml } from "@/lib/in-moment-interstitial";
+import { IN_MOMENT_EVENTS, type InMomentPiece, parseInMomentOffer } from "@/lib/in-moment-offer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { type ClickTarget, destination, isPreview, parseClick } from "@/lib/tracking";
@@ -46,13 +49,70 @@ async function peek(notificationId: number, listingId: number | null): Promise<R
  * A forwarded alert must never grant access to its recipient's account.
  */
 async function signedOutEmailOnly(notificationId: number): Promise<boolean> {
+  return (await signedOutEmailOnlyOwner(notificationId)) !== null;
+}
+
+/** The alert's owner when it is an email-only account and this browser has no session; else null. */
+async function signedOutEmailOnlyOwner(notificationId: number): Promise<string | null> {
   const { data: claims } = await (await createClient()).auth.getClaims();
-  if (claims?.claims?.sub) return false;
+  if (claims?.claims?.sub) return null;
   const admin = createAdminClient();
   const { data: n } = await admin.from("notifications").select("user_id").eq("id", notificationId).maybeSingle();
-  if (!n) return false;
+  if (!n) return null;
   const { data: profile } = await admin.from("profiles").select("email_only").eq("id", n.user_id).maybeSingle();
-  return profile?.email_only === true;
+  return profile?.email_only === true ? n.user_id : null;
+}
+
+/** Oferta en el momento: a piece seen or clicked, for the alert's owner. Never throws. */
+async function offerEvent(userId: string, action: "viewed" | "clicked", piece: InMomentPiece, notificationId: number) {
+  const { error } = await createAdminClient().from("events").insert({
+    user_id: userId, name: IN_MOMENT_EVENTS[action], props: { piece, notification_id: notificationId },
+  });
+  if (error) console.error(`${IN_MOMENT_EVENTS[action]} not recorded:`, error.message);
+}
+
+async function ownerOf(notificationId: number): Promise<string | null> {
+  const { data } = await createAdminClient().from("notifications").select("user_id").eq("id", notificationId).maybeSingle();
+  return data?.user_id ?? null;
+}
+
+/**
+ * Oferta en el momento, pieza B (app_config.in_moment_offer.interstitial):
+ * instead of the source, a public page with the car and two buttons, both
+ * back through /r/<id>: «Ver en <fuente>» (to=listing, the click out) and the
+ * pass (to=pass). Null when the piece doesn't apply (switch off, a paid plan,
+ * a failed read): the click then goes to the source, as before. Only for a
+ * counted GET: HEAD and link previews keep going to the source, unrecorded.
+ */
+async function interstitial(userId: string, notificationId: number, row: Row, listingId: number | null) {
+  if ((await webConfig()).inMomentOffer?.interstitial !== true) return null;
+  const admin = createAdminClient();
+  const [{ data: raw, error }, { data: n }, { data: listing }] = await Promise.all([
+    admin.rpc("in_moment_offer", { p_user: userId, p_piece: "interstitial" }),
+    admin.from("notifications").select("kind, payload").eq("id", notificationId).maybeSingle(),
+    admin.from("listings").select("source, sources(name)").eq("id", row.listing_id).maybeSingle(),
+  ]);
+  const offer = error ? null : parseInMomentOffer(raw);
+  const car = offer && n ? interstitialCar(n.kind, n.payload, row.listing_id) : null;
+  if (!offer || !car) return null;
+  await offerEvent(userId, "viewed", "interstitial", notificationId);
+  const item = listingId != null ? `&l=${listingId}` : "";
+  const source = listing?.source === "directo" ? null : (listing?.sources?.name ?? listing?.source ?? null);
+  const html = interstitialHtml({
+    car, source, offer,
+    exitHref: `/r/${notificationId}?to=listing${item}`,
+    passHref: `/r/${notificationId}?to=pass&p=interstitial${item}`,
+  });
+  return new NextResponse(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Content-Security-Policy": "default-src 'none'; img-src https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    },
+  });
 }
 
 const GONE = "Esta alerta no existe o ya no está disponible.";
@@ -71,8 +131,20 @@ async function handle(request: NextRequest, notificationId: string, count: boole
     ? await track(click.notificationId, click.to, click.listingId)
     : await peek(click.notificationId, click.listingId);
   if (!row) return new NextResponse(GONE, { status: 404 });
-  const to = click.to === "detail" && await signedOutEmailOnly(click.notificationId) ? "listing" : click.to;
-  return redirect(request, to, row, click.notificationId, 302);
+  if (click.to === "pass") {
+    // Oferta en el momento: the email's or the interstitial's pass button.
+    const owner = count && "piece" in click ? await ownerOf(click.notificationId) : null;
+    if (owner && "piece" in click) await offerEvent(owner, "clicked", click.piece, click.notificationId);
+    return redirect(request, "pass", row, click.notificationId, 302);
+  }
+  if (click.to === "detail") {
+    const owner = await signedOutEmailOnlyOwner(click.notificationId);
+    if (owner) {
+      const page = count ? await interstitial(owner, click.notificationId, row, click.listingId) : null;
+      return page ?? redirect(request, "listing", row, click.notificationId, 302);
+    }
+  }
+  return redirect(request, click.to, row, click.notificationId, 302);
 }
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/r/[notificationId]">) {

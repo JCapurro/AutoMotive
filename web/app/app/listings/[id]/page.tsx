@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { CostEstimate } from "@/components/app/cost-estimate";
 import { DealerBadge } from "@/components/app/dealer-badge";
 import { DealerContact } from "@/components/app/dealer-contact";
+import { InMomentCard } from "@/components/app/in-moment-card";
 import { MarginEstimate, MarginTeaser } from "@/components/app/margin-estimate";
 import { ListingActions } from "@/components/app/listing-actions";
 import { ListingGallery } from "@/components/app/listing-gallery";
@@ -26,6 +27,8 @@ import { confirmedAgoText } from "@/lib/dealer-contact";
 import { hiddenReasonText } from "@/lib/dealer-insights";
 import { dealerCard } from "@/lib/dealer-server";
 import { formatArPhone } from "@/lib/phone";
+import { parseInMomentOffer } from "@/lib/in-moment-offer";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchMatchMargins, marginAccess, marginTeasersFor } from "@/lib/margin-data";
 import {
   BASE_SELLER_QUESTIONS,
@@ -85,6 +88,12 @@ async function guideIndexOrEmpty(): Promise<GuideIndexEntry[]> {
     console.error("listing page: published guides", error);
     return [];
   }
+}
+
+/** app_config.in_moment_offer.detail_card for this account (public.in_moment_offer); null on any failure. */
+async function inMomentCardOffer(userId: string) {
+  const { data, error } = await createAdminClient().rpc("in_moment_offer", { p_user: userId, p_piece: "detail_card" });
+  return error ? null : parseInMomentOffer(data);
 }
 
 export default async function ListingPage({ params, searchParams }: PageProps<"/app/listings/[id]">) {
@@ -158,7 +167,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   // A down payment or an installment that moved is no price history (PAR-03).
   const showHistory = history.length >= 2 && !publishedIsPartial(listing);
   const linked = linkedListingIds(flags);
-  const [similar, cost, ownProfile, catalogModel, margins, marginTeaser, present, sellAnswered, guideIndex] = await Promise.all([
+  const [similar, cost, ownProfile, catalogModel, margins, marginTeaser, present, sellAnswered, guideIndex, offer] = await Promise.all([
     gone ? Promise.resolve([]) : similarListings(supabase, listing, priceRef),
     // PAR-01: with the plan's total_cost flag, the jurisdiction of the best match's search.
     gone ? Promise.resolve(null) : costEstimateFor(supabase, user.id, listing, best?.search_profile_id ?? null),
@@ -181,6 +190,8 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
     showFichaQuestion(cfg.sellIntent, user, false) ? hasAnswered(user.id) : Promise.resolve(true),
     // PAR-04: whether the listing's make and catalog model have a published guide.
     guideIndexOrEmpty(),
+    // Oferta en el momento, pieza C: from an alert of this account (RLS read it), once a day, free plan only.
+    fromAlert && cfg.inMomentOffer?.detail_card === true ? inMomentCardOffer(user.id) : Promise.resolve(null),
   ]);
   // The worker's match (guides.pick): the catalog's model, else the listing's own.
   const guide = guideForListing(guideIndex, listing.make, catalogModel ?? listing.model);
@@ -213,6 +224,8 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
       <Link href={back} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> {best?.search_profiles?.name ?? "Inicio"}
       </Link>
+
+      {offer && fromAlert ? <InMomentCard offer={offer} notificationId={fromAlert} /> : null}
 
       {dealer?.viewerIsMember ? (
         <p role="status" data-testid="dealer-preview" className="mt-4 rounded-lg bg-muted p-4 text-[15px]">

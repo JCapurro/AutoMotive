@@ -661,3 +661,42 @@ class TotalCostTests(NotificationsCase):
         [mail] = [m for m in self.emails if m["subject"].startswith("🔥")]
         self.assertIn("Costo total estimado: USD 15.790 – 16.560 (ARS 20.527.000 – 21.518.000). Parámetros al 30/10.",
                       mail["text"].splitlines())
+
+
+@requires_db
+class InMomentOfferTests(NotificationsCase):
+    """Oferta en el momento, pieza A: the pass's line from the account's 2nd emailed alert, with the switch on."""
+
+    async def two_alerts(self) -> list[dict]:
+        await self.matched(await self.match(self.profile, await self.listing(), "good", 74))
+        self.assertEqual(await self.notifier.deliver(), 3)
+        await self.matched(await self.match(self.profile, await self.listing(price=11_000, price_usd=11_000), "good", 75))
+        self.assertEqual(await self.notifier.deliver(), 3)
+        return [m for m in self.emails]
+
+    async def test_switch_off_nothing_changes(self):
+        mails = await self.two_alerts()
+        self.assertFalse(any("Activar por" in m["text"] for m in mails))
+        [n] = await self.rows("SELECT count(*) AS n FROM events WHERE name = 'in_moment_offer_viewed'")
+        self.assertEqual(n["n"], 0)
+
+    async def test_from_the_second_email_with_the_pass_price_and_its_event(self):
+        await self.set_config("in_moment_offer", {"email": True, "interstitial": False, "detail_card": False})
+        first, second = await self.two_alerts()
+        self.assertNotIn("Activar por", first["text"])
+        self.assertIn("Activar por $5.000", second["text"])
+        self.assertIn("/r/", second["text"].split("Activar por $5.000: ")[1])
+        rows = [r for r in await self.notifications("email")]
+        self.assertNotIn("in_moment_offer", rows[0]["payload"])
+        self.assertEqual(rows[1]["payload"]["in_moment_offer"]["amount"], 5000)
+        events = await self.rows("SELECT props FROM events WHERE name = 'in_moment_offer_viewed'")
+        self.assertEqual([e["props"]["piece"] for e in events], ["email"])
+        self.assertEqual(events[0]["props"]["notification_id"], rows[1]["id"])
+
+    async def test_a_paid_plan_never_gets_it(self):
+        await self.set_config("in_moment_offer", {"email": True, "interstitial": False, "detail_card": False})
+        async with db.connection() as cx:
+            await cx.execute("UPDATE profiles SET plan = 'pass', plan_expires_at = now() + interval '7 days' "
+                             "WHERE id = %s", (self.user,))
+        mails = await self.two_alerts()
+        self.assertFalse(any("Activar por" in m["text"] for m in mails))
