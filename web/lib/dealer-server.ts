@@ -5,6 +5,7 @@ import { cache } from "react";
 import { currentUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
 import { type DealerCard, parseDealerCard } from "@/lib/dealer-contact";
+import { type DealerCondition, dealerCondition, evenSample, type PoolText } from "@/lib/dealer-condition";
 import { parseMarket } from "@/lib/dealer-insights";
 import { parsePriceContext, type PriceContext, priceReasons, type PriceWhy } from "@/lib/dealer-price-reasons";
 import { channelOn } from "@/lib/dealer-program";
@@ -118,6 +119,64 @@ export async function priceContexts(): Promise<Map<number, PriceContext>> {
     if (ctx) out.set(row.item_id, ctx);
   }
   return out;
+}
+
+type MarketRow = { listing_id: number; price_usd: number | string; in_ref: boolean | null };
+const photoCount = (images: unknown): number | null => (Array.isArray(images) ? images.length : null);
+/** Texts read per call (ids in the URL). */
+const TEXT_CHUNK = 150;
+/** Reference listings read at most: the median of more says the same. */
+const MAX_POOL_TEXTS = 300;
+
+/**
+ * «Lo que declaran los avisos» of one car (lib/dealer-condition.ts), behind app_config.price_why.agency.
+ * The reference listings of dealer_market_listings() (pass `rows` when the page already has them) with
+ * their title, description and AI read, and the agency's own ad. null with the switch off or on any error.
+ */
+export async function marketCondition(itemId: number, priceUsd: number | null, rows?: MarketRow[] | null): Promise<DealerCondition | null> {
+  const cfg = await webConfig();
+  if (cfg.priceWhy?.agency !== true) return null;
+  const supabase = await createClient();
+  let market = rows ?? null;
+  if (!market) {
+    const { data, error } = await supabase.rpc("dealer_market_listings", { p_item_id: itemId });
+    if (error) {
+      console.error("dealer_market_listings:", error.code);
+      return null;
+    }
+    market = data ?? [];
+  }
+  const { data: item } = await supabase.from("dealer_stock_items").select("listing_id, origin, title, description, images").eq("id", itemId).maybeSingle();
+  if (!item) return null;
+  // The rows come by price: an even sample, never the cheapest ones (that would pull every median down).
+  const all = market.filter((r) => r.in_ref !== false);
+  const ref = evenSample(all, MAX_POOL_TEXTS);
+  const ids = [...ref.map((r) => r.listing_id), ...(item.listing_id ? [item.listing_id] : [])];
+  const texts = new Map<number, { title: string | null; description: string | null; description_facts: unknown; images: unknown }>();
+  for (let i = 0; i < ids.length; i += TEXT_CHUNK) {
+    const { data, error } = await supabase.from("listings").select("id, title, description, description_facts, images").in("id", ids.slice(i, i + TEXT_CHUNK));
+    if (error) {
+      console.error("market condition texts:", error.code);
+      return null;
+    }
+    for (const l of data ?? []) texts.set(l.id, l);
+  }
+  const pool: PoolText[] = ref.flatMap((r) => {
+    const t = texts.get(r.listing_id);
+    const priceUsd = Number(r.price_usd);
+    return t && priceUsd > 0 ? [{ priceUsd, title: t.title, description: t.description, description_facts: t.description_facts, photos: photoCount(t.images) }] : [];
+  });
+  // The agency's ad: its synced listing when there is one (what buyers see), else what it loaded.
+  const listing = item.listing_id ? texts.get(item.listing_id) : undefined;
+  return dealerCondition(pool, {
+    title: listing?.title ?? item.title,
+    description: item.description || listing?.description || null,
+    description_facts: item.description ? null : listing?.description_facts ?? null,   // the AI read is of the listing's text
+    photos: Math.max(photoCount(item.images) ?? 0, photoCount(listing?.images) ?? 0) || null,
+    // A synced listing read from its card may have a description we never read; what the agency loaded is known.
+    descriptionKnown: item.origin !== "sync" || Boolean(item.description || listing?.description),
+    priceUsd,
+  }, all.length > ref.length ? all.length : pool.length);
 }
 
 /** The «por qué» of one insight row, or null (price in line, no reference, no context). */

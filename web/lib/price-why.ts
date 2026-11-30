@@ -35,10 +35,10 @@ export type EffectsSet = { n: number; signals?: Record<string, SignalEffect> };
 export type PriceWhyEffects = { v?: number; min_n?: number; general?: EffectsSet; by_model?: Record<string, EffectsSet> };
 
 /** app_config.price_why: each piece on only when explicitly true. */
-export type PriceWhySwitches = { detail: boolean; card: boolean; email: boolean; effects: boolean };
+export type PriceWhySwitches = { detail: boolean; card: boolean; email: boolean; effects: boolean; agency: boolean };
 export function priceWhySwitches(raw: unknown): PriceWhySwitches {
   const v = record(raw);
-  return { detail: v.detail === true, card: v.card === true, email: v.email === true, effects: v.effects === true };
+  return { detail: v.detail === true, card: v.card === true, email: v.email === true, effects: v.effects === true, agency: v.agency === true };
 }
 
 export const MAX_REASONS = 3;

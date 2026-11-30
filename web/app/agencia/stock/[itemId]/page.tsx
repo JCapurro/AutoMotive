@@ -23,8 +23,9 @@ import {
   SUGGESTED_PRICE_NOTE,
   suggestedPrice,
 } from "@/lib/dealer-insights";
+import { ConditionBlock } from "@/components/agencia/condition";
 import { PriceWhyBlock } from "@/components/agencia/price-why";
-import { myDealer, priceContexts, stockInsights, whyOf } from "@/lib/dealer-server";
+import { marketCondition, myDealer, priceContexts, stockInsights, whyOf } from "@/lib/dealer-server";
 import { money, number, vehicle } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -52,7 +53,10 @@ export default async function ItemPage({ params }: PageProps<"/agencia/stock/[it
     : null;
 
   const market = parseMarket(insight?.market);
-  const why = insight && (item.status === "available" || item.status === "reserved") ? whyOf(insight, await priceContexts()) : null;
+  const onSale = item.status === "available" || item.status === "reserved";
+  const [why, condition] = insight && onSale
+    ? await Promise.all([priceContexts().then((c) => whyOf(insight, c)), marketCondition(itemId, insight.price_usd)])
+    : [null, null];
   const demand = parseDemand(insight?.demand);
   const check = priceCheck(market);
   const suggested = item.status === "sold" || item.status === "archived" ? null
@@ -115,6 +119,7 @@ export default async function ItemPage({ params }: PageProps<"/agencia/stock/[it
       </section>
 
       <PriceWhyBlock why={why} />
+      <ConditionBlock condition={condition} />
 
       {suggested ? (
         <section className="space-y-2" data-testid="item-suggested">

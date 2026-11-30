@@ -4,9 +4,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { MarketView, type MarketListing } from "@/components/agencia/market-view";
+import { ConditionBlock } from "@/components/agencia/condition";
 import { PriceWhyBlock } from "@/components/agencia/price-why";
 import { marketBasisChip, marketBasisText, parseMarket } from "@/lib/dealer-insights";
-import { myDealer, priceContexts, stockInsights, whyOf } from "@/lib/dealer-server";
+import { marketCondition, myDealer, priceContexts, stockInsights, whyOf } from "@/lib/dealer-server";
 import { daysSince, money, vehicle } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,6 +35,9 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
   const insight = insights.find((r) => r.item_id === itemId);
   if (!insight) notFound();
   if (error) console.error("dealer_market_listings:", error.code);
+  const condition = insight.status === "available" || insight.status === "reserved"
+    ? await marketCondition(itemId, insight.price_usd, data ?? [])   // on an error, no second call: an empty pool
+    : null;
 
   const sourceName = new Map((sources ?? []).map((s) => [s.id, s.name]));
   const listings: MarketListing[] = (data ?? []).map((l) => ({
@@ -68,6 +72,7 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
         </p>
       </header>
       <PriceWhyBlock why={whyOf(insight, contexts)} />
+      <ConditionBlock condition={condition} />
       <MarketView
         refLabel={marketBasisChip(market)}
         listings={listings}
