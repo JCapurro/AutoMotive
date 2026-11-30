@@ -40,6 +40,7 @@ from datetime import datetime
 from typing import Any, Iterable
 
 import db
+import config
 from config import (COLOR_VISION_TICK_SECONDS, CRAWL_JITTER_SECONDS, DESCRIPTION_READS_TICK_SECONDS,
                     RECOMMENDED_MAX_AGE_DAYS, TICK_INTERVAL_SECONDS)
 from db.repos import expired_matches
@@ -431,12 +432,28 @@ async def _counting_profiles() -> list[dict] | None:
         return None
 
 
+_last_sweep: float | None = None
+
+
+async def _enabled_profiles() -> list[dict]:
+    """The enabled searches, sweeping ended plans first at most every
+    EXPIRY_SWEEP_SECONDS (~0.7 s of disk reads each, every tick until 2026-11-30).
+    The time is kept only once a sweep went through: a failed one is tried again."""
+    global _last_sweep
+    now = time.monotonic()
+    sweep = _last_sweep is None or now - _last_sweep >= config.EXPIRY_SWEEP_SECONDS
+    rows = await db.enabled_profiles(sweep=sweep)
+    if sweep:
+        _last_sweep = now
+    return rows
+
+
 async def tick(notifier: Notifier, lanes: crawl.Lanes, stop: asyncio.Event | None = None,
                on_health: crawl.HealthHandler | None = None) -> None:
     """Sync targets, bootstrap new searches and start the idle sources' lanes.
     It never waits for a crawl: the next tick comes TICK_INTERVAL_SECONDS
     later whatever a source is doing."""
-    await crawl.sync_targets(await db.enabled_profiles(), await _counting_profiles())
+    await crawl.sync_targets(await _enabled_profiles(), await _counting_profiles())
     await rematch.run_pending()
     started = await lanes.start_due(batch_handler(notifier), jitter_seconds=CRAWL_JITTER_SECONDS, stop=stop,
                                     on_health=on_health)

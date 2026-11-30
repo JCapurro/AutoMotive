@@ -13,11 +13,13 @@ bootstrapped against the listings already stored (pipeline/rematch.py).
 """
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
+import config
 from db.legacy_filters import split_vehicles, to_legacy, to_profile
 from db.pool import connection
 from db.repos.catalog import resolve_make_model
@@ -284,24 +286,64 @@ async def mark_bootstrapped(alert_id: int, requested_at: Any = _ANY_REQUEST) -> 
             " WHERE id = %s", (requested_at, alert_id))
 
 
-async def enabled_profiles() -> list[dict[str, Any]]:
-    """Every enabled profile, web or Telegram: what crawl targets are derived from."""
+async def enabled_profiles(*, sweep: bool = True) -> list[dict[str, Any]]:
+    """Every enabled profile, web or Telegram: what crawl targets are derived from.
+    With `sweep` it first runs the sweep of ended plans (expire_commercial_access),
+    which pauses the searches an end leaves without access; the scheduler asks
+    for it at most every EXPIRY_SWEEP_SECONDS (pipeline/scheduler.py)."""
     async with connection() as cx:
-        await cx.execute("SELECT public.expire_commercial_access()")
+        if sweep:
+            await cx.execute("SELECT public.expire_commercial_access()")
         return await (await cx.execute(
             "SELECT id, filters, origin_lat, origin_lon FROM search_profiles "
             " WHERE public.search_access_active(id) ORDER BY id")).fetchall()
+
+
+# The searches 2.5 counts as (search_profile_id, ended_at), read at most every
+# COUNT_AFTER_EXPIRY_CACHE_SECONDS: count_after_expiry_searches() takes ~1.3 s
+# and every batch asked it twice (2026-11-30). A plan ending or a payment shows
+# up a minute late at most; the rows read with it (filters, profile) are always fresh.
+_counted: tuple[float, list[tuple[int, Any]]] | None = None
+
+
+def forget_counted() -> None:
+    global _counted
+    _counted = None
+
+
+async def _counted_searches() -> list[tuple[int, Any]]:
+    global _counted
+    ttl = config.COUNT_AFTER_EXPIRY_CACHE_SECONDS
+    if ttl > 0 and _counted is not None and time.monotonic() - _counted[0] < ttl:
+        return _counted[1]
+    async with connection() as cx:
+        rows = await (await cx.execute(
+            "SELECT search_profile_id, ended_at FROM public.count_after_expiry_searches()")).fetchall()
+    result = [(r["search_profile_id"], r["ended_at"]) for r in rows]
+    _counted = (time.monotonic(), result)
+    return result
+
+
+def _counted_params(counted: list[tuple[int, Any]]) -> tuple[list[int], list[Any]]:
+    return [c[0] for c in counted], [c[1] for c in counted]
+
+
+_COUNTED = "unnest(%s::bigint[], %s::timestamptz[]) AS c(search_profile_id, ended_at)"
 
 
 async def counting_profiles() -> list[dict[str, Any]]:
     """The searches 2.5 counts after their access ended (public.count_after_expiry_searches,
     docs/MAILS_DE_PLAN.md): count-only crawl targets are derived from them.
     Call after enabled_profiles(), which pauses the searches an end leaves without access."""
+    counted = await _counted_searches()
+    if not counted:
+        return []
     async with connection() as cx:
         return await (await cx.execute(
             "SELECT sp.id, sp.filters, sp.origin_lat, sp.origin_lon "
-            "  FROM public.count_after_expiry_searches() c "
-            "  JOIN search_profiles sp ON sp.id = c.search_profile_id ORDER BY sp.id")).fetchall()
+            "  FROM " + _COUNTED +
+            "  JOIN search_profiles sp ON sp.id = c.search_profile_id ORDER BY sp.id",
+            _counted_params(counted))).fetchall()
 
 
 async def pending_rematch() -> list[dict]:
@@ -356,14 +398,18 @@ async def counting_alerts_for_target(source: str, make: str | None, model: str |
     leaves it out too) and a target by body type has nothing to count."""
     if body_type is not None:
         return []
+    counted = await _counted_searches()
+    if not counted:
+        return []
     async with connection() as cx:
         rows = await (await cx.execute(
             "SELECT q.*, c.ended_at FROM (" + _SELECT + ") q "
-            "  JOIN public.count_after_expiry_searches() c ON c.search_profile_id = q.id "
+            "  JOIN " + _COUNTED + " ON c.search_profile_id = q.id "
             " WHERE (%s OR (lower(q.filters->>'make') IS NOT DISTINCT FROM lower(%s) "
             "   AND lower(q.filters->>'model') IS NOT DISTINCT FROM lower(%s))) "
             "   AND (NOT q.filters ? 'sources' OR q.filters->'sources' ? %s) "
             "   AND NOT public.search_is_model_less(q.filters) "
             " ORDER BY q.id",
-            (inventory and make is None and model is None, make, model, source))).fetchall()
+            (*_counted_params(counted), inventory and make is None and model is None,
+             make, model, source))).fetchall()
     return [{**_to_alert(r), "ended_at": r["ended_at"]} for r in rows]
