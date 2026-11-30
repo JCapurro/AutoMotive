@@ -159,11 +159,14 @@ async def publication_dates(target: dict[str, Any]) -> dict[str, int]:
                 "   AND published_at IS NOT NULL AND last_seen_at >= now() - interval '2 days'",
                 (target["source"], target["body_type"]))).fetchall()
             return {r["external_id"]: int(r["published_at"].timestamp()) for r in rows}
+        # `lower(make) = …` (not IS NOT DISTINCT FROM) so listings_source_make_seen_idx
+        # serves it: the other form read every listing of the source from disk.
+        make = target.get("make")
         rows = await (await cx.execute(
             "SELECT external_id, published_at FROM listings WHERE source = %s "
-            " AND lower(make) IS NOT DISTINCT FROM lower(%s) AND published_at IS NOT NULL "
-            " AND last_seen_at >= now() - interval '35 days'",
-            (target["source"], target.get("make")))).fetchall()
+            + (" AND lower(make) = lower(%s)" if make is not None else " AND make IS NULL")
+            + " AND published_at IS NOT NULL AND last_seen_at >= now() - interval '35 days'",
+            (target["source"], make) if make is not None else (target["source"],))).fetchall()
     return {r["external_id"]: int(r["published_at"].timestamp()) for r in rows}
 
 
