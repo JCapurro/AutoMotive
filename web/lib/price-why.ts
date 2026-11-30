@@ -59,7 +59,9 @@ const EFFECT_TEXT: Record<string, string> = {
 // The words (same regexes as worker/tools/compare_car.py and intelligence/price_signals.py)
 // ---------------------------------------------------------------------------
 
-const NEGATOR = /\b(sin|no|nunca|ni|ningun[oa]?|libre de|cero)\b[^.;,\n]{0,30}$/;
+// A negation just before (same clause, up to 30 chars), a lone 0 included («0 gastos pendientes», never «2.0»).
+// Twin of worker intelligence/description_state.py _NEGATOR (shared cases: worker/tests/fixtures/price_why/signals.json).
+const NEGATOR = /(?:\b(?:sin|no|nunca|jamas|ni|ningun[oa]?|nada|libres?(?: de)?|al dia (?:de|con)|cero)\b|(?:^|[^\d.,])0(?![\d.,]))[^.;,\n]{0,30}$/;   // no lookbehind: Safari < 16.4
 const DAMAGE = new RegExp(
   String.raw`\b(choque[sd]?|chocad[oa]s?|colision\w*|golpe[s]?|golpead[oa]s?|abollad\w*|abolladura\w*|raspon\w*|` +
     String.raw`rayon(?:es)?|rayad[oa]s?|rayas?|granizo|granizad[oa]s?|repintad[oa]s?|repintur\w*|despintad\w*|` +
@@ -68,8 +70,12 @@ const DAMAGE = new RegExp(
     String.raw`chapa y pintura a)\b`, "g");
 const PENDING = new RegExp(
   String.raw`\b(pendientes?|a (?:realizar|cambiar|reparar|arreglar|hacer|renovar|regularizar)|por (?:hacer|cambiar|reparar|arreglar)|` +
-    String.raw`faltan?|hay que|necesita|requiere|vencid[oa]s?|deudas?)\b`, "g");
-const URGENT = /\b(urgente|urgencia|liquido|me voy del pais|me mudo|por viaje|necesito vender|vendo ya)\b/g;
+    String.raw`faltan?|hay que|vencid[oa]s?|deudas?|` +
+    // «necesita / requiere» only with a repair within two words («quien necesita un vehículo» is not one).
+    String.raw`(?:necesita|requiere)\s+(?:\w+\s+){0,2}?(?:cambi\w*|repar\w*|arregl\w*|service|servicio|pintura|chapa|` +
+    String.raw`embrague|cubiertas?|neumaticos?|bateria|distribucion|frenos?|amortiguador\w*|tren delantero|mantenimiento))\b`, "g");
+// «liquido» is also the fluid: not before «refrigerante», «de frenos», «hidráulico», «limpiaparabrisas»…
+const URGENT = /\b(urgente|urgencia|liquido(?! (?:refrigerante|de |hidraulic\w*|limpia\w*|lava\w*))|me voy del pais|me mudo|por viaje|necesito vender|vendo ya)\b/g;
 const GNC = /\b(gnc|equipo de gas)\b/g;
 const APTO = /\b(apto|preparado)\s+(para\s+)?$/;   // «apto (para) GNC» is not GNC
 const MIN_DESCRIPTION_CHARS = 15;
@@ -100,10 +106,18 @@ function firstHit(pattern: RegExp, original: string, skip?: RegExp): string | nu
     const before = text.slice(Math.max(0, m.index - 40), m.index);
     if (NEGATOR.test(before) || skip?.test(before)) continue;
     const tail = text.slice(m.index, m.index + m[0].length + SNIPPET_AFTER);
-    const cut = tail.split(/[.;\n]/)[0].trimEnd();
+    const clause = tail.split(/[;\n]|\.(?!\d)/)[0];   // the clause ends at «.», never the one of «84.000»
+    let cut = clause.trimEnd();
+    // Cut before the clause ends: back to a whole word, and say it goes on.
+    const more = clause.length === tail.length && m.index + tail.length < text.length;
+    if (more) {
+      const space = cut.lastIndexOf(" ");
+      if (space >= m[0].length) cut = cut.slice(0, space);
+    }
     const start = index[m.index];
     const end = index[Math.min(m.index + cut.length, index.length) - 1] + 1;
-    return clip(original.slice(start, end).trim());
+    const quote = original.slice(start, end).trim();
+    return clip(more ? `${quote}…` : quote);
   }
   return null;
 }
@@ -162,8 +176,14 @@ export function declaredSignals(listing: DescriptionListing): Found[] {
     }
     const urgent = claimed(facts, "urgent_sale");
     if (urgent?.value === true) out.push({ signal: "urgent", quote: urgent.quote ? clip(urgent.quote) : null, short: "el vendedor declara urgencia" });
-    const gnc = claimed(facts, "gnc");
-    if (gnc?.value === true) out.push({ signal: "gnc", quote: gnc.quote ? clip(gnc.quote) : null, short: "tiene GNC según el aviso" });
+    if (typeof facts.v === "number" && facts.v >= 3) {
+      const gnc = claimed(facts, "gnc");
+      if (gnc?.value === true) out.push({ signal: "gnc", quote: gnc.quote ? clip(gnc.quote) : null, short: "tiene GNC según el aviso" });
+    } else {
+      // Reads before v3 have no `gnc` field: GNC from the words, as the worker.
+      const gnc = firstHit(GNC, text, APTO);
+      if (gnc) out.push({ signal: "gnc", quote: gnc, short: "tiene GNC según el aviso" });
+    }
     return out;
   }
   if (!described) return out;

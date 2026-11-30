@@ -6,6 +6,8 @@ for the signals the text declares; the dollar and the drops stay in the web bloc
 """
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from typing import Any, Mapping
 
 from intelligence.price_signals import signals
@@ -46,7 +48,9 @@ def email_line(listing: Mapping[str, Any], diff_pct: float | None) -> str | None
         if s in found:
             short = (_defect_short(facts) if s == "damage" else None) or SHORT[s]
             break
-    return f"{round(diff_pct)} % abajo de publicaciones comparables · {short}"
+    # Halves up, as the web's Math.round (round() sends 14.5 to 14 and the page would say 15).
+    pct = Decimal(str(diff_pct)).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    return f"{pct} % abajo de publicaciones comparables · {short}"
 
 
 __all__ = ["email_line"]

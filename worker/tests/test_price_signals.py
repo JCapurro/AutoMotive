@@ -55,6 +55,6 @@ def test_the_shared_cases_give_the_same_signals_as_the_web():
     from intelligence.price_signals import signals as read
     cases = json.loads((Path(__file__).parent / "fixtures" / "price_why" / "signals.json").read_text("utf-8"))["cases"]
     shared = {"damage", "pending", "urgent", "gnc"}
-    for case in cases:
-        got = read(case.get("facts"), "", case["description"]) & shared
-        assert got == set(case["signals"]), case["name"]
+    wrong = [(case["name"], sorted(got), case["signals"]) for case in cases
+             if (got := read(case.get("facts"), "", case["description"]) & shared) != set(case["signals"])]
+    assert wrong == []
