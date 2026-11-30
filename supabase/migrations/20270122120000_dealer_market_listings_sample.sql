@@ -69,14 +69,15 @@ begin
       from pool p),
   -- rank r of t is kept when some g in 0..499 has floor((g + 0.5) * t / 500) = r, i.e. an integer g with
   -- 2·r·500 - t <= 2·t·g < 2·(r + 1)·500 - t: the smallest such g, tested in exact numerics (checked
-  -- equal to the generate_series form for every t from 501 to 3.000).
+  -- equal to the generate_series form for every t from 501 to 3.000). The nullif keeps a model or a
+  -- reference without listings from dividing by zero: or/and need not evaluate left to right.
   picked as (
     select x.*,
            x.n <= c_sample
-             or 2 * x.n * ceil((2 * c_sample * x.rn - x.n)::numeric / (2 * x.n)) < 2 * c_sample * (x.rn + 1) - x.n as model_sample,
+             or 2 * x.n * ceil((2 * c_sample * x.rn - x.n)::numeric / nullif(2 * x.n, 0)) < 2 * c_sample * (x.rn + 1) - x.n as model_sample,
            x.in_ref is not false
              and (x.nr <= c_sample
-                  or 2 * x.nr * ceil((2 * c_sample * x.rr - x.nr)::numeric / (2 * x.nr)) < 2 * c_sample * (x.rr + 1) - x.nr) as ref_sample
+                  or 2 * x.nr * ceil((2 * c_sample * x.rr - x.nr)::numeric / nullif(2 * x.nr, 0)) < 2 * c_sample * (x.rr + 1) - x.nr) as ref_sample
       from ranked x)
   select y.id, y.source, y.url, y.title, y.trim, y.year, y.mileage_km, y.price, y.currency, y.price_usd,
          y.location_text, y.seller_type, y.first_seen_at, y.in_ref, y.n, y.nr, y.model_sample, y.ref_sample
