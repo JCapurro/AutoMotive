@@ -30,11 +30,19 @@ SIGNALS = ("damage", "pending", "urgent", "gnc", "service", "none")
 MIN_N = 30                   # listings with the signal, per model or overall, before an effect is told
 EFFECTS_VERSION = 1
 
-_URGENT = re.compile(r"\b(urgente|urgencia|liquido|me voy del pais|me mudo|por viaje|necesito vender|vendo ya)\b")
+# «liquido» is also the fluid: not before «refrigerante», «de frenos», «hidráulico», «limpiaparabrisas»…
+_URGENT = re.compile(r"\b(urgente|urgencia|liquido(?! (?:refrigerante|de |hidraulic\w*|limpia\w*|lava\w*))|"
+                     r"me voy del pais|me mudo|por viaje|necesito vender|vendo ya)\b")
 _GNC = re.compile(r"\b(gnc|equipo de gas)\b")
 _APTO = re.compile(r"\b(apto|preparado)\s+(para\s+)?$")      # «apto (para) GNC» is not GNC
 _SERVICE = re.compile(r"\b(services? (oficial\w*|al dia|en concesionari\w*|en agencia)|"
                       r"service oficial|todos los services|historial de services?)\b")
+
+
+def _reads_gnc(facts: Mapping[str, Any]) -> bool:
+    """The AI read has the `gnc` field (description_facts v3 and later)."""
+    v = facts.get("v")
+    return isinstance(v, int) and v >= 3
 
 
 def _gnc_words(text: str) -> bool:
@@ -55,12 +63,15 @@ def signals(facts: Any, title: str | None, description: str | None) -> set[str]:
     if group == "none":
         return {"none"}
     out: set[str] = {group} if group in ("damage", "pending") else set()
+    text = fold("\n".join((title or "", description or "")))
     if how == "llm":
         for field_, signal in (("urgent_sale", "urgent"), ("gnc", "gnc"), ("service_history", "service")):
             if claim(facts, field_) is True:
                 out.add(signal)
+        # Reads before v3 have no `gnc` field: GNC from the words, as the web.
+        if not _reads_gnc(facts) and _gnc_words(text):
+            out.add("gnc")
         return out
-    text = fold("\n".join((title or "", description or "")))
     if hits(_URGENT, text):
         out.add("urgent")
     if _gnc_words(text):

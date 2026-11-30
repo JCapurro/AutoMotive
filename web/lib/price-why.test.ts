@@ -78,6 +78,13 @@ describe("priceWhy", () => {
     expect(declaredSignals(listing)).toEqual([]);
   });
 
+  it("a quote cut before its clause ends stops at a whole word and says it goes on", () => {
+    expect(declaredSignals({ description: "Tiene detalles estéticos menores (pequeños rayones en la puerta trasera derecha y el capot)." })[0].quote)
+      .toBe("detalles estéticos menores (pequeños rayones…");
+    expect(declaredSignals({ description: "Peugeot 208, con GNC 2016 - 84.000 km. Papeles al día." })[0].quote)
+      .toBe("GNC 2016 - 84.000 km");
+  });
+
   it("tells the dollar drift of an untouched peso price", () => {
     expect(dollarDrift({ currency: "ARS", price: 17_000_000, price_usd: 10_000 },
       [{ price: 17_000_000, currency: "ARS", price_usd: 10_968 }])).toEqual({ firstUsd: 10_968, nowUsd: 10_000 });

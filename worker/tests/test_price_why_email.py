@@ -48,3 +48,8 @@ def test_copy_lint():
     lines = [email_line({**GOL, "description": d}, 20) for d in ("Tiene un golpe", "Urgente, liquido", "Muy cuidado y prolijo")]
     for line in lines:
         assert not any(term in line for term in FORBIDDEN_TERMS)
+
+
+def test_halves_round_up_as_the_page():
+    """Math.round on the page says 15 for 14.5; the email has to say the same."""
+    assert email_line({**GOL, "description": "Excelente estado, único dueño."}, 14.5).startswith("15 % abajo")

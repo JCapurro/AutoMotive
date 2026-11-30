@@ -24,7 +24,11 @@ def fold(text: str | None) -> str:
     return "".join(c for c in s if unicodedata.category(c) not in ("Mn", "Cf"))
 
 
-_NEGATOR = re.compile(r"\b(sin|no|nunca|ni|ningun[oa]?|libre de|cero)\b[^.;,\n]{0,30}$")
+# A negation just before (same clause, up to 30 chars): «sin», «jamás», «nada», «libre(s) de», «al día de/con», a
+# lone 0 («0 gastos pendientes», never the 0 of «2.0»). \Z, not $: $ also matches before a final newline, and the
+# web (JS) does not. Twin of web/lib/price-why.ts NEGATOR.
+_NEGATOR = re.compile(r"(?:\b(?:sin|no|nunca|jamas|ni|ningun[oa]?|nada|libres?(?: de)?|al dia (?:de|con)|cero)\b|"
+                      r"(?:^|[^\d.,])0(?![\d.,]))[^.;,\n]{0,30}\Z")
 _DAMAGE = re.compile(
     r"\b(choque[sd]?|chocad[oa]s?|colision\w*|golpe[s]?|golpead[oa]s?|abollad\w*|abolladura\w*|raspon\w*|"
     r"rayon(?:es)?|rayad[oa]s?|rayas?|granizo|granizad[oa]s?|repintad[oa]s?|repintur\w*|despintad\w*|"
@@ -33,7 +37,10 @@ _DAMAGE = re.compile(
     r"chapa y pintura a)\b")
 _PENDING = re.compile(
     r"\b(pendientes?|a (?:realizar|cambiar|reparar|arreglar|hacer|renovar|regularizar)|por (?:hacer|cambiar|reparar|arreglar)|"
-    r"faltan?|hay que|necesita|requiere|vencid[oa]s?|deudas?)\b")
+    r"faltan?|hay que|vencid[oa]s?|deudas?|"
+    # «necesita / requiere» only with a repair within two words («quien necesita un vehículo» is not one).
+    r"(?:necesita|requiere)\s+(?:\w+\s+){0,2}?(?:cambi\w*|repar\w*|arregl\w*|service|servicio|pintura|chapa|"
+    r"embrague|cubiertas?|neumaticos?|bateria|distribucion|frenos?|amortiguador\w*|tren delantero|mantenimiento))\b")
 _STATE_WORDS = re.compile(r"\b(impecable|excelente|buen(?:isimo)? estado|muy buen|perfecto|como nuev[oa]|"
                           r"cuidad[oa]|detalles?|estado)\b")
 
@@ -44,7 +51,13 @@ def hits(pattern: re.Pattern[str], text: str) -> list[str]:
     for m in pattern.finditer(text):
         if _NEGATOR.search(text[max(0, m.start() - 40):m.start()]):
             continue
-        out.append(re.split(r"[.;\n]", text[m.start():m.end() + 30], maxsplit=1)[0].strip())   # a bit of context
+        tail = text[m.start():m.end() + 30]                          # a bit of context, up to the clause's end
+        clause = re.split(r"[;\n]|\.(?!\d)", tail, maxsplit=1)[0]   # never the «.» of «84.000»
+        cut = clause.rstrip()
+        more = len(clause) == len(tail) and m.start() + len(tail) < len(text)   # cut mid-clause: whole words and «…»
+        if more and cut.rfind(" ") >= len(m.group(0)):
+            cut = cut[:cut.rfind(" ")]
+        out.append(cut.strip() + ("…" if more else ""))
     return out
 
 
