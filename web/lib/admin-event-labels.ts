@@ -46,6 +46,8 @@ export const EVENT_LABEL: Record<string, string> = {
   trial_offer_viewed: "Vio la oferta por autos ocultos",
   trial_offer_dismissed: "Cerró la oferta por autos ocultos",
   trial_offer_plan_selected: "Eligió un pase en la oferta",
+  price_why_viewed: "Vio «¿Por qué a este precio?» en la ficha",
+  price_why_expanded: "Abrió las citas de «¿Por qué a este precio?»",
   in_moment_offer_viewed: "Vio la oferta del pase al abrir una alerta",
   in_moment_offer_clicked: "Tocó la oferta del pase de una alerta",
   in_moment_offer_dismissed: "Cerró la oferta del pase en la ficha",

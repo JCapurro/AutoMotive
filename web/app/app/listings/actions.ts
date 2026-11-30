@@ -175,6 +175,15 @@ export async function trackSellerQuestions(listingId: number, action: "generated
   await track(supabase, user.id, `seller_questions_${action}`, { listing_id: listingId });
 }
 
+/** «¿Por qué a este precio?»: the block was shown (price_why_viewed) or opened (price_why_expanded). */
+export async function trackPriceWhy(listingId: number, action: "viewed" | "expanded", unexplained: boolean) {
+  if (!Number.isInteger(listingId) || listingId <= 0) return;
+  const user = await requireUser();
+  const supabase = await createClient();
+  await track(supabase, user.id, `price_why_${action === "expanded" ? "expanded" : "viewed"}`,
+    { listing_id: listingId, unexplained: unexplained === true });
+}
+
 const ContactMessageEvent = z.object({
   listingId: z.number().int().positive(),
   via: z.enum(["clipboard", "mailto"]),

@@ -305,7 +305,10 @@ def content(n: Notification, links: Links, now: datetime, *, owner: str | None =
             c.subject += f" · {match.get('score')}/100"
             c.lines.append(f"Opportunity Score {match.get('score')}/100")
             diff = match.get("diff_pct")
-            if diff is not None and round(diff) > 0:
+            if why := p.get("price_why"):
+                # «¿Por qué a este precio?»: the gap and what the ad says about it, in one line.
+                c.lines.append(f"{why[0].upper()}{why[1:]}.")
+            elif diff is not None and round(diff) > 0:
                 c.lines.append(f"{round(diff)}% debajo de publicaciones comparables.")
             if age := age_line(listing, now):
                 c.lines.append(age)

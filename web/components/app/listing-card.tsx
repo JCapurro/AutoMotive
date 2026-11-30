@@ -27,6 +27,7 @@ export function ListingCard({
   footer,
   track,
   costLine,
+  priceWhyLine,
   marginLine,
   marginTeaser = false,
   colorWanted = false,
@@ -66,6 +67,8 @@ export function ListingCard({
   track?: PriceTrack | null;
   /** PAR-01: the total cost estimate's header (lib/cost-estimate-data.ts costLinesFor), only with the plan's flag. */
   costLine?: string | null;
+  /** «¿Por qué a este precio?»: the gap and what the ad says (lib/price-why-server.ts priceWhyLinesFor), with app_config.price_why.card. */
+  priceWhyLine?: string | null;
   /** PRO-02: the estimated dealer margin's short card line (lib/margin-data.ts marginLinesFor), only for Pro. */
   marginLine?: string | null;
   /** Juan, 02/11: without Pro, Pro would show a margin here (marginTeasersFor): the line, unreadable. */
@@ -132,6 +135,12 @@ export function ListingCard({
       {costLine ? (
         <p data-testid="cost-estimate-line" className="col-start-2 min-w-0 text-[13px] break-words text-muted-foreground">
           {costLine}
+        </p>
+      ) : null}
+
+      {priceWhyLine ? (
+        <p data-testid="price-why-line" className="col-start-2 min-w-0 text-[13px] break-words text-muted-foreground">
+          {priceWhyLine}
         </p>
       ) : null}
 

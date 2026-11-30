@@ -12,6 +12,9 @@ import { ListingActions } from "@/components/app/listing-actions";
 import { ListingGallery } from "@/components/app/listing-gallery";
 import { ListingTracking } from "@/components/app/listing-tracking";
 import { DescriptionPriceContext, SellerDescription } from "@/components/app/description-insights";
+import { PriceWhyBlock } from "@/components/app/price-why";
+import { dollarDrift, priceWhy } from "@/lib/price-why";
+import { priceWhyEffects } from "@/lib/price-why-server";
 import { type PricePoint, PriceChange, PriceHistory } from "@/components/app/price-history";
 import { PriceHistoryDetails } from "@/components/app/price-history-details";
 import { RedFlagList } from "@/components/app/red-flag-list";
@@ -210,6 +213,17 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   const cautious = flags.some((f) => f.id === "much_cheaper") || breakdown.guard === "suspicious";
   const gap = gone ? null : priceGap(listing, priceRef, cfg.minComparables);
   const gapLine = gap ? priceGapLine(gap) : null;
+  // «¿Por qué a este precio?» (app_config.price_why.detail): in place of «Qué puede influir en el precio».
+  const why = cfg.priceWhy?.detail === true && !gone
+    ? priceWhy({
+        listing,
+        gap,
+        effects: await priceWhyEffects(),
+        questions: best?.contact_questions ?? null,
+        dollar: dollarDrift(listing, snapshots ?? []),
+        track,
+      })
+    : null;
   const scored = best != null && !gone;
   // docs/PLAN_FILTRO_COLOR.md: listings.color and how it was decided (attributes._color).
   const color = colorLine(
@@ -389,7 +403,8 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
                 cautious={cautious}
               />
             )}
-            {!gone ? <DescriptionPriceContext listing={listing} refs={priceRef} minN={cfg.minComparables} /> : null}
+            {why && priceRef ? <PriceWhyBlock listingId={listingId} why={why} comparables={priceRef.n} /> : null}
+            {!gone && cfg.priceWhy?.detail !== true ? <DescriptionPriceContext listing={listing} refs={priceRef} minN={cfg.minComparables} /> : null}
           </Section>
 
           {best && !gone ? (

@@ -36,6 +36,7 @@ import db
 from db.repos import price_curves as repo
 from db.repos.runs import log_error
 from intelligence import fair_value as fv
+from intelligence import price_signals
 from intelligence.config import IntelligenceConfig, fair_value_config
 from intelligence.f3 import warn_limited
 
@@ -95,6 +96,19 @@ def fit_model(rows: list[dict[str, Any]], params: Mapping[str, Any], *, make: st
     return curve, gate
 
 
+def model_gaps(rows: list[dict[str, Any]], curve: fv.Curve,
+               texts: Mapping[int, Mapping[str, Any]]) -> list[tuple[set[str], float]]:
+    """(signals, d) of each pool listing against its model's curve (CPU only: run it in a thread)."""
+    out: list[tuple[set[str], float]] = []
+    for r in rows:
+        value = fv.fair_value(r, curve)
+        if value is None or value.d is None:
+            continue
+        t = texts.get(r.get("id")) or {}
+        out.append((price_signals.signals(t.get("description_facts"), t.get("title"), t.get("description")), value.d))
+    return out
+
+
 def model_stats(make: str, model: str, curve: fv.Curve | None, gate: fv.Gate) -> dict[str, Any]:
     """One model of fair_value_runs.stats (§4.2)."""
     r = fv._r
@@ -130,6 +144,10 @@ async def fit_all(*, trigger: str, dry_run: bool = False, only: tuple[str, str] 
                 models = await repo.models_to_fit(cx, min_listings=int(params["min_listings"]),
                                                   max_age_days=int(comparables["max_age_days"]))
             before = await repo.enabled_before(cx)
+        # «¿Por qué a este precio?» (spec 2026-11-27 §5.3): how much cheaper the listings that declare each
+        # signal are published, only with app_config.price_why.effects explicitly true.
+        effects_on = (await db.get_config("price_why", {}) or {}).get("effects") is True
+        gaps: dict[str, list[tuple[set[str], float]]] = {}
         fitted = enabled = failed = 0
         failed_keys: list[tuple[str, str]] = []
         for m in models:
@@ -156,10 +174,21 @@ async def fit_all(*, trigger: str, dry_run: bool = False, only: tuple[str, str] 
             result["models"].append(model_stats(make, model, curve, gate))
             if curve is None:
                 continue
+            if effects_on and curve.enabled:
+                try:
+                    async with db.connection() as cx:
+                        texts = await repo.listing_texts(cx, [r["id"] for r in rows if r.get("id") is not None])
+                    gaps[f"{make}|{model}"] = await asyncio.to_thread(model_gaps, rows, curve, texts)
+                except Exception:
+                    # The effects never sink the fit: the curve is already saved.
+                    if not dry_run:
+                        await log_error("fair_value", f"effects {make} {model}", traceback.format_exc())
             fitted += 1
             enabled += int(curve.enabled)
             result["curves"][(make, model)] = curve
         result.update(models_seen=len(models), models_fitted=fitted, models_enabled=enabled, models_failed=failed)
+        if effects_on:
+            result["effects"] = price_signals.merge_overall(gaps)
         all_failed = bool(models) and failed == len(models)
         if all_failed:
             result.update(status="failed", error=f"every model failed ({failed})")
@@ -169,7 +198,8 @@ async def fit_all(*, trigger: str, dry_run: bool = False, only: tuple[str, str] 
                     await repo.disable_unseen(cx, run_id=run_id, keep=failed_keys)
                 await repo.finish_run(cx, run_id, status="failed" if all_failed else "ok",
                                       error=result["error"], models_seen=len(models), models_fitted=fitted,
-                                      models_enabled=enabled, stats={"models": result["models"], "failed": failed})
+                                      models_enabled=enabled, stats={"models": result["models"], "failed": failed,
+                                             **({"effects": result["effects"]} if "effects" in result else {})})
                 await repo.purge_runs(cx)
             invalidate_cache()
         log.info("fair_value %s: %d modelos, %d ajustados, %d habilitados, %d fallidos",
