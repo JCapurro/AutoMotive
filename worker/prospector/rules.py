@@ -26,6 +26,11 @@ _BANNED = (
     (re.compile(r"\b(darte de baja|darse de baja|no te escribo mas|responde baja|stop)\b", re.IGNORECASE),
      "tiene línea de baja"),
     (re.compile(r"\b(usted|vosotros)\b", re.IGNORECASE), "no usa voseo"),
+    # We never state a car's condition, only what listings declare (spec 2026-11-27 §5.5).
+    (re.compile(r"\b(impecables?|sin detalles|buen estado|excelente estado|como nuev[oa]s?)\b", re.IGNORECASE),
+     "afirma el estado de un auto"),
+    (re.compile(r"\b(esta|estan|lo tenes|lo tienen) (muy |un poco |bastante )?(caros?|barat[oa]s?)\b", re.IGNORECASE),
+     "juzga el precio"),
 )
 _TUTEO = re.compile(r"\b(tienes|puedes|quieres|sabes|eres|buscas|vendes|compras)\b", re.IGNORECASE)
 _EMOJI = re.compile("[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF]")
@@ -95,7 +100,10 @@ def numbers_in(text: str) -> list[str]:
 _ONE_CAR = re.compile(r"\b(vi|veo) que (tenes|tienen)( publicad[oa]s?)? (un|una|1) ")
 
 
-def check(text: str, facts: Any, *, extra_numbers: Iterable[str] = ()) -> list[str]:
+STOCK_HOOK = "auto_de_su_stock"
+
+
+def check(text: str, facts: Any, *, extra_numbers: Iterable[str] = (), hook_type: str | None = None) -> list[str]:
     """What is wrong with a message, in Spanish for the log and the page; [] when it passes."""
     problems: list[str] = []
     body = (text or "").strip()
@@ -131,7 +139,9 @@ def check(text: str, facts: Any, *, extra_numbers: Iterable[str] = ()) -> list[s
         problems.append("la pregunta no va al final")
     if "soy juan" not in folded:
         problems.append("Juan no se presenta")
-    if _ONE_CAR.search(folded):
+    if hook_type == STOCK_HOOK and not (isinstance(facts, dict) and facts.get(STOCK_HOOK)):
+        problems.append("habla de un auto de su stock y los hechos no traen ninguno")
+    if _ONE_CAR.search(folded) and hook_type != STOCK_HOOK:
         problems.append("el dato de su stock es un solo auto: usá el total o un modelo del que tiene varios")
     allowed = allowed_numbers(facts) | set(extra_numbers)
     stray = [n for n in numbers_in(body) if n not in allowed]

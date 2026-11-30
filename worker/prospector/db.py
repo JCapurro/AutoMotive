@@ -258,3 +258,35 @@ def insert_message(conn: psycopg.Connection, m: dict[str, Any]) -> int:
 
 def dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
+
+
+# «Un auto de su stock» (E4c): one of their cars against its look-alikes, as tools.compare_car does it
+# (comparable_pool with the panel's cascade, prices at today's dollar, what each listing declares from its
+# stored reading). Reads only; nothing is read with the LLM here.
+def latest_fx(conn: psycopg.Connection) -> dict[str, Any] | None:
+    """db.repos.fx.latest_stored, sync: the latest blue, else the latest oficial."""
+    for kind in ("blue", "oficial"):
+        row = conn.execute("select rate, kind, date from public.fx_rates where kind = %s order by date desc limit 1",
+                           (kind,)).fetchone()
+        if row and row["rate"] and float(row["rate"]) > 0:
+            return {"rate": float(row["rate"]), "kind": row["kind"], "date": row["date"].isoformat()}
+    return None
+
+
+def stock_comparison(conn: psycopg.Connection, listing_id: int, fx: dict[str, Any] | None) -> Any:
+    """tools.compare_car.Comparison of one listing, or None when it is not there."""
+    from tools import compare_car as cc
+    row = conn.execute(f"select {cc._CAR_COLUMNS} from public.listings where id = %s", (listing_id,)).fetchone()
+    if row is None:
+        return None
+    pool = [dict(r) for r in conn.execute(
+        f"select {cc._POOL_COLUMNS} from public.comparable_pool(%s, null, 10000, null)", (listing_id,)).fetchall()]
+    rate = fx["rate"] if fx else None
+    car = cc.Car(id=row["id"], source=row.get("source"), url=row.get("url"), title=row.get("title"),
+                 make=row.get("make"), model=row.get("model"), trim=row.get("trim"), year=row.get("year"),
+                 km=row.get("mileage_km"), price=cc._num(row.get("price")), currency=row.get("currency"),
+                 usd=cc.price_usd_today(row.get("price"), row.get("currency"), rate),
+                 photos=len(row["images"]) if isinstance(row.get("images"), list) else 0,
+                 description=row.get("description"))
+    car_facts = row["description_facts"] if cc.usable_facts(row.get("description_facts")) else None
+    return cc.build(car, pool, fx, car_facts=car_facts)
