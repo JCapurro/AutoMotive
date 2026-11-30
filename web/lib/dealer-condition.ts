@@ -22,6 +22,8 @@ const MIN_PHOTOS = 2;
 const MIN_DESCRIPTION_CHARS = 15;
 /** Within this the agency's price is «en línea» with the median of the ones that declare nothing. */
 export const IN_LINE_PCT = 3;
+/** dealer_market_listings() returns at most this many rows, the cheapest first: at the cap they are not the market. */
+export const MARKET_ROWS_CAP = 500;
 
 const nf = new Intl.NumberFormat("es-AR");
 const usd = (v: number) => money(Math.round(v), "USD");
@@ -38,9 +40,14 @@ function median(values: number[]): number | null {
 const described = (l: DescriptionListing) => (l.description ?? "").trim().length >= MIN_DESCRIPTION_CHARS;
 const declares = (l: DescriptionListing) => declaredSignals(l).some((s) => s.signal === "damage" || s.signal === "pending");
 
-/** `total`: the look-alikes there are when `pool` is an even sample of them (lib/dealer-server.ts). */
-export function dealerCondition(pool: PoolText[], own: OwnAd, total = pool.length): DealerCondition {
-  return { pool: poolLine(pool, own.priceUsd, total), own: ownLines(own, pool) };
+/**
+ * `total`: the look-alikes there are when `pool` is an even sample of them (lib/dealer-server.ts).
+ * `capped`: the market list hit MARKET_ROWS_CAP, so it holds only the cheapest ones: nothing is said
+ * about the look-alikes (their median and what they declare would lean cheap), only about the agency's ad.
+ */
+export function dealerCondition(pool: PoolText[], own: OwnAd, total = pool.length, capped = false): DealerCondition {
+  const usable = capped ? [] : pool;
+  return { pool: poolLine(usable, own.priceUsd, total), own: ownLines(own, usable) };
 }
 
 /** `count` items spread evenly over `rows` (sorted by price, the sample keeps their spread); all of them when fewer. */

@@ -69,6 +69,13 @@ describe("dealerCondition", () => {
       .toBe("De 5 de los 480 parecidos, ninguno declara detalles ni algo pendiente.");
   });
 
+  it("at the market list's cap says nothing about the look-alikes, only about the agency's ad", () => {
+    const pool = [...plain([10_000, 10_200, 10_400, 10_600, 10_800]), ad(8_000, "Tiene detalles de chapa.")];
+    const c = dealerCondition(pool, own, 500, true);
+    expect(c.pool).toBeNull();
+    expect(c.own).toEqual(["Tu aviso tiene 6 fotos.", "Tu descripción no dice nada del estado del auto."]);
+  });
+
   it("a bare «detalles» or «estado» is not about the car's state", () => {
     const pool = plain([10_000, 10_100, 10_200, 10_300, 10_400]);
     expect(dealerCondition(pool, { ...own, description: "Consultá más detalles por WhatsApp. Estado de los papeles: al día." }).own[1])
