@@ -205,8 +205,22 @@ def find_phones(ranked: list[Candidate], need: int, *, cache: dict[str, Any], ca
     return ready[:need] if len(ready) > need else ready, missing
 
 
-def lookups_for(conn) -> F.Lookups:
+def stock_hook_on(conn) -> bool:
+    """app_config.prospector.stock_hook: the first message opens with one of their cars (E4c). Off by default."""
+    cfg = db.config(conn, "prospector")
+    return isinstance(cfg, dict) and cfg.get("stock_hook") is True
+
+
+def lookups_for(conn, *, stock_hook: bool = False) -> F.Lookups:
     pool_cache: dict[int, list] = {}
+    fx = db.latest_fx(conn) if stock_hook else None
+
+    def compare(listing_id: int):
+        try:
+            return db.stock_comparison(conn, listing_id, fx)
+        except Exception as error:      # a car that cannot be compared is skipped, never the whole run
+            log(f"no pude comparar el aviso {listing_id}: {type(error).__name__}")
+            return None
 
     def pool(listing_id: int):
         if listing_id not in pool_cache:
@@ -217,6 +231,7 @@ def lookups_for(conn) -> F.Lookups:
         pool=pool,
         demand=lambda make, model, lat, lon: db.demand(conn, make, model, lat, lon, F.DEMAND_RADIUS_KM),
         stopped=lambda keys: db.stopped_listings(conn, keys, 30),
+        compare=compare if stock_hook and fx else None,
     )
 
 
@@ -227,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--new", type=int, default=NEW_PER_DAY, help="contactos nuevos de hoy (30)")
     ap.add_argument("--env-file", type=Path, default=ROOT / ".env")
     ap.add_argument("--no-followups", action="store_true")
+    ap.add_argument("--auto-del-stock", action="store_true",
+                    help="solo con --dry-run: abre con un auto de su stock aunque prospector.stock_hook esté apagado")
     ap.add_argument("--max-lookups", type=int, default=MAX_WEB_LOOKUPS)
     ap.add_argument("--solo-boton-ml", action="store_true",
                     help="prueba: solo vendedores de ML sin número en sus avisos (los del botón de WhatsApp)")
@@ -297,7 +314,10 @@ def _run(args) -> int:
     cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"{len(ready)} con WhatsApp, {len(missing)} sin contacto")
 
-    looks = lookups_for(conn)
+    stock_hook = (args.dry_run and args.auto_del_stock) or stock_hook_on(conn)
+    if stock_hook:
+        log("el primer mensaje abre con un auto de su stock (prospector.stock_hook)")
+    looks = lookups_for(conn, stock_hook=stock_hook)
     checker = alive.Checker()          # each hook's listing page, read once, a few seconds apart
     examples = [dict(r) for r in db.replied_examples(conn)] if live else []
     jobs: list[writer.Job] = []

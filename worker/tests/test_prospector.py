@@ -653,3 +653,132 @@ def test_voseo_with_accents_is_not_tuteo():
     assert not any("tuteo" in p for p in rules.check(vos, facts))
     tu = "Hola, Pablo. Soy Juan, de Ese Auto. Te aviso así compras stock antes que otro.\n\n¿Te lo armo?"
     assert any("tuteo" in p for p in rules.check(tu, facts))
+
+
+# ----------------------------------------------------------------------------- un auto de su stock (E4c)
+
+FX = {"rate": 1000.0, "kind": "blue", "date": "2026-11-30"}
+
+
+def comparison_of(r, *, clean=10, declaring=2, km=90000):
+    """tools.compare_car's comparison of row `r`: `clean` look-alikes from US$ 10.000 up by 200, and
+    `declaring` that declare damage at US$ 8.000 (prices in pesos at 1.000)."""
+    from tools import compare_car as cc
+    pool = [{"id": 1000 + i, "source": "mercadolibre", "url": None, "title": "Toyota Etios", "trim": None,
+             "year": r["year"], "mileage_km": km, "price": 10_000_000 + 200_000 * i, "currency": "ARS",
+             "description": "Único dueño, papeles al día, listo para transferir.", "description_facts": None,
+             "attributes": {}} for i in range(clean)]
+    pool += [{"id": 2000 + i, "source": "mercadolibre", "url": None, "title": "Toyota Etios", "trim": None,
+              "year": r["year"], "mileage_km": km + 1000 * (i + 1), "price": 8_000_000, "currency": "ARS",
+              "description": "Tiene un choque en la puerta trasera.", "description_facts": None,
+              "attributes": {}} for i in range(declaring)]
+    car = cc.Car(id=r["id"], source=r["source"], url=r["url"], title=r["title"], make=r["make"], model=r["model"],
+                 trim=r.get("trim"), year=r["year"], km=r.get("mileage_km"), price=r["price"], currency=r["currency"],
+                 usd=None, photos=8, description="Recibimos permuta.")
+    return cc.build(car, pool, FX)
+
+
+def stock_looks(compare):
+    return F.Lookups(pool=lambda _id: [], demand=lambda *a: 0, stopped=lambda keys: 0, compare=compare)
+
+
+def test_stock_car_fact_against_the_ones_that_declare_nothing():
+    r = row(7, year=2015, price=12_000_000)
+    fact = F.stock_car_fact(r, comparison_of(r))
+    assert fact == {
+        "auto": "Toyota Etios 2015", "precio_publicado": "$12.000.000", "parecidos_publicados": 12,
+        "parecidos_son": "año ±1 y km parecidos", "mediana_de_los_parecidos": "$10.700.000",
+        "la_mitad_pide_entre": {"desde": "$10.150.000", "hasta": "$11.250.000"},
+        "declaran_detalles_o_algo_pendiente": 2, "mediana_sin_los_que_declaran": "$10.900.000",
+        "su_precio_se_compara_con": "la mediana de los que no declaran detalles ni algo pendiente",
+        "su_precio_queda": "arriba de", "diferencia_pct": 10,
+        "dolar": "los precios en pesos de los parecidos, al dólar de hoy", "listing_id": 7,
+    }
+
+
+def test_stock_car_fact_with_few_clean_ones_compares_with_all_and_says_in_line():
+    r = row(7, year=2015, price=10_500_000)
+    fact = F.stock_car_fact(r, comparison_of(r, clean=6, declaring=3))
+    assert fact["su_precio_se_compara_con"] == "la mediana de todos los parecidos"
+    assert "mediana_sin_los_que_declaran" not in fact
+    assert fact["su_precio_queda"] == "en línea con" and "diferencia_pct" not in fact
+
+
+def test_stock_car_fact_needs_enough_look_alikes_and_a_dollar():
+    r = row(7, year=2015)
+    assert F.stock_car_fact(r, comparison_of(r, clean=5, declaring=2)) is None
+    c = comparison_of(r)
+    c.fx = None
+    assert F.stock_car_fact(r, c) is None
+    assert F.stock_car_fact(r, None) is None
+
+
+def test_stock_car_fact_skips_a_car_far_from_the_median():
+    assert F.stock_car_fact(row(7, year=2015, price=13_000_000), comparison_of(row(7, year=2015, price=13_000_000))) is not None
+    assert F.stock_car_fact(row(7, year=2015, price=13_200_000), comparison_of(row(7, year=2015, price=13_200_000))) is None
+    assert F.stock_car_fact(row(7, year=2015, price=8_500_000), comparison_of(row(7, year=2015, price=8_500_000))) is None
+
+
+def test_stock_car_tries_their_main_model_first_and_skips_cars_without_look_alikes():
+    p = Prospect([Seller("facebook", "Autos Perez", [row(1, model="Ka", year=2018), row(2, year=2014),
+                                                       row(3, year=2016), row(4, model="Ka", year=2012)])],
+                 kind="agencia")
+    asked = []
+
+    def compare(listing_id):
+        asked.append(listing_id)
+        r = next(x for x in p.listings if x["id"] == listing_id)
+        return comparison_of(r, clean=3 if listing_id == 1 else 10)
+
+    fact = F.stock_car(p, stock_looks(compare))
+    assert asked == [1, 3]                     # Ka (2 of them, the newest first) had too few; then the newest Etios
+    assert fact["auto"] == "Toyota Etios 2016"
+    assert F.stock_car(p, stock_looks(None)) is None       # the switch off: nothing compared
+
+
+def test_build_says_the_stock_car_only_in_the_first_message():
+    p = prospect_rosario()
+    looks = stock_looks(lambda lid: comparison_of(next(x for x in p.listings if x["id"] == lid)))
+    assert F.build(p, pool=[], zone_map=None, lookups=looks, now=NOW)["auto_de_su_stock"]["auto"] == "Toyota Etios 2013"
+    assert F.build(p, pool=[], zone_map=None, lookups=looks, now=NOW, step="seguimiento")["auto_de_su_stock"] is None
+
+
+STOCK_MESSAGE = ("Hola, ¿cómo andan? Soy Juan, de Ese Auto. Es una página que revisa todo el día los avisos de "
+                 "Mercado Libre, Facebook y otros portales.\n\nMiré su Toyota Etios 2015 de $12.000.000: hay 12 "
+                 "parecidos publicados y la mitad pide entre $10.150.000 y $11.250.000. De esos, 2 declaran detalles; "
+                 "sin ellos, su precio queda 10 % arriba de la mediana.\n\nPueden cargar todos sus autos y ver esto de "
+                 "cada uno, y les avisa por mail cuando sale uno más barato.\n\n¿Se los dejo andando gratis 15 días?")
+
+
+def stock_facts():
+    r = row(7, year=2015, price=12_000_000)
+    return {"saludo": "Hola, ¿cómo andan?", "producto": F.PRODUCT, "ganchos": [],
+            "auto_de_su_stock": F.stock_car_fact(r, comparison_of(r))}
+
+
+def test_a_stock_car_message_passes_only_as_that_type_and_with_the_car_in_the_facts():
+    facts = stock_facts()
+    assert rules.check(STOCK_MESSAGE, facts, hook_type="auto_de_su_stock") == []
+    assert any("auto de su stock" in p for p in
+               rules.check(STOCK_MESSAGE, {**facts, "auto_de_su_stock": None}, hook_type="auto_de_su_stock"))
+    weak = STOCK_MESSAGE.replace("Miré su", "Vi que tienen un")
+    assert any("un solo auto" in p for p in rules.check(weak, facts, hook_type="oportunidad"))
+    assert not any("un solo auto" in p for p in rules.check(weak, facts, hook_type="auto_de_su_stock"))
+
+
+@pytest.mark.parametrize("change, problem", [
+    (lambda t: t.replace("su precio queda 10 % arriba de la mediana", "está caro"), "juzga el precio"),
+    (lambda t: t.replace("De esos, 2 declaran detalles;", "Los suyos están impecables;"), "afirma el estado"),
+    (lambda t: t.replace("10 %", "11 %"), "números que no están en los hechos: 11"),
+])
+def test_stock_car_message_rules(change, problem):
+    assert any(problem in p for p in rules.check(change(STOCK_MESSAGE), stock_facts(), hook_type="auto_de_su_stock"))
+
+
+def test_writer_checks_each_variant_with_its_type():
+    job = writer.Job("p1", stock_facts())
+    job.variants = [{"tipo_gancho": "auto_de_su_stock", "texto": STOCK_MESSAGE},
+                    {"tipo_gancho": "oportunidad", "texto": STOCK_MESSAGE.replace("Miré su", "Vi que tienen un")}]
+    writer._checked(job)
+    assert job.variants[0]["problemas_automaticos"] == []
+    assert any("un solo auto" in p for p in job.variants[1]["problemas_automaticos"])

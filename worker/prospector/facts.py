@@ -50,6 +50,13 @@ HOOK_ANY_MODEL = False
 HOOK_RADIUS_KM = DEMAND_RADIUS_KM   # a hook outside their partido must be this close, like a search's radius
 DEMAND_MIN = 3            # below this a count could point at a person
 POSITION_MIN_N = 5
+# «Un auto de su stock» (E4c, spec 2026-11-27 «¿Por qué a este precio?» §5.4): one of their cars against its
+# look-alikes, as the dealers' panel shows it. Behind app_config.prospector.stock_hook.
+STOCK_HOOK_MIN_N = 8            # look-alikes needed to say where their price stands (as HOOK_MIN_N)
+STOCK_HOOK_TRIES = 4            # of their cars compared at most, to find one with enough look-alikes
+STOCK_HOOK_IN_LINE_PCT = 3      # within this their price is «en línea» with the median
+STOCK_HOOK_MAX_GAP_PCT = 20     # farther than this it is likely something the listing does not say (a debt, an
+                                # advance): another car opens the message (dry run 2026-11-30: a Cronos at -33 %)
 PRODUCT = {
     "que_hace": ("Ese Auto lee los avisos nuevos de Mercado Libre, Marketplace, deRuedas, RosarioGarage, "
                  "Autocosmos y sitios de agencias, los compara con autos parecidos y avisa cuando aparece uno "
@@ -338,6 +345,100 @@ class Lookups:
     pool: Callable[[int], list[Mapping[str, Any]]]       # the worker's comparable pool of a listing
     demand: Callable[[str, str, float, float], int]
     stopped: Callable[[list[tuple[str, str]]], int]
+    # tools.compare_car.Comparison of a listing (look-alikes at today's dollar, what each declares), or None.
+    # None here: the stock hook is off (app_config.prospector.stock_hook).
+    compare: Callable[[int], Any] | None = None
+
+
+def _round_money(value: float, currency: str) -> float:
+    """A converted median said the way a person says it: pesos to the $10.000, dollars to the US$ 100."""
+    step = 100 if currency == "USD" else 10_000
+    return round(value / step) * step
+
+
+def _quartiles(values: list[float]) -> tuple[float, float]:
+    s = sorted(values)
+
+    def q(f: float) -> float:          # percentile_cont, linear, as the panel's «La mitad pide entre»
+        pos = f * (len(s) - 1)
+        lo = math.floor(pos)
+        return s[lo] + (s[min(lo + 1, len(s) - 1)] - s[lo]) * (pos - lo)
+    return q(0.25), q(0.75)
+
+
+def stock_car_fact(row: Mapping[str, Any], comparison: Any) -> dict[str, Any] | None:
+    """One of their cars against its look-alikes (tools.compare_car.Comparison), in the car's own currency at
+    today's dollar. Where their price stands is measured against the median of the look-alikes that declare no
+    details nor anything pending when there are enough of them, else against all. None without enough
+    look-alikes or a price. It never says anything about the state of their car."""
+    c = comparison
+    car = c.car if c else None
+    if car is None or c.n < STOCK_HOOK_MIN_N or car.usd is None or not car.price or not c.fx:
+        return None
+    cur = (car.currency or "").upper()
+    if cur not in ("ARS", "USD"):
+        return None
+    rate = float(c.fx["rate"])
+
+    def shown(value_usd: float) -> str:
+        v = value_usd if cur == "USD" else value_usd * rate
+        return money(_round_money(v, cur), cur)
+
+    group = [p.usd for p in c.peers if p.in_group and p.usd is not None]
+    if len(group) < STOCK_HOOK_MIN_N:
+        return None
+    p25, p75 = _quartiles(group)
+    clean = c.declaring_n > 0 and c.without_n >= STOCK_HOOK_MIN_N and c.without_median is not None
+    ref = c.without_median if clean else c.median_usd
+    if not ref:
+        return None
+    pct = (car.usd / ref - 1) * 100
+    if abs(pct) > STOCK_HOOK_MAX_GAP_PCT:
+        return None
+    where = ("en línea con" if abs(pct) < STOCK_HOOK_IN_LINE_PCT else "arriba de" if pct > 0 else "abajo de")
+    basis = {"version_km": "misma versión, año ±1 y km parecidos", "km": "año ±1 y km parecidos",
+             "model": "mismo modelo, año ±1"}.get(c.basis, "mismo modelo, año ±1")
+    return {
+        "auto": car_name(row),
+        "precio_publicado": money(car.price, cur),
+        "parecidos_publicados": c.n,
+        "parecidos_son": basis,
+        "mediana_de_los_parecidos": shown(c.median_usd),
+        "la_mitad_pide_entre": {"desde": shown(p25), "hasta": shown(p75)},
+        "declaran_detalles_o_algo_pendiente": c.declaring_n,
+        **({"mediana_sin_los_que_declaran": shown(c.without_median)} if clean else {}),
+        "su_precio_se_compara_con": ("la mediana de los que no declaran detalles ni algo pendiente" if clean
+                                     else "la mediana de todos los parecidos"),
+        "su_precio_queda": where,
+        **({"diferencia_pct": int(round(abs(pct)))} if where != "en línea con" else {}),
+        "dolar": "los precios en pesos de los parecidos, al dólar de hoy",
+        "listing_id": row.get("id"),
+    }
+
+
+def stock_car(prospect: Prospect, lookups: Lookups) -> dict[str, Any] | None:
+    """The car of their stock the first message talks about: of the models they have most of (then the newest),
+    the first with enough look-alikes. None when the stock hook is off or none qualifies."""
+    if lookups.compare is None:
+        return None
+    rows = [r for r in prospect.listings if r.get("price") and r.get("year") and r.get("make") and r.get("model")
+            and not r.get("price_partial") and not placeholder_price(r.get("price"))]
+    models = Counter((r["make"], r["model"]) for r in rows)
+    rows.sort(key=lambda r: (-models[(r["make"], r["model"])], -(r.get("year") or 0), r.get("id") or 0))
+    seen: set[tuple[str, str]] = set()
+    tries = 0
+    for r in rows:
+        key = (r["make"], r["model"])
+        if key in seen:
+            continue
+        seen.add(key)
+        tries += 1
+        fact = stock_car_fact(r, lookups.compare(r["id"]))
+        if fact:
+            return fact
+        if tries >= STOCK_HOOK_TRIES:
+            break
+    return None
 
 
 def price_positions(prospect: Prospect, zone: Zone, lookups: Lookups, *, limit: int = 3) -> list[dict[str, Any]]:
@@ -415,6 +516,7 @@ def build(prospect: Prospect, *, pool: list[Mapping[str, Any]], zone_map: Mappin
         "dejaron_de_publicarse": {"avisos": stopped, "en_los_ultimos_dias": 30},
         "posicion_de_precios": price_positions(prospect, zone, lookups),
         "ganchos": [hook_fact(c, now, f"oportunidad_{i + 1}") for i, c in enumerate(hooks[:2])],
+        "auto_de_su_stock": stock_car(prospect, lookups) if step == "primero" else None,
         "demanda_agregada": demand_facts(prospect, rows, lookups),
         "producto": PRODUCT,
     }

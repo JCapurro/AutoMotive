@@ -13,7 +13,7 @@ const TIME_ZONE = "America/Argentina/Buenos_Aires";
 export type ProspectStatus =
   | "new" | "no_contact" | "queued" | "contacted" | "followed_up" | "replied" | "not_interested" | "wrong_number" | "closed";
 export type MessageStep = "first" | "followup" | "last";
-export type HookType = "oportunidad" | "stock_viejo" | "precio_vs_zona" | "demanda" | "dejaron_de_publicarse";
+export type HookType = "auto_de_su_stock" | "oportunidad" | "stock_viejo" | "precio_vs_zona" | "demanda" | "dejaron_de_publicarse";
 
 export type ProspectRow = {
   id: number;
@@ -58,6 +58,7 @@ export type EventRow = { prospect_id: number; message_id: number | null; kind: s
 
 export const STEP_LABEL: Record<MessageStep, string> = { first: "Primer mensaje", followup: "Seguimiento", last: "Último mensaje" };
 export const HOOK_LABEL: Record<HookType, string> = {
+  auto_de_su_stock: "Un auto de su stock",
   oportunidad: "Oportunidad fresca",
   stock_viejo: "Stock con más de 45 días",
   precio_vs_zona: "Precio contra su zona",
