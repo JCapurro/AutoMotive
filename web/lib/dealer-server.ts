@@ -5,7 +5,7 @@ import { cache } from "react";
 import { currentUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
 import { type DealerCard, parseDealerCard } from "@/lib/dealer-contact";
-import { type DealerCondition, dealerCondition, evenSample, MARKET_ROWS_CAP, type PoolText } from "@/lib/dealer-condition";
+import { type DealerCondition, dealerCondition, evenSample, idBatches, MARKET_ROWS_CAP, type PoolText } from "@/lib/dealer-condition";
 import { parseMarket } from "@/lib/dealer-insights";
 import { parsePriceContext, type PriceContext, priceReasons, type PriceWhy } from "@/lib/dealer-price-reasons";
 import { channelOn } from "@/lib/dealer-program";
@@ -124,7 +124,7 @@ export async function priceContexts(): Promise<Map<number, PriceContext>> {
 /** market_n / ref_n: the totals before the even samples; ref_sample: in the reference's sample (all absent before migration 20270122120000). */
 type MarketRow = { listing_id: number; price_usd: number | string; in_ref: boolean | null; market_n?: number | null; ref_n?: number | null; ref_sample?: boolean | null };
 const photoCount = (images: unknown): number | null => (Array.isArray(images) ? images.length : null);
-/** Texts read per call (ids in the URL). */
+/** Texts read per call (ids in the URL); the agency's own ad may make one 151. */
 const TEXT_CHUNK = 150;
 /** Reference listings read at most: the median of more says the same. */
 const MAX_POOL_TEXTS = 300;
@@ -138,16 +138,16 @@ export async function marketCondition(itemId: number, priceUsd: number | null, r
   const cfg = await webConfig();
   if (cfg.priceWhy?.agency !== true) return null;
   const supabase = await createClient();
-  let market = rows ?? null;
-  if (!market) {
-    const { data, error } = await supabase.rpc("dealer_market_listings", { p_item_id: itemId });
-    if (error) {
-      console.error("dealer_market_listings:", error.code);
-      return null;
-    }
-    market = data ?? [];
+  // The item and the market are read at the same time; then every batch of texts at once.
+  const [marketRead, { data: item }] = await Promise.all([
+    rows ? Promise.resolve({ data: rows, error: null }) : supabase.rpc("dealer_market_listings", { p_item_id: itemId }),
+    supabase.from("dealer_stock_items").select("listing_id, origin, title, description, images").eq("id", itemId).maybeSingle(),
+  ]);
+  if (marketRead.error) {
+    console.error("dealer_market_listings:", marketRead.error.code);
+    return null;
   }
-  const { data: item } = await supabase.from("dealer_stock_items").select("listing_id, origin, title, description, images").eq("id", itemId).maybeSingle();
+  const market: MarketRow[] = marketRead.data ?? [];
   if (!item) return null;
   // The old function at its cap gave the cheapest ones only, not the market: no look-alikes' texts to read.
   // The new one samples evenly over the price ranking and says how many there are (ref_n).
@@ -159,8 +159,9 @@ export async function marketCondition(itemId: number, priceUsd: number | null, r
   const lookAlikes = Math.max(refTotal ?? 0, all.length);   // every reference listing, not only the sampled ones
   const ids = [...ref.map((r) => r.listing_id), ...(item.listing_id ? [item.listing_id] : [])];
   const texts = new Map<number, { title: string | null; description: string | null; description_facts: unknown; images: unknown }>();
-  for (let i = 0; i < ids.length; i += TEXT_CHUNK) {
-    const { data, error } = await supabase.from("listings").select("id, title, description, description_facts, images").in("id", ids.slice(i, i + TEXT_CHUNK));
+  const reads = await Promise.all(idBatches(ids, ids.length - ref.length, TEXT_CHUNK).map((batch) =>
+    supabase.from("listings").select("id, title, description, description_facts, images").in("id", batch)));
+  for (const { data, error } of reads) {
     if (error) {
       console.error("market condition texts:", error.code);
       return null;

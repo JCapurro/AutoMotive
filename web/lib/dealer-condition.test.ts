@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { forbiddenTermsIn } from "./copy";
-import { dealerCondition, evenSample, type PoolText } from "./dealer-condition";
+import { dealerCondition, evenSample, idBatches, type PoolText } from "./dealer-condition";
 
 const ad = (priceUsd: number, description: string | null, photos: number | null = 12): PoolText =>
   ({ title: "VW Gol Trend 2014", description, priceUsd, photos });
@@ -94,5 +94,22 @@ describe("dealerCondition", () => {
     const all = [c.pool ?? "", ...c.own].join(" ");
     expect(forbiddenTermsIn(all)).toEqual([]);
     expect(all).not.toMatch(/sin detalles|impecable|buen estado/i);
+  });
+});
+
+describe("idBatches", () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  it("puts the agency's own ad in a read the look-alikes need anyway", () => {
+    expect(idBatches(ids(301), 1, 150).map((b) => b.length)).toEqual([151, 150]);
+    expect(idBatches(ids(151), 1, 150).map((b) => b.length)).toEqual([151]);
+    expect(idBatches(ids(300), 0, 150).map((b) => b.length)).toEqual([150, 150]);
+    expect(idBatches(ids(41), 1, 150).map((b) => b.length)).toEqual([41]);
+  });
+  it("keeps every id once, in order", () => {
+    expect(idBatches(ids(301), 1, 150).flat()).toEqual(ids(301));
+  });
+  it("no ids, no reads", () => {
+    expect(idBatches([], 0, 150)).toEqual([]);
+    expect(idBatches([7], 1, 150)).toEqual([[7]]);
   });
 });

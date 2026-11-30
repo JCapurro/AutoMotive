@@ -59,17 +59,29 @@ export function evenSample<T>(rows: T[], count: number): T[] {
   return Array.from({ length: count }, (_, i) => rows[Math.floor((i * rows.length) / count)]);
 }
 
+/**
+ * The look-alikes' ids and the agency's own ad (`extra`) in as few reads as the look-alikes need at
+ * `chunk` each: the own ad rides in one of them (300 + 1 is 2 reads of 151, never a third for one id).
+ */
+export function idBatches(ids: number[], extra: number, chunk: number): number[][] {
+  const batches = Math.max(1, Math.ceil((ids.length - extra) / chunk));
+  const size = Math.max(1, Math.ceil(ids.length / batches));
+  return Array.from({ length: Math.ceil(ids.length / size) }, (_, b) => ids.slice(b * size, (b + 1) * size));
+}
+
 function poolLine(pool: PoolText[], priceUsd: number | null, total: number): string | null {
   const n = pool.length;
   const read = pool.filter(described);
   if (read.length < MIN_POOL_N) return null;
-  const declared = read.filter(declares);
+  // declares() reads the whole ad: once per listing.
+  const declaring = new Set(pool.filter(declares));
+  const declared = read.filter((l) => declaring.has(l));
   // Many ads are read from their card only: say how many have a description to read.
   const looked = total > n ? `De ${nf.format(n)} de los ${nf.format(total)} parecidos` : `De ${nf.format(n)} parecidos`;
   const of = read.length === n ? looked : `${looked}, ${nf.format(read.length)} tienen descripción`;
   if (!declared.length) return `${of}${read.length === n ? "," : " y"} ninguno declara detalles ni algo pendiente.`;
   const head = `${of}${read.length === n ? "," : " y"} ${nf.format(declared.length)} declara${declared.length === 1 ? "" : "n"} detalles o algo pendiente`;
-  const clean = pool.filter((l) => !declares(l));
+  const clean = pool.filter((l) => !declaring.has(l));
   const cleanMedian = clean.length >= MIN_POOL_N ? median(clean.map((l) => l.priceUsd)) : null;
   if (cleanMedian == null) return `${head}.`;
   const all = median(pool.map((l) => l.priceUsd))!;
