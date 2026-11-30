@@ -14,6 +14,7 @@ import { webConfig } from "@/lib/config";
 import type { ProCtaState } from "@/lib/pro";
 import { describeVehicle, filterParts } from "@/lib/search";
 import { costLinesFor } from "@/lib/cost-estimate-data";
+import { priceWhyLinesFor } from "@/lib/price-why-server";
 import { marginAccess, marginLinesFor, marginTeasersFor } from "@/lib/margin-data";
 import { createClient } from "@/lib/supabase/server";
 import type { Filters } from "@/lib/types";
@@ -37,7 +38,7 @@ export default async function Dashboard() {
   const showMissed = missed != null && missed.found > 0 && cfg.commercialPilot;
   // §52: "Ver planes" after real activity or a plan limit.
   const pro = (cta ?? null) as ProCtaState | null;
-  const [{ data: radii }, costLines, [marginLines, marginTeasers]] = await Promise.all([
+  const [{ data: radii }, costLines, [marginLines, marginTeasers], whyLines] = await Promise.all([
     supabase.from("search_profiles").select("id, radius_km"),
     // PAR-01: the total cost line of each opportunity, with its own search's zones.
     costLinesFor(supabase, user.id, opportunities ?? []),
@@ -45,6 +46,8 @@ export default async function Dashboard() {
     marginAccess(supabase).then((access) =>
       Promise.all([marginLinesFor(supabase, access, opportunities ?? []), marginTeasersFor(user.id, access, opportunities ?? [])]),
     ),
+    // «¿Por qué a este precio?» (app_config.price_why.card).
+    priceWhyLinesFor(supabase, opportunities ?? []),
   ]);
   const radius = new Map((radii ?? []).map((r) => [r.id, r.radius_km]));
   const hasPending = searches?.some((s) => s.enabled && s.pending) ?? false;
@@ -165,7 +168,7 @@ export default async function Dashboard() {
         {opportunities?.length ? (
           <div className={cn(LISTING_ROWS, "mt-4")}>
             {opportunities.map((card) => (
-              <ListingCard key={card.listing_id} card={card} showProfile costLine={card.listing_id != null ? costLines.get(card.listing_id) : null} marginLine={card.listing_id != null ? marginLines.get(card.listing_id) : null} marginTeaser={card.listing_id != null && marginTeasers.has(card.listing_id)} />
+              <ListingCard key={card.listing_id} card={card} showProfile costLine={card.listing_id != null ? costLines.get(card.listing_id) : null} priceWhyLine={card.listing_id != null ? whyLines.get(card.listing_id) : null} marginLine={card.listing_id != null ? marginLines.get(card.listing_id) : null} marginTeaser={card.listing_id != null && marginTeasers.has(card.listing_id)} />
             ))}
           </div>
         ) : (

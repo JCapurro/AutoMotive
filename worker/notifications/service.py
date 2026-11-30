@@ -22,7 +22,7 @@ from db.repos import listings as listings_repo
 from db.repos import notifications as repo
 from intelligence import cost_estimator, margin
 from intelligence import config
-from intelligence import contact_message
+from intelligence import contact_message, price_why
 from intelligence import dealer as dealer_rules
 from intelligence.matching import strict_seller_unknown
 from intelligence.guides import GuideIndex, pick as pick_guide
@@ -203,6 +203,15 @@ def payload(listing: Mapping[str, Any], match: Mapping[str, Any] | None, *, min_
     return out
 
 
+async def _price_why_email() -> bool:
+    """app_config.price_why.email, only when explicitly true; a failed read keeps it off."""
+    try:
+        return (await db.get_config("price_why", {}) or {}).get("email") is True
+    except Exception:
+        log.debug("price_why not read", exc_info=True)
+        return False
+
+
 async def _cost_config() -> dict[str, Any] | None:
     """PAR-01: app_config.cost_estimator, parsed (None without a valid as_of)."""
     return cost_estimator.parse_config(await db.get_config("cost_estimator"))
@@ -338,6 +347,9 @@ class Notifier:
         min_n = await _min_n()
         order = await flag_order()
         guides, guide_limit = await _guides() if candidates else ({}, 0)
+        # «¿Por qué a este precio?» (spec 2026-11-27 §5.4): one line in the opportunity email,
+        # only with app_config.price_why.email explicitly true.
+        why_on = await _price_why_email()
         events = []
         # f3 shadow (spec §4.4): every candidate, as this batch saw it, for the decision log.
         items: list[decision_log.CardItem] = []
@@ -366,6 +378,8 @@ class Notifier:
             locked_contact = True if _opportunity(c) and a.get("contact_locked") else None
             # PRO-01, option C: «vendedor sin dato» in the opportunity email.
             seller_unknown = True if _opportunity(c) and strict_seller_unknown(ev.get("match_reasons")) else None
+            why = (price_why.email_line(listing, match_payload(ev, min_n)["diff_pct"])
+                   if why_on and _opportunity(c) else None)
             event = Event(
                 MATCH, c.listing_id, self._audience(a), level=ev["level"], score=ev["score"],
                 match_id=c.match_id, repost=c.repost, saved=bool(state.get("saved")),
@@ -373,7 +387,7 @@ class Notifier:
                 payload=payload(listing, ev, min_n=min_n, profile_name=a["profile_name"], order=order,
                                 program=program, now=when, questions=questions or None, price_track=track, total_cost=cost,
                                 margin=dealer, contact_message=contact, seller_unknown=seller_unknown,
-                                margin_teaser=locked_margin, contact_teaser=locked_contact))
+                                margin_teaser=locked_margin, contact_teaser=locked_contact, price_why=why))
             events.append(event)
             items.append(decision_log.CardItem(c, event, listing, a))
         # What f2 did with each event (a side channel: the decisions are the same without it).

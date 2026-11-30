@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
 import { costLinesFor } from "@/lib/cost-estimate-data";
+import { priceWhyLinesFor } from "@/lib/price-why-server";
 import { FOLLOW_EMPTY } from "@/lib/copy";
 import { marginAccess, marginLinesFor, marginTeasersFor } from "@/lib/margin-data";
 import { fetchPriceTracks } from "@/lib/price-track";
@@ -168,7 +169,7 @@ export default async function SearchResultsPage({ params, searchParams }: PagePr
   // PAR-01: the total cost line, with the plan's flag only (one listings query for the page).
   // PRO-02: the margin line for Pro; the other plans, where it would be (Juan, 02/11).
   // Aviso de zona: counted only when nothing else rules it out (lib/zone-notice-server.ts).
-  const [tracks, costLines, marginLines, marginTeasers, zone, { data: contact }] = await Promise.all([
+  const [tracks, costLines, marginLines, marginTeasers, zone, { data: contact }, whyLines] = await Promise.all([
     fetchPriceTracks(
       (fn, args) => supabase.rpc(fn, args),
       shown.map((card) => card.listing_id).filter((lid): lid is number => lid != null),
@@ -184,6 +185,8 @@ export default async function SearchResultsPage({ params, searchParams }: PagePr
         : zoneNotice(supabase, { profile, count: allCount(counts), access, sources: collectionSources, dismissed }),
     // Option B (04/11): the mobile is asked here, once the results are showing.
     supabase.from("profiles").select("phone").eq("id", user.id).maybeSingle(),
+    // «¿Por qué a este precio?» (app_config.price_why.card): one line per card below its comparables.
+    priceWhyLinesFor(supabase, shown),
   ]);
   const href = (next: Partial<{ f: Filter; s: Sort; p: number }>) => {
     const qs = new URLSearchParams({ f: next.f ?? filter, s: next.s ?? sort });
@@ -296,6 +299,7 @@ export default async function SearchResultsPage({ params, searchParams }: PagePr
               listOrigin={{ profileId, sort, filter, position: index + 1 }}
               track={card.listing_id != null ? tracks.get(card.listing_id) : null}
               costLine={card.listing_id != null ? costLines.get(card.listing_id) : null}
+              priceWhyLine={card.listing_id != null ? whyLines.get(card.listing_id) : null}
               marginLine={card.listing_id != null ? marginLines.get(card.listing_id) : null}
               marginTeaser={card.listing_id != null && marginTeasers.has(card.listing_id)}
               colorWanted={wantsColor(filters)}

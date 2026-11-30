@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { FAIR_VALUE_DEFAULTS, FAIR_VALUE_LABELS, FAIR_VALUE_MODES, FairValueInput, fairValueProblem } from "@/lib/admin-config";
-import { FX_RESTATE_CONFIG_MESSAGE, OPPORTUNITY_GATE_CONFIG_MESSAGE, TRIM_SOFT_CAP_CONFIG_MESSAGE, AdminLifecycleInput, AdminOfferInput, AdminPlanLimitsInput, configDifferences, configFieldLabel, CONFIRM_SOURCES_MESSAGE, DEALER_MARGIN_MESSAGE, LEVEL_THRESHOLDS_ORDER_MESSAGE, LIFECYCLE_KINDS, MAX_OFFER_ARS, RESCORE_EVERY_HOURS_MESSAGE, RESCORE_HOUR_MESSAGE, sameConfig, SCORE_GUARDS_ORDER_MESSAGE, SCORE_MODEL_F3_BOUNDS, SCORE_MODEL_F3_DEFAULTS, SCORE_MODEL_F3_LABELS, SCORE_MODEL_F3_MODES, SCORE_WEIGHTS_ZERO_MESSAGE, ScoreModelF3Input, scoreModelF3Problem, SourceUpdateInput, TRIAL_RESERVE_CONFIG_MESSAGE, validateConfigChange, visibleConfigRows, ZONE_NOTICE_CONFIG_MESSAGE, LANDING_HERO_CONFIG_MESSAGE, UNMET_DEMAND_CONFIG_MESSAGE, DEALER_PROGRAM_CONFIG_MESSAGE } from "@/lib/admin-config";
+import { FX_RESTATE_CONFIG_MESSAGE, PRICE_WHY_CONFIG_MESSAGE, OPPORTUNITY_GATE_CONFIG_MESSAGE, TRIM_SOFT_CAP_CONFIG_MESSAGE, AdminLifecycleInput, AdminOfferInput, AdminPlanLimitsInput, configDifferences, configFieldLabel, CONFIRM_SOURCES_MESSAGE, DEALER_MARGIN_MESSAGE, LEVEL_THRESHOLDS_ORDER_MESSAGE, LIFECYCLE_KINDS, MAX_OFFER_ARS, RESCORE_EVERY_HOURS_MESSAGE, RESCORE_HOUR_MESSAGE, sameConfig, SCORE_GUARDS_ORDER_MESSAGE, SCORE_MODEL_F3_BOUNDS, SCORE_MODEL_F3_DEFAULTS, SCORE_MODEL_F3_LABELS, SCORE_MODEL_F3_MODES, SCORE_WEIGHTS_ZERO_MESSAGE, ScoreModelF3Input, scoreModelF3Problem, SourceUpdateInput, TRIAL_RESERVE_CONFIG_MESSAGE, validateConfigChange, visibleConfigRows, ZONE_NOTICE_CONFIG_MESSAGE, LANDING_HERO_CONFIG_MESSAGE, UNMET_DEMAND_CONFIG_MESSAGE, DEALER_PROGRAM_CONFIG_MESSAGE } from "@/lib/admin-config";
 import { DEFAULT_PRO_OFFER } from "@/lib/pro";
 
 describe("guided config validators", () => {
@@ -531,6 +531,20 @@ describe("trim_soft_cap (trim blando)", () => {
       expect(validateConfigChange("trim_soft_cap", value, { enabled: false })).toBe(TRIM_SOFT_CAP_CONFIG_MESSAGE);
     }
     expect(configFieldLabel("trim_soft_cap", "enabled")).toBe("Otra versión no alerta (tope en «coincide»)");
+  });
+});
+
+describe("price_why («¿Por qué a este precio?»)", () => {
+  const seeded = { detail: false, card: false, email: false, effects: false };
+  it("takes the seeded row and rejects bad values", () => {
+    expect(validateConfigChange("price_why", seeded, seeded)).toBeNull();
+    expect(validateConfigChange("price_why", { ...seeded, effects: true }, seeded)).toBeNull();
+    for (const value of [{}, { ...seeded, detail: "true" }, { detail: true, card: false, email: false }, { ...seeded, efects: true }]) {
+      expect(validateConfigChange("price_why", value, seeded)).toBe(PRICE_WHY_CONFIG_MESSAGE);
+    }
+  });
+  it("names its fields", () => {
+    expect(configFieldLabel("price_why", "detail")).toBe("Bloque «¿Por qué a este precio?» en la ficha");
   });
 });
 

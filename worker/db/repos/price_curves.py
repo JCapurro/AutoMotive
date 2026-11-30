@@ -38,6 +38,16 @@ async def pool(cx: AsyncConnection, make: str, model: str) -> list[dict[str, Any
     return [dict(r) for r in rows]
 
 
+async def listing_texts(cx: AsyncConnection, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Title, description and description_facts of a model's pool, for the price signals' effects
+    (intelligence/price_signals.py). By primary key, one query per model."""
+    if not ids:
+        return {}
+    rows = await (await cx.execute(
+        "SELECT id, title, description, description_facts FROM listings WHERE id = ANY(%s)", (ids,))).fetchall()
+    return {r["id"]: dict(r) for r in rows}
+
+
 async def enabled_before(cx: AsyncConnection) -> set[tuple[str, str]]:
     """The models whose curve is enabled now: the gate keeps them until the disable margin."""
     rows = await (await cx.execute("SELECT make, model FROM model_price_curves WHERE enabled")).fetchall()

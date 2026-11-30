@@ -139,6 +139,33 @@ class FairValuePostgresTests(PostgresTestCase):
         curves = await job.cached_curves(job.fair_value_config({"mode": "shadow"}))
         self.assertIn(("pgfv", "modelo"), curves)
 
+    async def test_effects_go_to_the_run_stats_only_with_the_switch(self):
+        ids = await self.listings()
+        async with db.connection() as cx:
+            await cx.execute("UPDATE listings SET description = 'Vendo urgente por viaje, me voy del país.' "
+                             "WHERE id = ANY(%s)", (ids[:60],))
+            saved = await (await cx.execute("SELECT value FROM app_config WHERE key = 'price_why'")).fetchone()
+        try:
+            result = await job.fit_all(trigger="cli")
+            self.assertNotIn("effects", result)                                   # switch off: nothing read
+            async with db.connection() as cx:
+                await cx.execute("INSERT INTO app_config (key, value) VALUES ('price_why', %s) "
+                                 "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (Jsonb({"effects": True}),))
+            app_config.clear_config_cache()
+            result = await job.fit_all(trigger="cli")
+            async with db.connection() as cx:
+                run = await (await cx.execute("SELECT stats FROM fair_value_runs ORDER BY id DESC LIMIT 1")).fetchone()
+            effects = run["stats"]["effects"]
+            self.assertEqual(effects["general"]["signals"]["urgent"]["n"], 60)
+            self.assertIn("pgfv|modelo", effects["by_model"])
+        finally:
+            async with db.connection() as cx:
+                if saved is None:
+                    await cx.execute("DELETE FROM app_config WHERE key = 'price_why'")
+                else:
+                    await cx.execute("UPDATE app_config SET value = %s WHERE key = 'price_why'", (Jsonb(saved["value"]),))
+            app_config.clear_config_cache()
+
     async def test_a_dry_run_writes_nothing(self):
         await self.mode("off")
         await self.listings()

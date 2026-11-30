@@ -33,9 +33,7 @@ import argparse
 import asyncio
 import json
 import math
-import re
 import sys
-import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from statistics import median
@@ -50,6 +48,11 @@ except Exception:
 import db
 from aio import run
 from db.repos import fx as fx_repo
+# The declared state moved to intelligence/description_state.py; re-exported for the tool and its tests.
+from intelligence.description_state import (MIN_DESCRIPTION_CHARS, SHOWN_DETAIL_CHARS, _DAMAGE, _NEGATOR,  # noqa: F401
+                                            _PENDING, _STATE_WORDS, _defects, _short, classify, fold,
+                                            has_description, hits, says_something_about_state, state_from_facts,
+                                            state_from_text, usable_facts)
 from normalization.description_claims import claim, grounded_values
 from normalization.description_facts import VERSION, trim_page_noise
 
@@ -61,8 +64,6 @@ KM_TOL_MIN = 15_000
 FLOOR_OF_P75 = 0.35
 DEMAND_MIN = 3             # people behind a count under this could be identified: «pocas»
 DEMAND_DAYS = 90
-MIN_DESCRIPTION_CHARS = 15
-SHOWN_DETAIL_CHARS = 70
 FX_STALE_DAYS = 3
 
 GROUPS = ("damage", "pending", "clean", "none")
@@ -86,14 +87,6 @@ def _num(x: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return v if math.isfinite(v) else None
-
-
-def fold(text: str | None) -> str:
-    """Lowercase, no accents: what the regexes read."""
-    if not text:
-        return ""
-    s = unicodedata.normalize("NFD", text.casefold())
-    return "".join(c for c in s if unicodedata.category(c) not in ("Mn", "Cf"))
 
 
 def thousands(n: float) -> str:
@@ -255,112 +248,6 @@ def choose_group(trim: str | None, km: float | None, peers: list[Peer], *, min_n
 # ---------------------------------------------------------------------------
 # Declared state
 # ---------------------------------------------------------------------------
-
-_NEGATOR = re.compile(r"\b(sin|no|nunca|ni|ningun[oa]?|libre de|cero)\b[^.;,\n]{0,30}$")
-_DAMAGE = re.compile(
-    r"\b(choque[sd]?|chocad[oa]s?|colision\w*|golpe[s]?|golpead[oa]s?|abollad\w*|abolladura\w*|raspon\w*|"
-    r"rayon(?:es)?|rayad[oa]s?|rayas?|granizo|granizad[oa]s?|repintad[oa]s?|repintur\w*|despintad\w*|"
-    r"oxid\w*|rotur\w*|"
-    r"detalles? (?:de|en|en la|de la|del?) (?:chapa|pintura|carroceria|parag\w+|estetic\w+)|detalles? estetic\w+|"
-    r"chapa y pintura a)\b")
-_PENDING = re.compile(
-    r"\b(pendientes?|a (?:realizar|cambiar|reparar|arreglar|hacer|renovar|regularizar)|por (?:hacer|cambiar|reparar|arreglar)|"
-    r"faltan?|hay que|necesita|requiere|vencid[oa]s?|deudas?)\b")
-_STATE_WORDS = re.compile(r"\b(impecable|excelente|buen(?:isimo)? estado|muy buen|perfecto|como nuev[oa]|"
-                          r"cuidad[oa]|detalles?|estado)\b")
-
-
-def hits(pattern: re.Pattern[str], text: str) -> list[str]:
-    """Matches of `pattern` in folded `text` that no «sin / no / nunca / ni…» just before negates."""
-    out = []
-    for m in pattern.finditer(text):
-        if _NEGATOR.search(text[max(0, m.start() - 40):m.start()]):
-            continue
-        out.append(re.split(r"[.;\n]", text[m.start():m.end() + 30], maxsplit=1)[0].strip())   # a bit of context
-    return out
-
-
-def has_description(description: str | None) -> bool:
-    return bool(description and len((trim_page_noise(description) or "").strip()) >= MIN_DESCRIPTION_CHARS)
-
-
-def usable_facts(facts: Any) -> bool:
-    """description_facts read by the LLM with the claims layout (v2 and later)."""
-    if not isinstance(facts, Mapping) or facts.get("source") != "llm":
-        return False
-    v = facts.get("v")
-    return isinstance(v, int) and v >= 2
-
-
-def _short(text: str) -> str:
-    t = " ".join(text.split())
-    return t if len(t) <= SHOWN_DETAIL_CHARS else t[:SHOWN_DETAIL_CHARS - 1].rstrip() + "…"
-
-
-def _defects(facts: Mapping[str, Any]) -> list[str]:
-    """A future `defects` field (list of {tipo, donde/dónde, cita} or plain strings), read tolerantly."""
-    raw = (facts.get("claims") or {}).get("defects") if isinstance(facts.get("claims"), Mapping) else None
-    raw = raw if raw is not None else facts.get("defects")
-    out: list[str] = []
-    if isinstance(raw, list):
-        for d in raw:
-            if isinstance(d, str) and d.strip():
-                out.append(d.strip())
-            elif isinstance(d, Mapping):
-                cite = d.get("cita") or d.get("quote")
-                where = " ".join(str(d[k]) for k in ("tipo", "type", "donde", "dónde", "where") if d.get(k))
-                if str(cite or where).strip():
-                    out.append(str(cite or where).strip())
-    return out
-
-
-def state_from_facts(facts: Mapping[str, Any]) -> tuple[str, str]:
-    """(group, detail) from description_facts read by the LLM. Only what has a citation counts (claim())."""
-    defects = _defects(facts)
-    if defects:
-        return "damage", _short(defects[0])
-    details = claim(facts, "damage_details")
-    if isinstance(details, str) and details.strip():
-        negated = bool(_NEGATOR.search(fold(details)[:40]) and not hits(_DAMAGE, fold(details)))
-        if not negated:
-            return "damage", _short(details)
-    if claim(facts, "damage_mentioned") is True:
-        return "damage", "menciona daños o choques"
-    for field_, label in (("repairs", "reparaciones"), ("tires_condition", "cubiertas"), ("documentation", "papeles")):
-        text = claim(facts, field_)
-        if isinstance(text, str) and hits(_PENDING, fold(text)):
-            return "pending", _short(text)
-    if claim(facts, "vtv_current") is False:
-        return "pending", "VTV no vigente"
-    return "clean", ""
-
-
-def state_from_text(title: str | None, description: str | None) -> tuple[str, str]:
-    """Rough reading of the words (no LLM): damage words, then pending words, not negated."""
-    text = fold("\n".join((title or "", trim_page_noise(description) or "")))
-    d = hits(_DAMAGE, text)
-    if d:
-        return "damage", _short(d[0])
-    p = hits(_PENDING, text)
-    if p:
-        return "pending", _short(p[0])
-    return "clean", ""
-
-
-def classify(facts: Any, title: str | None, description: str | None) -> tuple[str, str, str]:
-    """(group, how, detail): `how` is llm (description_facts), text (rough reading) or none (no text)."""
-    if usable_facts(facts):
-        group, detail = state_from_facts(facts)
-        return group, "llm", detail
-    if not has_description(description):
-        return "none", "none", ""
-    group, detail = state_from_text(title, description)
-    return group, "text", detail
-
-
-def says_something_about_state(title: str | None, description: str | None) -> bool:
-    return bool(_STATE_WORDS.search(fold("\n".join((title or "", trim_page_noise(description) or "")))))
-
 
 # ---------------------------------------------------------------------------
 # Reading in the moment (--read): in memory, nothing stored
