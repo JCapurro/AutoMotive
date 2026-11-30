@@ -5,7 +5,7 @@ import { cache } from "react";
 import { currentUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
 import { type DealerCard, parseDealerCard } from "@/lib/dealer-contact";
-import { type DealerCondition, dealerCondition, evenSample, type PoolText } from "@/lib/dealer-condition";
+import { type DealerCondition, dealerCondition, evenSample, MARKET_ROWS_CAP, type PoolText } from "@/lib/dealer-condition";
 import { parseMarket } from "@/lib/dealer-insights";
 import { parsePriceContext, type PriceContext, priceReasons, type PriceWhy } from "@/lib/dealer-price-reasons";
 import { channelOn } from "@/lib/dealer-program";
@@ -148,9 +148,11 @@ export async function marketCondition(itemId: number, priceUsd: number | null, r
   }
   const { data: item } = await supabase.from("dealer_stock_items").select("listing_id, origin, title, description, images").eq("id", itemId).maybeSingle();
   if (!item) return null;
+  // At the cap the rows are the cheapest ones only, not the market: no look-alikes' texts to read.
+  const capped = market.length >= MARKET_ROWS_CAP;
   // The rows come by price: an even sample, never the cheapest ones (that would pull every median down).
   const all = market.filter((r) => r.in_ref !== false);
-  const ref = evenSample(all, MAX_POOL_TEXTS);
+  const ref = capped ? [] : evenSample(all, MAX_POOL_TEXTS);
   const ids = [...ref.map((r) => r.listing_id), ...(item.listing_id ? [item.listing_id] : [])];
   const texts = new Map<number, { title: string | null; description: string | null; description_facts: unknown; images: unknown }>();
   for (let i = 0; i < ids.length; i += TEXT_CHUNK) {
@@ -176,7 +178,7 @@ export async function marketCondition(itemId: number, priceUsd: number | null, r
     // A synced listing read from its card may have a description we never read; what the agency loaded is known.
     descriptionKnown: item.origin !== "sync" || Boolean(item.description || listing?.description),
     priceUsd,
-  }, all.length > ref.length ? all.length : pool.length);
+  }, all.length > ref.length ? all.length : pool.length, capped);
 }
 
 /** The «por qué» of one insight row, or null (price in line, no reference, no context). */
