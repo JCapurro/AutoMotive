@@ -22,8 +22,8 @@ const MIN_PHOTOS = 2;
 const MIN_DESCRIPTION_CHARS = 15;
 /** Within this the agency's price is «en línea» with the median of the ones that declare nothing. */
 export const IN_LINE_PCT = 3;
-/** dealer_market_listings() returns at most this many rows, the cheapest first: at the cap they are not the market. */
-export const MARKET_ROWS_CAP = 500;
+/** dealer_market_listings() returns at most this many rows, the cheapest first: at the cap they are not the market (migration 20270121120000; the largest window held 1.365 on 2026-11-30). */
+export const MARKET_ROWS_CAP = 2000;
 
 const nf = new Intl.NumberFormat("es-AR");
 const usd = (v: number) => money(Math.round(v), "USD");
