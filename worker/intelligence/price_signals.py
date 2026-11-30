@@ -24,7 +24,7 @@ from statistics import median
 from typing import Any, Iterable, Mapping
 
 from normalization.description_claims import claim
-from tools.compare_car import classify, fold, hits
+from intelligence.description_state import _NEGATOR, classify, fold, hits
 
 SIGNALS = ("damage", "pending", "urgent", "gnc", "service", "none")
 MIN_N = 30                   # listings with the signal, per model or overall, before an effect is told
@@ -32,30 +32,40 @@ EFFECTS_VERSION = 1
 
 _URGENT = re.compile(r"\b(urgente|urgencia|liquido|me voy del pais|me mudo|por viaje|necesito vender|vendo ya)\b")
 _GNC = re.compile(r"\b(gnc|equipo de gas)\b")
-_NO_GNC = re.compile(r"\b(sin|no tiene|no posee)\s+(equipo\s+(de\s+)?)?(gnc|gas)\b")
+_APTO = re.compile(r"\b(apto|preparado)\s+(para\s+)?$")      # «apto (para) GNC» is not GNC
 _SERVICE = re.compile(r"\b(services? (oficial\w*|al dia|en concesionari\w*|en agencia)|"
                       r"service oficial|todos los services|historial de services?)\b")
 
 
+def _gnc_words(text: str) -> bool:
+    """GNC named and not negated («sin / no tiene / nunca tuvo») nor «apto (para)», as web/lib/price-why.ts."""
+    for m in _GNC.finditer(text):
+        before = text[max(0, m.start() - 40):m.start()]
+        if not _NEGATOR.search(before) and not _APTO.search(before):
+            return True
+    return False
+
+
 def signals(facts: Any, title: str | None, description: str | None) -> set[str]:
-    """The signals of one listing. AI claims (with their citation) win over the rough reading."""
+    """The signals of one listing. With an AI read only its cited claims count (claim()), never the words;
+    without one, the rough reading of the words. Same rule as web/lib/price-why.ts declaredSignals()
+    (shared cases: tests/fixtures/price_why/signals.json)."""
     facts = facts if isinstance(facts, Mapping) else {}
     group, how, _ = classify(facts, title, description)
     if group == "none":
         return {"none"}
-    out: set[str] = set()
-    if group in ("damage", "pending"):
-        out.add(group)
+    out: set[str] = {group} if group in ("damage", "pending") else set()
+    if how == "llm":
+        for field_, signal in (("urgent_sale", "urgent"), ("gnc", "gnc"), ("service_history", "service")):
+            if claim(facts, field_) is True:
+                out.add(signal)
+        return out
     text = fold("\n".join((title or "", description or "")))
-    read = how == "llm"
-    urgent = claim(facts, "urgent_sale") if read else None
-    if urgent is True or (urgent is None and hits(_URGENT, text)):
+    if hits(_URGENT, text):
         out.add("urgent")
-    gnc = claim(facts, "gnc") if read else None
-    if gnc is True or (gnc is None and (facts.get("gnc") is True or (_GNC.search(text) and not _NO_GNC.search(text)))):
+    if _gnc_words(text):
         out.add("gnc")
-    service = claim(facts, "service_history") if read else None
-    if service is True or (service is None and hits(_SERVICE, text)):
+    if hits(_SERVICE, text):
         out.add("service")
     return out
 

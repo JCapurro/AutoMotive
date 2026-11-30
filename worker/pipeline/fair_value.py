@@ -146,7 +146,8 @@ async def fit_all(*, trigger: str, dry_run: bool = False, only: tuple[str, str] 
             before = await repo.enabled_before(cx)
         # «¿Por qué a este precio?» (spec 2026-11-27 §5.3): how much cheaper the listings that declare each
         # signal are published, only with app_config.price_why.effects explicitly true.
-        effects_on = (await db.get_config("price_why", {}) or {}).get("effects") is True
+        # Only a run over every model: a one-model fit (only=…) would store effects of that model alone.
+        effects_on = only is None and (await db.get_config("price_why", {}) or {}).get("effects") is True
         gaps: dict[str, list[tuple[set[str], float]]] = {}
         fitted = enabled = failed = 0
         failed_keys: list[tuple[str, str]] = []

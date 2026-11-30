@@ -1,8 +1,8 @@
-"""The alert's line of «¿Por qué a este precio?» (spec 2026-11-27 §5.4): «10 % abajo · el vendedor
-declara detalles de chapa» or «27 % abajo · el aviso no dice por qué».
+"""The alert's line of «¿Por qué a este precio?» (spec 2026-11-27 §5.4): «10 % abajo de publicaciones comparables · el vendedor
+declara detalles de chapa» or «27 % abajo de publicaciones comparables · el aviso no dice por qué».
 
-The same words as web/lib/price-why.ts (its `line`) for the signals the text declares; the dollar and
-the drops stay in the web block. Pure: no I/O.
+The same reasons as web/lib/price-why.ts (its `line`, which on the card goes without «de publicaciones comparables»)
+for the signals the text declares; the dollar and the drops stay in the web block. Pure: no I/O.
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def email_line(listing: Mapping[str, Any], diff_pct: float | None) -> str | None
         if s in found:
             short = (_defect_short(facts) if s == "damage" else None) or SHORT[s]
             break
-    return f"{round(diff_pct)} % abajo · {short}"
+    return f"{round(diff_pct)} % abajo de publicaciones comparables · {short}"
 
 
 __all__ = ["email_line"]

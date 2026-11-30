@@ -45,3 +45,16 @@ def test_model_gaps_reads_d_from_the_curve():
     rows = [{"id": 1, "year": 2018, "price_usd": 9_000}, {"id": 2, "year": 2017, "price_usd": 9_000}]
     gaps = model_gaps(rows, curve, {1: {"title": "Gol", "description": "Vendo urgente por viaje."}})
     assert len(gaps) == 1 and gaps[0][0] == {"urgent"} and round(gaps[0][1]) == 10
+
+
+def test_the_shared_cases_give_the_same_signals_as_the_web():
+    """tests/fixtures/price_why/signals.json is read by web/lib/price-why.test.ts too."""
+    import json
+    from pathlib import Path
+
+    from intelligence.price_signals import signals as read
+    cases = json.loads((Path(__file__).parent / "fixtures" / "price_why" / "signals.json").read_text("utf-8"))["cases"]
+    shared = {"damage", "pending", "urgent", "gnc"}
+    for case in cases:
+        got = read(case.get("facts"), "", case["description"]) & shared
+        assert got == set(case["signals"]), case["name"]

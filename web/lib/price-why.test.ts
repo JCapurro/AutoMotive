@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { forbiddenTermsIn } from "./copy";
@@ -96,5 +99,17 @@ describe("priceWhy", () => {
     const all = [why.verdict, why.line, ...why.reasons.flatMap((r) => [r.text, r.effect ?? ""])].join(" ");
     expect(forbiddenTermsIn(all)).toEqual([]);
     expect(all).not.toMatch(/sin detalles|impecable|buen estado/i);
+  });
+});
+
+// The same cases the worker reads (worker/tests/test_price_signals.py): one rule on both sides.
+const SHARED = JSON.parse(readFileSync(path.resolve(__dirname, "../../worker/tests/fixtures/price_why/signals.json"), "utf-8")) as {
+  cases: { name: string; description: string; facts?: unknown; signals: string[] }[];
+};
+
+describe("declaredSignals, shared cases with the worker", () => {
+  it.each(SHARED.cases.map((c) => [c.name, c] as const))("%s", (_, c) => {
+    const got = declaredSignals({ title: "", description: c.description, description_facts: c.facts ?? null }).map((f) => f.signal);
+    expect([...got].sort()).toEqual([...c.signals].sort());
   });
 });

@@ -71,7 +71,7 @@ const PENDING = new RegExp(
     String.raw`faltan?|hay que|necesita|requiere|vencid[oa]s?|deudas?)\b`, "g");
 const URGENT = /\b(urgente|urgencia|liquido|me voy del pais|me mudo|por viaje|necesito vender|vendo ya)\b/g;
 const GNC = /\b(gnc|equipo de gas)\b/g;
-const NO_GNC = /\b(sin|no tiene|no posee)\s+(equipo\s+(de\s+)?)?(gnc|gas)\b/;
+const APTO = /\b(apto|preparado)\s+(para\s+)?$/;   // «apto (para) GNC» is not GNC
 const MIN_DESCRIPTION_CHARS = 15;
 const SNIPPET_AFTER = 30;
 const SNIPPET_MAX = 90;
@@ -93,11 +93,12 @@ export function foldWithIndex(original: string): Folded {
 }
 
 /** The first match of `pattern` not negated just before, as the ad's own words up to the end of its clause. */
-function firstHit(pattern: RegExp, original: string): string | null {
+function firstHit(pattern: RegExp, original: string, skip?: RegExp): string | null {
   const { text, index } = foldWithIndex(original);
   const re = new RegExp(pattern.source, "g");
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    if (NEGATOR.test(text.slice(Math.max(0, m.index - 40), m.index))) continue;
+    const before = text.slice(Math.max(0, m.index - 40), m.index);
+    if (NEGATOR.test(before) || skip?.test(before)) continue;
     const tail = text.slice(m.index, m.index + m[0].length + SNIPPET_AFTER);
     const cut = tail.split(/[.;\n]/)[0].trimEnd();
     const start = index[m.index];
@@ -172,11 +173,8 @@ export function declaredSignals(listing: DescriptionListing): Found[] {
   else if (pending) out.push({ signal: "pending", quote: pending, short: "el vendedor declara algo pendiente" });
   const urgent = firstHit(URGENT, text);
   if (urgent) out.push({ signal: "urgent", quote: urgent, short: "el vendedor declara urgencia" });
-  const folded = foldWithIndex(text).text;
-  if (!NO_GNC.test(folded)) {
-    const gnc = firstHit(GNC, text);
-    if (gnc) out.push({ signal: "gnc", quote: gnc, short: "tiene GNC según el aviso" });
-  }
+  const gnc = firstHit(GNC, text, APTO);
+  if (gnc) out.push({ signal: "gnc", quote: gnc, short: "tiene GNC según el aviso" });
   return out;
 }
 
