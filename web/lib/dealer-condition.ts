@@ -22,8 +22,11 @@ const MIN_PHOTOS = 2;
 const MIN_DESCRIPTION_CHARS = 15;
 /** Within this the agency's price is «en línea» with the median of the ones that declare nothing. */
 export const IN_LINE_PCT = 3;
-/** dealer_market_listings() returns at most this many rows, the cheapest first: at the cap they are not the market (migration 20270121120000; the largest window held 1.365 on 2026-11-30). */
-export const MARKET_ROWS_CAP = 2000;
+/**
+ * The old dealer_market_listings() (before 20270122120000) cut at this many rows, the cheapest first:
+ * at the cap without its totals (market_n) the rows are not the market. The new one samples evenly.
+ */
+export const MARKET_ROWS_CAP = 500;
 
 const nf = new Intl.NumberFormat("es-AR");
 const usd = (v: number) => money(Math.round(v), "USD");
@@ -42,7 +45,7 @@ const declares = (l: DescriptionListing) => declaredSignals(l).some((s) => s.sig
 
 /**
  * `total`: the look-alikes there are when `pool` is an even sample of them (lib/dealer-server.ts).
- * `capped`: the market list hit MARKET_ROWS_CAP, so it holds only the cheapest ones: nothing is said
+ * `capped`: the old market list hit MARKET_ROWS_CAP, so it holds only the cheapest ones: nothing is said
  * about the look-alikes (their median and what they declare would lean cheap), only about the agency's ad.
  */
 export function dealerCondition(pool: PoolText[], own: OwnAd, total = pool.length, capped = false): DealerCondition {

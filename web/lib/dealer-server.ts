@@ -121,7 +121,8 @@ export async function priceContexts(): Promise<Map<number, PriceContext>> {
   return out;
 }
 
-type MarketRow = { listing_id: number; price_usd: number | string; in_ref: boolean | null };
+/** market_n / ref_n: the totals before the even samples; ref_sample: in the reference's sample (all absent before migration 20270122120000). */
+type MarketRow = { listing_id: number; price_usd: number | string; in_ref: boolean | null; market_n?: number | null; ref_n?: number | null; ref_sample?: boolean | null };
 const photoCount = (images: unknown): number | null => (Array.isArray(images) ? images.length : null);
 /** Texts read per call (ids in the URL). */
 const TEXT_CHUNK = 150;
@@ -148,11 +149,14 @@ export async function marketCondition(itemId: number, priceUsd: number | null, r
   }
   const { data: item } = await supabase.from("dealer_stock_items").select("listing_id, origin, title, description, images").eq("id", itemId).maybeSingle();
   if (!item) return null;
-  // At the cap the rows are the cheapest ones only, not the market: no look-alikes' texts to read.
-  const capped = market.length >= MARKET_ROWS_CAP;
+  // The old function at its cap gave the cheapest ones only, not the market: no look-alikes' texts to read.
+  // The new one samples evenly over the price ranking and says how many there are (ref_n).
+  const capped = market.length >= MARKET_ROWS_CAP && market[0]?.market_n == null;
+  const refTotal = market[0]?.ref_n ?? null;
   // The rows come by price: an even sample, never the cheapest ones (that would pull every median down).
-  const all = market.filter((r) => r.in_ref !== false);
+  const all = market.filter((r) => r.in_ref !== false && r.ref_sample !== false);
   const ref = capped ? [] : evenSample(all, MAX_POOL_TEXTS);
+  const lookAlikes = Math.max(refTotal ?? 0, all.length);   // every reference listing, not only the sampled ones
   const ids = [...ref.map((r) => r.listing_id), ...(item.listing_id ? [item.listing_id] : [])];
   const texts = new Map<number, { title: string | null; description: string | null; description_facts: unknown; images: unknown }>();
   for (let i = 0; i < ids.length; i += TEXT_CHUNK) {
@@ -178,7 +182,7 @@ export async function marketCondition(itemId: number, priceUsd: number | null, r
     // A synced listing read from its card may have a description we never read; what the agency loaded is known.
     descriptionKnown: item.origin !== "sync" || Boolean(item.description || listing?.description),
     priceUsd,
-  }, all.length > ref.length ? all.length : pool.length, capped);
+  }, lookAlikes > ref.length ? lookAlikes : pool.length, capped);
 }
 
 /** The «por qué» of one insight row, or null (price in line, no reference, no context). */

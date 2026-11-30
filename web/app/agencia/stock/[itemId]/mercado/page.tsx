@@ -45,7 +45,8 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
     title: [vehicle({ make: insight.make, model: insight.model }), l.trim].filter(Boolean).join(" ") || l.title,
     year: l.year,
     km: l.mileage_km,
-    inRef: l.in_ref !== false,
+    inRef: l.in_ref !== false && l.ref_sample !== false,
+    inModel: l.model_sample !== false,
     priceUsd: Number(l.price_usd),
     priceShown: l.currency === "ARS" ? `${money(l.price, "ARS")} ≈ ${money(l.price_usd, "USD")}` : money(l.price_usd, "USD"),
     source: sourceName.get(l.source) ?? l.source,
@@ -76,6 +77,7 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
       <MarketView
         refLabel={marketBasisChip(market)}
         listings={listings}
+        totals={{ all: data?.[0]?.market_n ?? null, ref: data?.[0]?.ref_n ?? null }}
         own={{
           name: [insight.trim, insight.year].filter(Boolean).join(" ") || model,
           year: insight.year,

@@ -11,8 +11,10 @@ export type MarketListing = {
   title: string;
   year: number | null;
   km: number | null;
-  /** Part of the reference the car's price is compared against (dealer_market_listings.in_ref). */
+  /** Part of the reference the car's price is compared against (dealer_market_listings.in_ref, in its sample). */
   inRef: boolean;
+  /** In the whole model's sample (dealer_market_listings.model_sample; every row with few listings). */
+  inModel: boolean;
   priceUsd: number;
   priceShown: string;
   source: string;
@@ -23,6 +25,8 @@ export type MarketListing = {
 };
 
 export type OwnCar = { name: string; year: number | null; priceUsd: number | null; priceShown: string };
+/** The listings there are before dealer_market_listings() samples them (null: not told, every one is here). */
+export type MarketTotals = { all: number | null; ref: number | null };
 
 const nf = new Intl.NumberFormat("es-AR");
 const usd = (v: number) => `USD ${nf.format(Math.round(v))}`;
@@ -53,17 +57,21 @@ function Chips<T extends string>({ label, value, options, onChange }: { label: s
 }
 
 /** The market of one car: where its price sits, the spread, and every comparable listing with the car placed among them. */
-export function MarketView({ listings, own, refLabel = null }: { listings: MarketListing[]; own: OwnCar; refLabel?: string | null }) {
+export function MarketView({ listings, own, refLabel = null, totals = { all: null, ref: null } }: { listings: MarketListing[]; own: OwnCar; refLabel?: string | null; totals?: MarketTotals }) {
   // With a reference by km the page opens on it: those are the cars the price is compared against.
   const [group, setGroup] = useState<"ref" | "all">(refLabel ? "ref" : "all");
   const [years, setYears] = useState<"all" | "same">("all");
   const [seller, setSeller] = useState<"all" | "private" | "dealer">("all");
 
   const rows = useMemo(
-    () => listings.filter((l) => (group === "all" || l.inRef) && (years === "all" || l.year === own.year) && (seller === "all" || l.seller === seller)),
+    () => listings.filter((l) => (group === "all" ? l.inModel : l.inRef) && (years === "all" || l.year === own.year) && (seller === "all" || l.seller === seller)),
     [listings, group, years, seller, own.year],
   );
   const prices = useMemo(() => rows.map((r) => r.priceUsd), [rows]);
+  // With many listings the page gets an even sample over the prices: say so, the figures come from it.
+  const inGroup = listings.filter((l) => (group === "all" ? l.inModel : l.inRef)).length;
+  const groupTotal = group === "all" ? totals.all : totals.ref;
+  const sample = groupTotal != null && groupTotal > inGroup ? { shown: inGroup, total: groupTotal } : null;
   const enough = prices.length >= 5;
   const median = prices.length ? quantile(prices, 0.5) : null;
   const p25 = prices.length ? quantile(prices, 0.25) : null;
@@ -93,6 +101,11 @@ export function MarketView({ listings, own, refLabel = null }: { listings: Marke
         <Chips label="Vendedor" value={seller} onChange={setSeller} options={[{ id: "all", label: "Todos" }, { id: "private", label: "Particulares" }, { id: "dealer", label: "Agencias" }]} />
         <span className="text-sm text-muted-foreground">{nf.format(rows.length)} {rows.length === 1 ? "aviso" : "avisos"}</span>
       </div>
+      {sample ? (
+        <p className="text-sm text-muted-foreground" data-testid="market-sample">
+          Muestra de {nf.format(sample.shown)} de los {nf.format(sample.total)} avisos, repartida por precio.
+        </p>
+      ) : null}
 
       {rows.length === 0 ? (
         <p className="rounded-lg bg-muted p-8 text-center text-sm text-muted-foreground">No hay avisos con ese filtro.</p>
