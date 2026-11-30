@@ -85,7 +85,7 @@ function ownLines(own: OwnAd, pool: PoolText[]): string[] {
   else if (!described(own)) {
     if (own.descriptionKnown) out.push("Tu aviso no tiene descripción: los compradores no saben qué dice el vendedor del auto.");
   } else if (STATE_WORDS.test(foldWithIndex(own.description ?? "").text)) out.push("Tu descripción habla del estado del auto.");
-  else out.push("Tu descripción no dice nada del estado del auto, y es lo primero que preguntan.");
+  else out.push("Tu descripción no dice nada del estado del auto.");
   return out;
 }
 
