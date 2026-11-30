@@ -36,7 +36,7 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
   if (!insight) notFound();
   if (error) console.error("dealer_market_listings:", error.code);
   const condition = insight.status === "available" || insight.status === "reserved"
-    ? await marketCondition(itemId, insight.price_usd, error ? null : data ?? [])
+    ? await marketCondition(itemId, insight.price_usd, data ?? [])   // on an error, no second call: an empty pool
     : null;
 
   const sourceName = new Map((sources ?? []).map((s) => [s.id, s.name]));

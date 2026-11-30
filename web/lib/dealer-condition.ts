@@ -25,7 +25,8 @@ export const IN_LINE_PCT = 3;
 
 const nf = new Intl.NumberFormat("es-AR");
 const usd = (v: number) => money(Math.round(v), "USD");
-const STATE_WORDS = /\b(impecable|excelente|buen(?:isimo)? estado|muy buen|perfecto|como nuev[oa]|cuidad[oa]|detalles?|estado)\b/;
+// Words about the car's state: not a bare «detalles» or «estado» («más detalles por WhatsApp», «estado de los papeles»).
+const STATE_WORDS = /\b(impecable|(?:excelente|buen(?:isimo)?|muy buen|perfecto) estado|estado general|como nuev[oa]|cuidad[oa]|sin detalles|detalles (?:de|en) (?:chapa|pintura))\b/;
 
 function median(values: number[]): number | null {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
@@ -37,17 +38,25 @@ function median(values: number[]): number | null {
 const described = (l: DescriptionListing) => (l.description ?? "").trim().length >= MIN_DESCRIPTION_CHARS;
 const declares = (l: DescriptionListing) => declaredSignals(l).some((s) => s.signal === "damage" || s.signal === "pending");
 
-export function dealerCondition(pool: PoolText[], own: OwnAd): DealerCondition {
-  return { pool: poolLine(pool, own.priceUsd), own: ownLines(own, pool) };
+/** `total`: the look-alikes there are when `pool` is an even sample of them (lib/dealer-server.ts). */
+export function dealerCondition(pool: PoolText[], own: OwnAd, total = pool.length): DealerCondition {
+  return { pool: poolLine(pool, own.priceUsd, total), own: ownLines(own, pool) };
 }
 
-function poolLine(pool: PoolText[], priceUsd: number | null): string | null {
+/** `count` items spread evenly over `rows` (sorted by price, the sample keeps their spread); all of them when fewer. */
+export function evenSample<T>(rows: T[], count: number): T[] {
+  if (rows.length <= count) return rows;
+  return Array.from({ length: count }, (_, i) => rows[Math.floor((i * rows.length) / count)]);
+}
+
+function poolLine(pool: PoolText[], priceUsd: number | null, total: number): string | null {
   const n = pool.length;
   const read = pool.filter(described);
   if (read.length < MIN_POOL_N) return null;
   const declared = read.filter(declares);
   // Many ads are read from their card only: say how many have a description to read.
-  const of = read.length === n ? `De ${nf.format(n)} parecidos` : `De ${nf.format(n)} parecidos, ${nf.format(read.length)} tienen descripción`;
+  const looked = total > n ? `De ${nf.format(n)} de los ${nf.format(total)} parecidos` : `De ${nf.format(n)} parecidos`;
+  const of = read.length === n ? looked : `${looked}, ${nf.format(read.length)} tienen descripción`;
   if (!declared.length) return `${of}${read.length === n ? "," : " y"} ninguno declara detalles ni algo pendiente.`;
   const head = `${of}${read.length === n ? "," : " y"} ${nf.format(declared.length)} declara${declared.length === 1 ? "" : "n"} detalles o algo pendiente`;
   const clean = pool.filter((l) => !declares(l));

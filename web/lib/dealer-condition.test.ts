@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { forbiddenTermsIn } from "./copy";
-import { dealerCondition, type PoolText } from "./dealer-condition";
+import { dealerCondition, evenSample, type PoolText } from "./dealer-condition";
 
 const ad = (priceUsd: number, description: string | null, photos: number | null = 12): PoolText =>
   ({ title: "VW Gol Trend 2014", description, priceUsd, photos });
@@ -56,6 +56,23 @@ describe("dealerCondition", () => {
     expect(dealerCondition(pool, { ...own, description: null, photos: null }).own)
       .toEqual(["Tu aviso no tiene descripción: los compradores no saben qué dice el vendedor del auto."]);
     expect(dealerCondition(pool, { ...own, description: "Impecable, siempre en cochera." }).own[1]).toBe("Tu descripción habla del estado del auto.");
+  });
+
+  it("a sample is spread over every price, never the cheapest, and says it is part of the look-alikes", () => {
+    const rows = Array.from({ length: 1000 }, (_, i) => i);
+    const sample = evenSample(rows, 300);
+    expect(sample).toHaveLength(300);
+    expect(sample[0]).toBe(0);
+    expect(sample[299]).toBeGreaterThan(990);
+    expect(evenSample(rows.slice(0, 10), 300)).toHaveLength(10);
+    expect(dealerCondition(plain([10_000, 10_100, 10_200, 10_300, 10_400]), own, 480).pool)
+      .toBe("De 5 de los 480 parecidos, ninguno declara detalles ni algo pendiente.");
+  });
+
+  it("a bare «detalles» or «estado» is not about the car's state", () => {
+    const pool = plain([10_000, 10_100, 10_200, 10_300, 10_400]);
+    expect(dealerCondition(pool, { ...own, description: "Consultá más detalles por WhatsApp. Estado de los papeles: al día." }).own[1])
+      .toBe("Tu descripción no dice nada del estado del auto, y es lo primero que preguntan.");
   });
 
   it("an AI read counts only its cited claims, as the buyer's block", () => {
