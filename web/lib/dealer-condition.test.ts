@@ -49,7 +49,7 @@ describe("dealerCondition", () => {
     const pool = plain([10_000, 10_100, 10_200, 10_300, 10_400]);
     expect(dealerCondition(pool, own).own).toEqual([
       "Tu aviso tiene 6 fotos; los parecidos, 12 de mediana.",
-      "Tu descripción no dice nada del estado del auto, y es lo primero que preguntan.",
+      "Tu descripción no dice nada del estado del auto.",
     ]);
     expect(dealerCondition(pool, { ...own, description: "Tiene un raspón en el paragolpes trasero." }).own[1])
       .toBe("Tu descripción declara «raspón en el paragolpes trasero».");
@@ -72,7 +72,7 @@ describe("dealerCondition", () => {
   it("a bare «detalles» or «estado» is not about the car's state", () => {
     const pool = plain([10_000, 10_100, 10_200, 10_300, 10_400]);
     expect(dealerCondition(pool, { ...own, description: "Consultá más detalles por WhatsApp. Estado de los papeles: al día." }).own[1])
-      .toBe("Tu descripción no dice nada del estado del auto, y es lo primero que preguntan.");
+      .toBe("Tu descripción no dice nada del estado del auto.");
   });
 
   it("an AI read counts only its cited claims, as the buyer's block", () => {
