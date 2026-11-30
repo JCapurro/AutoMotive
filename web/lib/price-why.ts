@@ -86,21 +86,28 @@ type Folded = { text: string; index: number[] };
 
 /** Lowercase without accents, with each folded char's index in the original (to quote the ad's own words). */
 export function foldWithIndex(original: string): Folded {
-  let text = "";
+  const parts: string[] = [];
   const index: number[] = [];
   for (let i = 0; i < original.length; i++) {
+    const code = original.charCodeAt(i);
+    if (code < 128) {
+      // ASCII: NFD and the accent strip change nothing; most of an ad's text, so no normalize() per char.
+      parts.push(code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : original[i]);
+      index.push(i);
+      continue;
+    }
     const f = original[i].normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase();
     for (const c of f) {
-      text += c;
+      parts.push(c);
       index.push(i);
     }
   }
-  return { text, index };
+  return { text: parts.join(""), index };
 }
 
 /** The first match of `pattern` not negated just before, as the ad's own words up to the end of its clause. */
-function firstHit(pattern: RegExp, original: string, skip?: RegExp): string | null {
-  const { text, index } = foldWithIndex(original);
+function firstHit(pattern: RegExp, original: string, skip?: RegExp, folded?: Folded): string | null {
+  const { text, index } = folded ?? foldWithIndex(original);
   const re = new RegExp(pattern.source, "g");
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const before = text.slice(Math.max(0, m.index - 40), m.index);
@@ -153,6 +160,9 @@ export function declaredSignals(listing: DescriptionListing): Found[] {
   const described = (listing.description ?? "").trim().length >= MIN_DESCRIPTION_CHARS;
   const facts = readFacts(listing);
   const out: Found[] = [];
+  // The ad's text folded once for all its patterns (each fold walks the whole description).
+  let fold: Folded | undefined;
+  const folded = () => (fold ??= foldWithIndex(text));
   if (facts) {
     const defects = declaredDefects(listing);
     const details = claimed(facts, "damage_details");
@@ -181,19 +191,19 @@ export function declaredSignals(listing: DescriptionListing): Found[] {
       if (gnc?.value === true) out.push({ signal: "gnc", quote: gnc.quote ? clip(gnc.quote) : null, short: "tiene GNC según el aviso" });
     } else {
       // Reads before v3 have no `gnc` field: GNC from the words, as the worker.
-      const gnc = firstHit(GNC, text, APTO);
+      const gnc = firstHit(GNC, text, APTO, folded());
       if (gnc) out.push({ signal: "gnc", quote: gnc, short: "tiene GNC según el aviso" });
     }
     return out;
   }
   if (!described) return out;
-  const damage = firstHit(DAMAGE, text);
-  const pending = damage ? null : firstHit(PENDING, text);
+  const damage = firstHit(DAMAGE, text, undefined, folded());
+  const pending = damage ? null : firstHit(PENDING, text, undefined, folded());
   if (damage) out.push({ signal: "damage", quote: damage, short: "el vendedor declara detalles" });
   else if (pending) out.push({ signal: "pending", quote: pending, short: "el vendedor declara algo pendiente" });
-  const urgent = firstHit(URGENT, text);
+  const urgent = firstHit(URGENT, text, undefined, folded());
   if (urgent) out.push({ signal: "urgent", quote: urgent, short: "el vendedor declara urgencia" });
-  const gnc = firstHit(GNC, text, APTO);
+  const gnc = firstHit(GNC, text, APTO, folded());
   if (gnc) out.push({ signal: "gnc", quote: gnc, short: "tiene GNC según el aviso" });
   return out;
 }
