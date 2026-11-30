@@ -22,6 +22,14 @@ ALLOWED_USER_IDS = {
 # crawl, so this is how long a new search waits for its first one. Each
 # target's own cadence is sources.crawl_interval_seconds (sección 5.1).
 TICK_INTERVAL_SECONDS = int(os.getenv("TICK_INTERVAL_SECONDS", "15"))
+# The sweep of ended plans (public.expire_commercial_access: pause the searches
+# left without access, skip their queued notices) runs at most this often, not
+# on every tick: ~0.7 s and most disk reads of the tick on 2026-11-30.
+EXPIRY_SWEEP_SECONDS = max(0, int(os.getenv("EXPIRY_SWEEP_SECONDS", "60")))
+# The searches 2.5 counts (public.count_after_expiry_searches, ~1.3 s) are
+# read once per this many seconds and kept in memory; every batch asked them
+# twice (231k calls by 2026-11-30).
+COUNT_AFTER_EXPIRY_CACHE_SECONDS = max(0, int(os.getenv("COUNT_AFTER_EXPIRY_CACHE_SECONDS", "60")))
 # One collector search may take this long before it is cancelled and the
 # target fails (Facebook reading dates one by one has taken 33 minutes).
 COLLECTOR_TIMEOUT_SECONDS = max(60, int(os.getenv("COLLECTOR_TIMEOUT_SECONDS", "2400")))
