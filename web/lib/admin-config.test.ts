@@ -539,7 +539,8 @@ describe("price_why («¿Por qué a este precio?»)", () => {
   it("takes the seeded row and rejects bad values", () => {
     expect(validateConfigChange("price_why", seeded, seeded)).toBeNull();
     expect(validateConfigChange("price_why", { ...seeded, effects: true }, seeded)).toBeNull();
-    for (const value of [{}, { ...seeded, detail: "true" }, { detail: true, card: false, email: false }, { ...seeded, efects: true }]) {
+    expect(validateConfigChange("price_why", { ...seeded, agency: true }, seeded)).toBeNull();
+    for (const value of [{}, { ...seeded, detail: "true" }, { detail: true, card: false, email: false }, { ...seeded, efects: true }, { ...seeded, agency: "true" }]) {
       expect(validateConfigChange("price_why", value, seeded)).toBe(PRICE_WHY_CONFIG_MESSAGE);
     }
   });
