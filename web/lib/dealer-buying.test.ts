@@ -4,7 +4,7 @@ import { dealerPageFor, dealerPages } from "@/components/agencia/dealer-nav";
 
 import {
   budgetText, buyMarketHref, demandLine, isOpportunity, parseBuyMarketQuery, parseBuyOpportunities, parseDealerSellers,
-  parseSellers, requestStatusText, sellerCarText, sellerErrorText, supplyText, yearsText,
+  parseSellers, requestStatusText, sellerCarText, readErrorText, sellerErrorText, supplyText, yearsText,
 } from "@/lib/dealer-buying";
 
 const row = {
@@ -105,6 +105,8 @@ describe("vendedores", () => {
     expect(requestStatusText(null)).toBeNull();
     expect(sellerErrorText("rate_limited")).toBe("Llegaste al tope de pedidos de hoy. Probá mañana.");
     expect(sellerErrorText("duplicate key <secret>")).toBe("No pudimos guardar. Probá de nuevo.");
+    expect(readErrorText("canceling statement due to statement timeout")).toBe("No pudimos cargar esta página. Probá de nuevo en un rato.");
+    expect(readErrorText("not_member")).toBe("No tenés acceso a esta agencia.");
   });
 });
 
