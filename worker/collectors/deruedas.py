@@ -22,8 +22,11 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urljoin, urlparse
 import httpx
 from http_clients import async_client
 
+import config
+
 from normalization.normalize import normalize_brand, normalize_text
-from ._http import Page, json_ld_of_type, multiline_text, slim_html, soup, text_of, to_int
+from ._http import (Page, bot_identity, json_ld_of_type, multiline_text, robots_allows, slim_html,
+                    soup, text_of, to_int)
 from ._regional import PublicCatalogScraper
 from .base import CollectorBlocked, Listing, ListingDetail, SearchResults
 
@@ -148,8 +151,15 @@ class DeRuedasScraper(PublicCatalogScraper):
         if _outside(parsed.path) or not (
                 parsed.path.startswith("/vendo/") if detail else parsed.path in ("/bus.asp", "/busCraw.asp")):
             raise ValueError("deruedas: URL outside the public search and detail pages")
-        async with async_client(headers=self.HTTP_HEADERS, timeout=35, follow_redirects=False,
+        # As EseAutoBot, signed and minding robots.txt, only with the switch on
+        # (Cloudflare Verified Bots); off, the same request as always.
+        bot = config.DERUEDAS_WEB_BOT_AUTH
+        identity = bot_identity(self.HTTP_HEADERS) if bot else {"headers": self.HTTP_HEADERS}
+        async with async_client(**identity, timeout=35, follow_redirects=False,
                                 transport=self.transport) as client:
+            if bot and not await robots_allows(
+                    client, url, before=lambda: _throttle(self.CRAWL_DELAY), after=lambda: _hold(self.CRAWL_DELAY)):
+                raise CollectorBlocked("deruedas: robots.txt does not allow EseAutoBot (or could not be read)")
             for attempt in (1, 2):
                 await _throttle(self.CRAWL_DELAY)
                 try:

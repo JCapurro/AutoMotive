@@ -26,10 +26,11 @@ export function trackingAllowed(cookie: string): boolean {
 /**
  * Pages whose URL carries a secret: confirmation and reset links (/auth/…) and
  * the unsubscribe link (/baja?t=…). Meta, GA4 and Clarity never run there,
- * since all three report the page URL.
+ * since all three report the page URL. Nor on /bot, read by site owners
+ * about our crawler, not by buyers.
  */
 export function untrackedPath(pathname: string): boolean {
-  return pathname.startsWith("/auth/") || pathname === "/baja";
+  return pathname.startsWith("/auth/") || pathname === "/baja" || pathname === "/bot";
 }
 
 /** Standard events Meta optimizes on, plus our own (trackCustom). */
