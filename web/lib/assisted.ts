@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 
-import { cityById, cityFromText, provinceCapital } from "@/lib/argentina-locations";
+import { type City, cityById, cityFromText, provinceCapital, provinceInText } from "@/lib/argentina-locations";
 
 import { SELLER_STRICT, bodyTypeCodes, bodyTypesText, colorCodes } from "@/lib/copy";
 import { AMBA, PLACES, type Place } from "@/lib/locations";
@@ -78,6 +78,17 @@ function fold(text: string): string {
     .trim();
 }
 
+// Barrios of the city: «en Palermo», «Villa Urquiza» (also a town in Entre Ríos) are CABA.
+const CABA_BARRIOS = [
+  "palermo", "belgrano", "caballito", "recoleta", "nunez", "almagro", "villa crespo", "villa devoto", "devoto",
+  "saavedra", "mataderos", "liniers", "boedo", "san telmo", "puerto madero", "barracas", "la boca", "colegiales",
+  "villa del parque", "balvanera", "once", "villa urquiza", "villa lugano", "lugano", "parque patricios",
+  "parque chacabuco", "chacarita", "floresta", "flores", "villa pueyrredon", "monserrat", "montserrat",
+  "constitucion", "villa luro", "versalles", "villa ortuzar", "agronomia", "coghlan", "la paternal", "paternal",
+  "velez sarsfield", "villa santa rita", "villa general mitre", "nueva pompeya", "pompeya", "villa soldati",
+  "villa riachuelo", "parque avellaneda", "barrio norte", "villa real", "monte castro", "san cristobal", "microcentro",
+];
+
 // First match wins, so specific names go before generic ones: "zona norte de
 // GBA" is Zona Norte, "Córdoba capital" is Córdoba and not CABA.
 const ALIASES: [string, string][] = [
@@ -88,9 +99,14 @@ const ALIASES: [string, string][] = [
   ["zona sur", "zona-sur"],
   ["gba sur", "zona-sur"],
   ["capital federal", "caba"],
+  ["cap fed", "caba"],
   ["ciudad de buenos aires", "caba"],
+  ["cdad de buenos aires", "caba"],
+  ["ciudad de bs as", "caba"],
   ["ciudad autonoma", "caba"],
   ["caba", "caba"],
+  ["c a b a", "caba"],
+  ...CABA_BARRIOS.map((b): [string, string] => [b, "caba"]),
   ...PLACES.filter((p) => !p.id.startsWith("zona-") && p.id !== "caba").flatMap((p): [string, string][] => [
     [fold(p.label), p.id],
     [p.id.replace(/-/g, " "), p.id],
@@ -134,6 +150,28 @@ export function placeFromText(text: string | null | undefined): Place | undefine
   return hit[1] === AMBA.id ? AMBA : PLACES.find((p) => p.id === hit[1]);
 }
 
+/**
+ * The place one free-text zone names, for the assisted form and its autosave.
+ * A census locality («Rosario», «San Isidro») beats a list place, except when
+ * its name is only part of a known name: «Capital Federal» is CABA, not
+ * Federal (Entre Ríos); «Parque Avellaneda» is CABA, not Avellaneda. A
+ * province named next to it («Villa Urquiza, Entre Ríos») keeps the locality.
+ */
+export function zonePlace(text: string): Place | City | undefined {
+  const folded = ` ${fold(text)} `;
+  if (folded.trim() === "capital") return cityById("caba");
+  const hit = ALIASES.find(([alias]) => folded.includes(` ${alias} `));
+  const city = cityFromText(text);
+  // The alias wins only over a locality it contains («capital federal» ⊃ «federal»), or one
+  // with a barrio's name («Villa Urquiza»); «La Plata» stays the census locality.
+  const aliasCoversCity = hit && city && ` ${hit[0]} `.includes(` ${fold(city.city)} `)
+    && (hit[0] !== fold(city.city) || hit[1] === "caba")
+    && provinceInText(text)?.id !== city.provinceId;
+  if (city && !aliasCoversCity) return city;
+  if (hit) return hit[1] === "caba" ? cityById("caba") : hit[1] === AMBA.id ? AMBA : PLACES.find((p) => p.id === hit[1]);
+  return provinceCapital(text);
+}
+
 /** «Santa Fe o Buenos Aires» → its places, without the bare country words. */
 function zoneParts(text: string): string[] {
   return text.split(/\s+o\s+|\s+y\s+|\s*[,;/]\s*/i).map((p) => p.trim()).filter((p) => withoutCountry(p));
@@ -143,8 +181,7 @@ type Zone = SearchValues["location"];
 
 /** A free-text zone as draftToValues would place it. */
 function placeZone(text: string): Zone {
-  const legacy = placeFromText(text);
-  const place = cityFromText(text) ?? (legacy?.id === "caba" ? cityById("caba") : legacy);
+  const place = zonePlace(text);
   return place ? { label: place.label, lat: place.lat, lon: place.lon, radius_km: place.radius } : null;
 }
 
@@ -212,8 +249,7 @@ export function draftToValues(
     const places: NonNullable<SearchValues["location"]>[] = [];
     for (const text of texts) {
       const named = withoutCountry(text);
-      const legacy = placeFromText(named);
-      const place = cityFromText(named) ?? (legacy?.id === "caba" ? cityById("caba") : legacy) ?? provinceCapital(named);
+      const place = zonePlace(named);
       if (!place) {
         notes.push(`No reconocimos la zona «${text}»: elegila de la lista.`);
       } else if (!places.some((p) => p.lat === place.lat && p.lon === place.lon)) {
