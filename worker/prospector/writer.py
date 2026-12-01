@@ -84,6 +84,31 @@ Decisión por prospecto:
 Si en el pedido dice "ultima_revision": true, no podés pedir "reescribir": elegís o descartás.
 Respondé solo con el JSON del esquema."""
 
+VALIDATION_WRITER = """
+
+MODO VALIDACIÓN (Juan, 01/12/2026: «un mensaje que sea para validar el producto»). Manda sobre las reglas de arriba donde choquen:
+- Solo se escribe con "auto_de_su_stock": las dos variantes son de ese tipo. Sin "auto_de_su_stock" no hay mensaje.
+- No se ofrece nada: ni prueba, ni "15 días", ni "gratis", ni "se los dejo andando". No se vende.
+- 4 párrafos: (a) el saludo y Juan se presenta y dice qué es Ese Auto, igual que arriba; (b) su auto contra los parecidos, con las mismas reglas de "auto_de_su_stock"; (c) una frase que diga que Juan está armando esto con agencias y quiere saber si les sirve de verdad; (d) la pregunta, exactamente "¿Les serviría verlo de todo su stock?" (Juan, 01/12/2026), o "¿Te serviría verlo de todo tu stock?" si el saludo es a una persona por su nombre.
+- Ejemplo de la forma (los números son de muestra, usá los de los hechos): "Hola, ¿cómo andan? Soy Juan, de Ese Auto, una página que mira todo el día los avisos de Mercado Libre, Facebook y otros portales.
+
+Miré su Gol Trend 2016 de $14.500.000: hay 23 parecidos publicados y la mitad pide entre $13.200.000 y $15.100.000. De esos, 4 declaran detalles; sin ellos, su precio queda 4 % arriba de la mediana.
+
+Lo estoy armando con agencias y quiero saber si sirve de verdad.
+
+¿Les serviría verlo de todo su stock?\""""
+
+VALIDATION_REVIEWER = """
+
+MODO VALIDACIÓN (Juan, 01/12/2026). Manda sobre las reglas de arriba donde choquen: el mensaje NO ofrece nada (ofrecer prueba, "15 días", "gratis" o "se los dejo andando" es error) y no tiene que decir que eligen la zona, que llega un mail ni que pueden cargar sus autos. Tiene que: presentarse y decir qué es Ese Auto; traer su auto contra los parecidos con las mismas reglas de "auto_de_su_stock"; decir que Juan lo está armando con agencias y quiere saber si les sirve; y terminar con la pregunta «¿Les serviría verlo de todo su stock?» (o «¿Te serviría verlo de todo tu stock?» si el saludo es a una persona por su nombre). Sin "auto_de_su_stock" en los hechos: descartar."""
+
+MODE = "venta"   # run.py sets "validacion"
+
+
+def _system(base: str, extra: str) -> str:
+    return base + extra if MODE == "validacion" else base
+
+
 DRAFT_SCHEMA = {
     "type": "object",
     "properties": {"mensajes": {"type": "array", "items": {
@@ -188,7 +213,7 @@ def draft(jobs: list[Job], *, examples: list[dict[str, Any]], call: Callable[[cl
                             "pedido_de_correccion": feedback[j.pid]} if feedback and j.pid in feedback else {})}
                        for j in jobs],
     }
-    out = call(claude.Call(system=WRITER_SYSTEM, user=json.dumps(payload, ensure_ascii=False, default=str),
+    out = call(claude.Call(system=_system(WRITER_SYSTEM, VALIDATION_WRITER), user=json.dumps(payload, ensure_ascii=False, default=str),
                            schema=DRAFT_SCHEMA, model=WRITER_MODEL, effort="high"))
     by = {m.get("prospecto"): m for m in out.get("mensajes", [])}
     for j in jobs:
@@ -208,7 +233,7 @@ def review(jobs: list[Job], *, call: Callable[[claude.Call], dict], last: bool) 
         "prospectos": [{"prospecto": j.pid, "hechos": _facts_for_model(j.facts),
                         "variantes": [{"indice": i, **v} for i, v in enumerate(j.variants)]} for j in jobs],
     }
-    out = call(claude.Call(system=REVIEWER_SYSTEM, user=json.dumps(payload, ensure_ascii=False, default=str),
+    out = call(claude.Call(system=_system(REVIEWER_SYSTEM, VALIDATION_REVIEWER), user=json.dumps(payload, ensure_ascii=False, default=str),
                            schema=REVIEW_SCHEMA, model=REVIEWER_MODEL, effort="high"))
     by = {r.get("prospecto"): r for r in out.get("revisiones", [])}
     for j in jobs:
