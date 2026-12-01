@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass
-from typing import Any, Iterator, Sequence
+from typing import Any, Awaitable, Callable, Iterator, Sequence
+from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup
 from http_clients import async_client
+
+import web_bot_auth
 
 from ._browser import browser_context
 
@@ -20,6 +24,53 @@ HEADERS = {
     ),
     "Accept-Language": "es-AR,es;q=0.9",
 }
+
+
+def bot_identity(headers: dict[str, str]) -> dict[str, Any]:
+    """Client arguments to read a source as EseAutoBot: its own user agent
+    (https://eseauto.com.ar/bot) and every request signed with Web Bot Auth
+    (web_bot_auth.py). Only for a source whose switch turns it on: the others
+    keep HEADERS, so they are not singled out as a bot."""
+    return {"headers": {**headers, "User-Agent": web_bot_auth.USER_AGENT},
+            "auth": web_bot_auth.WebBotAuth(web_bot_auth.key_from_env())}
+
+
+# robots.txt of each site EseAutoBot reads, read again after an hour.
+ROBOTS_TTL = 3600.0
+_robots: dict[str, tuple[float, RobotFileParser]] = {}
+
+
+async def robots_allows(client: httpx.AsyncClient, url: str, *,
+                        before: Callable[[], Awaitable[None]] | None = None,
+                        after: Callable[[], None] | None = None) -> bool:
+    """Whether the site's robots.txt lets EseAutoBot read `url` (RFC 9309).
+
+    Fetched with `client` (so signed, as EseAutoBot) once per site and hour;
+    `before`/`after` wrap that request in the source's own throttle. A 4xx
+    robots.txt allows everything; a 5xx, a redirect or a network error allows
+    nothing and is asked again on the next request."""
+    target = httpx.URL(url)
+    origin = f"{target.scheme}://{target.netloc.decode('ascii')}"
+    cached = _robots.get(origin)
+    if cached is None or time.monotonic() - cached[0] > ROBOTS_TTL:
+        if before:
+            await before()
+        try:
+            response = await client.get(origin + "/robots.txt")
+        except httpx.TransportError:
+            return False
+        finally:
+            if after:
+                after()
+        parser = RobotFileParser()
+        if 200 <= response.status_code < 300:
+            parser.parse(response.text.splitlines())
+        elif 400 <= response.status_code < 500:
+            parser.allow_all = True
+        else:
+            return False
+        cached = _robots[origin] = (time.monotonic(), parser)
+    return cached[1].can_fetch(web_bot_auth.ROBOTS_TOKEN, url)
 
 
 @dataclass

@@ -17,6 +17,7 @@ it("keeps tracking off the pages whose URL carries a secret", () => {
   expect(untrackedPath("/auth/confirm-email")).toBe(true);
   expect(untrackedPath("/auth/reset-password")).toBe(true);
   expect(untrackedPath("/baja")).toBe(true);
+  expect(untrackedPath("/bot")).toBe(true);
   expect(untrackedPath("/")).toBe(false);
   expect(untrackedPath("/app/searches/new")).toBe(false);
   expect(untrackedPath("/bajas")).toBe(false);
