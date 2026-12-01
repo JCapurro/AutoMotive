@@ -244,6 +244,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-followups", action="store_true")
     ap.add_argument("--auto-del-stock", action="store_true",
                     help="solo con --dry-run: abre con un auto de su stock aunque prospector.stock_hook esté apagado")
+    ap.add_argument("--solo-revendedores", action="store_true",
+                    help="solo personas que compran y venden sin nombre de negocio (sin agencias)")
+    ap.add_argument("--validacion", action="store_true",
+                    help="primer mensaje para validar el producto: su auto contra los parecidos y una pregunta de "
+                         "opinión, sin ofrecer la prueba; no descuenta los listos sin enviar")
     ap.add_argument("--max-lookups", type=int, default=MAX_WEB_LOOKUPS)
     ap.add_argument("--solo-boton-ml", action="store_true",
                     help="prueba: solo vendedores de ML sin número en sus avisos (los del botón de WhatsApp)")
@@ -286,6 +291,9 @@ def _run(args) -> int:
     banned = sellers.shared_phones(rows) | db.paid_phones(conn)
     contacted = sellers.load_contacted(STATE_DIR / "ya-contactados.json")
     prospects, dropped = sellers.build_prospects(rows, contacted=contacted, banned_phones=banned)
+    if args.solo_revendedores:
+        dropped["agencia (solo revendedores)"] = sum(1 for p in prospects if p.kind != "persona")
+        prospects = [p for p in prospects if p.kind == "persona"]
     log(f"{len(prospects)} prospectos en la base; fuera: {dict(dropped)}")
 
     # Read in a dry run too, so a test batch never shows someone already contacted.
@@ -296,7 +304,7 @@ def _run(args) -> int:
         if expired:
             log(f"{expired} mensajes de días anteriores vencieron sin enviarse")
         pending = db.pending_counts(conn).get("first", 0)
-        target = max(0, args.new - pending)
+        target = args.new if args.validacion else max(0, args.new - pending)
         log(f"{pending} primeros mensajes siguen listos sin enviar: hoy se escriben {target}")
 
     ranked, pool = candidates(conn, prospects, known=known, zone_map=zone_map, now=now)
@@ -314,7 +322,10 @@ def _run(args) -> int:
     cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"{len(ready)} con WhatsApp, {len(missing)} sin contacto")
 
-    stock_hook = (args.dry_run and args.auto_del_stock) or stock_hook_on(conn)
+    stock_hook = (args.dry_run and args.auto_del_stock) or stock_hook_on(conn) or args.validacion
+    if args.validacion:
+        writer.MODE = "validacion"
+        log("modo validación: su auto contra los parecidos y una pregunta de opinión, sin ofrecer la prueba")
     if stock_hook:
         log("el primer mensaje abre con un auto de su stock (prospector.stock_hook)")
     looks = lookups_for(conn, stock_hook=stock_hook)
@@ -328,6 +339,8 @@ def _run(args) -> int:
                        first_name=sellers.first_name(c.prospect), exclude_hooks=taken, alive=checker.check)
         taken.update(h["listing_id"] for h in fact["ganchos"])   # the writer may use either
         pid = f"p{i + 1}"
+        if args.validacion:
+            fact["modo"] = "validacion"
         jobs.append(writer.Job(pid, fact))
         meta[pid] = {"candidate": c, "step": "first"}
 
