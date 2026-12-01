@@ -232,3 +232,9 @@ export function sellerErrorText(code: string | null | undefined): string {
     default: return "No pudimos guardar. Probá de nuevo.";
   }
 }
+
+/** The same codes for a page that only reads: a failure there saved nothing. */
+export function readErrorText(code: string | null | undefined): string {
+  const text = sellerErrorText(code);
+  return text === sellerErrorText(null) ? "No pudimos cargar esta página. Probá de nuevo en un rato." : text;
+}

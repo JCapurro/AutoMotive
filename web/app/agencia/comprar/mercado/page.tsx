@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { modelName, parseBuyMarketQuery, sellerErrorText, yearsText } from "@/lib/dealer-buying";
+import { modelName, parseBuyMarketQuery, readErrorText, yearsText } from "@/lib/dealer-buying";
 import { buyMarketListings } from "@/lib/dealer-buying-server";
 import { myDealer } from "@/lib/dealer-server";
 import { daysSince, km, money } from "@/lib/format";
@@ -35,7 +35,7 @@ export default async function BuyMarketPage({ searchParams }: PageProps<"/agenci
         </p>
       </header>
       {error ? (
-        <p role="status" className="rounded-lg bg-muted p-4 text-[15px]">{sellerErrorText(error)}</p>
+        <p role="status" className="rounded-lg bg-muted p-4 text-[15px]">{readErrorText(error)}</p>
       ) : rows.length === 0 ? (
         <p className="rounded-lg bg-muted p-8 text-center text-sm text-muted-foreground">No hay avisos publicados de este modelo.</p>
       ) : (

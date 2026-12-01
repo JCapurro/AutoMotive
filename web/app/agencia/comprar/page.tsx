@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { budgetText, buyMarketHref, demandLine, isOpportunity, modelName, sellerErrorText, supplyText, yearsText } from "@/lib/dealer-buying";
+import { budgetText, buyMarketHref, demandLine, isOpportunity, modelName, readErrorText, supplyText, yearsText } from "@/lib/dealer-buying";
 import { buyOpportunities } from "@/lib/dealer-buying-server";
 import { myDealer } from "@/lib/dealer-server";
 
@@ -30,7 +30,7 @@ export default async function BuyPage() {
 
       {error ? (
         <p role="status" data-testid="buy-error" className="rounded-lg bg-muted p-4 text-[15px]">
-          {error === "not_approved" ? "Vas a ver qué comprar con el plan Pro activo." : sellerErrorText(error)}
+          {error === "not_approved" ? "Vas a ver qué comprar con el plan Pro activo." : readErrorText(error)}
         </p>
       ) : rows.length === 0 ? (
         <p data-testid="buy-empty" className="rounded-lg bg-muted p-8 text-center text-sm text-muted-foreground">

@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { SellerRequest } from "@/components/agencia/seller-request";
 import { webConfig } from "@/lib/config";
-import { DISTANCE_TEXT, requestStatusText, sellerCarText, sellerErrorText } from "@/lib/dealer-buying";
+import { DISTANCE_TEXT, requestStatusText, sellerCarText, readErrorText } from "@/lib/dealer-buying";
 import { dealerSellers } from "@/lib/dealer-buying-server";
 import { myDealer } from "@/lib/dealer-server";
 
@@ -34,7 +34,7 @@ export default async function SellersPage() {
 
       {error ? (
         <p role="status" data-testid="sellers-error" className="rounded-lg bg-muted p-4 text-[15px]">
-          {error === "not_approved" ? "Vas a ver vendedores con el plan Pro activo." : sellerErrorText(error)}
+          {error === "not_approved" ? "Vas a ver vendedores con el plan Pro activo." : readErrorText(error)}
         </p>
       ) : rows.length === 0 ? (
         <p data-testid="sellers-empty" className="rounded-lg bg-muted p-8 text-center text-sm text-muted-foreground">
