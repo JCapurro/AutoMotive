@@ -416,9 +416,12 @@ def stock_car_fact(row: Mapping[str, Any], comparison: Any) -> dict[str, Any] | 
     }
 
 
-def stock_car(prospect: Prospect, lookups: Lookups) -> dict[str, Any] | None:
+def stock_car(prospect: Prospect, lookups: Lookups,
+              alive: Callable[[Mapping[str, Any]], Any] | None = None) -> dict[str, Any] | None:
     """The car of their stock the first message talks about: of the models they have most of (then the newest),
-    the first with enough look-alikes. None when the stock hook is off or none qualifies."""
+    the first with enough look-alikes. None when the stock hook is off or none qualifies. With `alive`
+    (a prospector.alive.Check per row) a car that is not still published is skipped, and another car of
+    the same model may take its place: a listing can stay 'active' here weeks after the seller sold it."""
     if lookups.compare is None:
         return None
     rows = [r for r in prospect.listings if r.get("price") and r.get("year") and r.get("make") and r.get("model")
@@ -434,6 +437,9 @@ def stock_car(prospect: Prospect, lookups: Lookups) -> dict[str, Any] | None:
         seen.add(key)
         tries += 1
         fact = stock_car_fact(r, lookups.compare(r["id"]))
+        if fact and alive is not None and alive(r).state != "online":
+            seen.discard(key)            # sold or unread: another car of the same model may still do
+            fact = None
         if fact:
             return fact
         if tries >= STOCK_HOOK_TRIES:
@@ -516,7 +522,7 @@ def build(prospect: Prospect, *, pool: list[Mapping[str, Any]], zone_map: Mappin
         "dejaron_de_publicarse": {"avisos": stopped, "en_los_ultimos_dias": 30},
         "posicion_de_precios": price_positions(prospect, zone, lookups),
         "ganchos": [hook_fact(c, now, f"oportunidad_{i + 1}") for i, c in enumerate(hooks[:2])],
-        "auto_de_su_stock": stock_car(prospect, lookups) if step == "primero" else None,
+        "auto_de_su_stock": stock_car(prospect, lookups, alive) if step == "primero" else None,
         "demanda_agregada": demand_facts(prospect, rows, lookups),
         "producto": PRODUCT,
     }
