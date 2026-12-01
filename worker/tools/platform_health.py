@@ -200,6 +200,44 @@ GEO_SQL = """
 select source, count(*) as total, count(*) filter (where lat is not null) as located
 from listings where status = 'active' group by source
 """
+# GEO_SQL reads every active listing from disk (~22.800 blocks on 2026-11-30, more
+# than half of what the database read in those minutes). Coverage across the whole
+# stock moves over days, so the count is kept here and redone every GEO_EVERY;
+# the five-minute runs judge the kept rows.
+GEO_CACHE_FILE = config.ROOT / "logs" / "platform_health_geo.json"
+GEO_EVERY = timedelta(hours=6)
+
+
+def cached_geo_rows(path: Path, now: datetime) -> list[dict] | None:
+    """The kept count if it is younger than GEO_EVERY; None means count again."""
+    try:
+        kept = json.loads(path.read_text(encoding='utf-8'))
+        counted_at = datetime.fromisoformat(kept['at'])
+        rows = [{'source': str(r['source']), 'total': int(r['total']), 'located': int(r['located'])}
+                for r in kept['rows']]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not timedelta(0) <= now - counted_at < GEO_EVERY:
+        return None
+    return rows
+
+
+def keep_geo_rows(path: Path, now: datetime, rows: list[dict]) -> None:
+    try:
+        save_state(path, {'at': now.isoformat(), 'rows': [
+            {'source': r['source'], 'total': r['total'], 'located': r['located']} for r in rows]})
+    except OSError as error:
+        # Next run counts again; the check itself still has its rows.
+        print(f'No se pudo guardar el conteo de coordenadas: {error}', file=sys.stderr)
+
+
+async def geo_rows(cx, now: datetime, path: Path | None = GEO_CACHE_FILE, keep: bool = True) -> list[dict]:
+    if path is not None and (rows := cached_geo_rows(path, now)) is not None:
+        return rows
+    rows = [dict(r) for r in await (await cx.execute(GEO_SQL)).fetchall()]
+    if path is not None and keep:
+        keep_geo_rows(path, now, rows)
+    return rows
 
 
 def geo_check(rows: list[dict]) -> str | None:
@@ -214,7 +252,8 @@ def geo_check(rows: list[dict]) -> str | None:
             "revisar el texto de ubicación de la fuente (python -m tools.backfill_geo --dry-run).")
 
 
-async def inspect_database(previous: dict[str, str | None] | None = None) -> dict[str, str | None]:
+async def inspect_database(previous: dict[str, str | None] | None = None,
+                           keep_geo: bool = True) -> dict[str, str | None]:
     try:
         await db.open_pool(max_size=1)
         async with db.connection() as cx:
@@ -223,11 +262,11 @@ async def inspect_database(previous: dict[str, str | None] | None = None) -> dic
             threshold = max(1, min(100, int(threshold_row['value'] if threshold_row else 3)))
             rows = await (await cx.execute(COLLECTORS_SQL, {
                 'history': max(threshold, config.PLATFORM_HEALTH_EMPTY_RUNS, PARTIAL_RUNS)})).fetchall()
-            geo_rows = await (await cx.execute(GEO_SQL)).fetchall()
+            geo = await geo_rows(cx, datetime.now(timezone.utc), keep=keep_geo)
         checks = collector_checks(rows, datetime.now(timezone.utc), failures=threshold,
                                   timeout_minutes=config.PLATFORM_HEALTH_RUN_TIMEOUT_MINUTES,
                                   empty_runs=config.PLATFORM_HEALTH_EMPTY_RUNS, previous=previous)
-        checks.update(base=None, geo=geo_check(geo_rows), worker=worker_problem(await last_beat(), timedelta(minutes=config.WATCHDOG_STALE_MINUTES)))
+        checks.update(base=None, geo=geo_check(geo), worker=worker_problem(await last_beat(), timedelta(minutes=config.WATCHDOG_STALE_MINUTES)))
         return checks
     except Exception as error:
         # A failed query is unknown health, never a collector/worker recovery.
@@ -492,7 +531,7 @@ def main() -> int:
         with exclusive_check(STATE_FILE):
             state = load_state(STATE_FILE)
             previous = (state.get('pending') or {}).get('checks', state['checks'])
-            checks = run(inspect_database(previous))
+            checks = run(inspect_database(previous, keep_geo=not args.dry))
             checks['web'] = check_web(config.WEB_BASE_URL)
             checks.update(email_quota(previous))
             if args.json:
