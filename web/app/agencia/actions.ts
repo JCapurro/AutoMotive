@@ -232,7 +232,8 @@ export type SheetPreview = {
 
 type Overrides = Record<string, { make?: string; model?: string }>;
 
-const MapInput = z.record(z.enum(SHEET_FIELDS as [SheetField, ...SheetField[]]), z.number().int().min(0).max(200));
+// partialRecord: in Zod 4 z.record with an enum key requires every field, and a sheet maps only some.
+const MapInput = z.partialRecord(z.enum(SHEET_FIELDS as [SheetField, ...SheetField[]]), z.number().int().min(0).max(200));
 const OverridesInput = z.record(z.string().regex(/^\d+$/), z.object({ make: z.string().max(60).optional(), model: z.string().max(60).optional() })).optional();
 
 type Upload = { table: SheetTable; filename: string; kind: SheetKind | "photo" | "pdf"; truncated?: boolean };
