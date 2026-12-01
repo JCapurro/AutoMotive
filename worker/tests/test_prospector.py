@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -734,6 +735,27 @@ def test_stock_car_tries_their_main_model_first_and_skips_cars_without_look_alik
     assert asked == [1, 3]                     # Ka (2 of them, the newest first) had too few; then the newest Etios
     assert fact["auto"] == "Toyota Etios 2016"
     assert F.stock_car(p, stock_looks(None)) is None       # the switch off: nothing compared
+
+
+def test_stock_car_skips_a_car_that_is_no_longer_published():
+    # A listing stays 'active' in the base weeks after it was sold (a Corolla offered on 01/12, last seen 18/10).
+    p = Prospect([Seller("mercadolibre", "Autos Perez", [row(1, year=2018), row(2, year=2016),
+                                                         row(3, model="Ka", year=2015)])], kind="agencia")
+
+    def compare(listing_id):
+        r = next(x for x in p.listings if x["id"] == listing_id)
+        return comparison_of(r)
+
+    checked = []
+
+    def alive(r):
+        checked.append(r["id"])
+        return SimpleNamespace(state="gone" if r["id"] == 1 else "online")
+
+    fact = F.stock_car(p, stock_looks(compare), alive)
+    assert checked == [1, 2]                   # the sold one, then the next Etios
+    assert fact["auto"] == "Toyota Etios 2016"
+    assert F.stock_car(p, stock_looks(compare), lambda r: SimpleNamespace(state="unknown")) is None
 
 
 def test_build_says_the_stock_car_only_in_the_first_message():
