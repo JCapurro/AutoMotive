@@ -206,6 +206,26 @@ function zoneParts(text: string): string[] {
   return parts;
 }
 
+/**
+ * The worker's zones with a bare province joined to the locality before it
+ * when that locality is in it: «Rosario, Santa Fe» comes back as ["Rosario",
+ * "Santa Fe"]. «Santa Fe», «Buenos Aires» or «Rosario», «Córdoba» stay two.
+ */
+function joinProvinces(texts: string[]): string[] {
+  const out: string[] = [];
+  for (const text of texts) {
+    const province = provinceOnly(text);
+    const prev = out[out.length - 1];
+    const place = province && prev && !provinceOnly(prev) ? zonePlace(withoutCountry(prev)) : undefined;
+    if (place && "provinceId" in place && place.provinceId === province) {
+      out[out.length - 1] = `${prev}, ${text}`;
+      continue;
+    }
+    out.push(text);
+  }
+  return out;
+}
+
 type Zone = SearchValues["location"];
 
 /** A free-text zone as draftToValues would place it. */
@@ -271,7 +291,7 @@ export function draftToValues(
   let extraLocations = base.extra_locations;
   // Every place the text names, each «Santa Fe o Buenos Aires» split into its parts and the country
   // words dropped; drafts from before `locations` carry theirs in `location`.
-  const texts = (v.locations.length ? v.locations : v.location ? [v.location] : []).flatMap(zoneParts);
+  const texts = joinProvinces((v.locations.length ? v.locations : v.location ? [v.location] : []).flatMap(zoneParts));
   if (texts.length === 0 && v.location) {
     if (isNationalZone(v.location)) notes.push(NATIONAL_ZONE_NOTE);
   } else if (texts.length) {
