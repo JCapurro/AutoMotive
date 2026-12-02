@@ -128,6 +128,32 @@ describe("draftToValues usa la misma lectura", () => {
     expect(notes).toEqual([]);
   });
 
+  const drafts = (locations: string[]) => AssistedOutput.parse({ drafts: [{
+    ...draft(locations[0]), values: { ...draft(locations[0]).values, location: locations[0], locations },
+  }] }).drafts[0];
+  const zones = (locations: string[]) => {
+    const { values, notes } = draftToValues(drafts(locations), BASE);
+    return { labels: [values.location, ...values.extra_locations].filter(Boolean).map((z) => z!.label), notes };
+  };
+
+  it.each([
+    [["Rosario", "Santa Fe"], "Rosario, Santa Fe"], // job 1236, búsqueda 1121
+    [["San Isidro", "Buenos Aires"], "San Isidro, Buenos Aires"],
+    [["Federal", "Entre Ríos"], "Federal, Entre Ríos"],
+    [["Córdoba", "Córdoba"], "Córdoba, Córdoba"],
+    [["Pilar", "provincia de Buenos Aires"], "Pilar, Buenos Aires"],
+  ])("el worker separa %j: es una sola zona", (locations, label) => {
+    expect(zones(locations)).toEqual({ labels: [label], notes: [] });
+  });
+
+  it.each([
+    [["Santa Fe", "Buenos Aires"]],
+    [["Rosario", "Córdoba"]],
+    [["Pilar", "Córdoba"]],
+  ])("%j siguen siendo dos zonas", (locations) => {
+    expect(zones(locations).labels).toHaveLength(2);
+  });
+
   it("«Santa Fe, Buenos Aires» siguen siendo dos lugares", () => {
     const { values } = draftToValues(draft("Santa Fe, Buenos Aires"), BASE);
     expect([values.location, ...values.extra_locations].filter(Boolean)).toHaveLength(2);
