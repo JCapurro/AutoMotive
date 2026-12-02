@@ -13,9 +13,13 @@ import { ListingGallery } from "@/components/app/listing-gallery";
 import { ListingTracking } from "@/components/app/listing-tracking";
 import { DescriptionPriceContext, SellerDescription } from "@/components/app/description-insights";
 import { PriceWhyBlock } from "@/components/app/price-why";
+import { LOW_PRICE, PriceVerdict, type Similar } from "@/components/price-verdict";
+import { priceCheckPath, pricePoints, shareText } from "@/lib/price-check";
+import { priceCheckCode } from "@/lib/alert-session";
+import { siteUrl } from "@/lib/env";
 import { dollarDrift, priceWhy } from "@/lib/price-why";
 import { priceWhyEffects } from "@/lib/price-why-server";
-import { type PricePoint, PriceChange, PriceHistory } from "@/components/app/price-history";
+import { PriceChange, PriceHistory } from "@/components/app/price-history";
 import { PriceHistoryDetails } from "@/components/app/price-history-details";
 import { RedFlagList } from "@/components/app/red-flag-list";
 import { RiskChecklist } from "@/components/app/risk-checklist";
@@ -24,7 +28,7 @@ import { SellIntentLine } from "@/components/app/sell-intent-line";
 import { ViewTracker } from "@/components/app/view-tracker";
 import { PhoneAsk } from "@/components/app/phone-ask";
 import { requireUser } from "@/lib/auth";
-import { type WebConfig, webConfig } from "@/lib/config";
+import { webConfig } from "@/lib/config";
 import { costEstimateFor } from "@/lib/cost-estimate-data";
 import { confirmedAgoText } from "@/lib/dealer-contact";
 import { hiddenReasonText } from "@/lib/dealer-insights";
@@ -47,7 +51,7 @@ import {
   PRICE_TRACK,
   TRANSMISSION,
 } from "@/lib/copy";
-import { ageLine, daysSince, imageUrls, km, money, number, pct, vehicle } from "@/lib/format";
+import { ageLine, daysSince, imageUrls, km, money, vehicle } from "@/lib/format";
 import { fetchPriceTracks, summaryLine, trackingNote } from "@/lib/price-track";
 import { financingOffered, financingTerms, isCashPrice, publishedIsPartial, publishedKind } from "@/lib/price";
 import { priceGap, priceGapLine } from "@/lib/price-gap";
@@ -69,7 +73,6 @@ import { orderReasons, reasonText } from "@/lib/why";
 export const metadata: Metadata = { title: "Publicación" };
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
-type Similar = { id: number; name: string; mileage: string | null; source: string; usd: number };
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -119,7 +122,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
     cfg,
     tracks,
   ] = await Promise.all([
-    supabase.from("listings").select("*, sources(name)").eq("id", listingId).maybeSingle(),
+    supabase.from("listings").select("*, sources(name, enabled)").eq("id", listingId).maybeSingle(),
     supabase
       .from("matches")
       .select(
@@ -163,7 +166,13 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   const images = imageUrls(listing.images);
   const name = vehicle(listing);
   const sourceName = listing.sources?.name ?? listing.source;
-  const history = priceHistory(snapshots ?? []);
+  const history = pricePoints(snapshots ?? []);
+  // «¿Está bien de precio?»: the public page's signed link, for a current car of a source that is on (never a 'directo' one).
+  const shareCode = cfg.priceCheck.share && !gone && !isDirecto && listing.sources?.enabled !== false ? priceCheckCode(listingId) : null;
+  const shareUrl = shareCode ? `${siteUrl}${priceCheckPath(shareCode)}` : null;
+  const share = shareUrl
+    ? { url: shareUrl, text: shareText(name, listing.price != null ? money(listing.price, listing.currency) : null, shareUrl) }
+    : null;
   const track = tracks.get(listingId) ?? null;
   const summary = summaryLine(track);
   const trackNote = trackingNote(listing, track?.first_at ?? snapshots?.[0]?.observed_at);
@@ -346,7 +355,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
 
           {/* In a laptop's short window the panel scrolls: the actions stay pinned to its foot (its height leaves them in view on load too). */}
           <div className="lg:sticky lg:bottom-0 lg:z-10 lg:-mx-5 lg:mt-4 lg:border-t lg:bg-background lg:px-5 lg:pt-4 lg:pb-5">
-            <ListingActions listingId={listingId} status={status} saved={interaction?.saved ?? false} outboundHref={isDirecto ? null : outboundHref} />
+            <ListingActions listingId={listingId} status={status} saved={interaction?.saved ?? false} outboundHref={isDirecto ? null : outboundHref} share={share} />
           </div>
 
           {dealer?.badge && dealer.dealerName && !gone && (dealer.canRequest || dealer.myLead) ? (
@@ -558,152 +567,6 @@ function ReasonRow({ name, reason }: { name: string; reason: Reason }) {
   );
 }
 
-/** The warning of a much cheaper price (much_cheaper or the guard), in the decision panel and in «¿Está bien de precio?». */
-const LOW_PRICE = "Un precio tan bajo puede tener una explicación.";
-
-const SAME: Record<string, string> = {
-  trim_transmission: " de la misma versión y caja",
-  transmission: " con la misma caja",
-  model: "",
-};
-
-/**
- * §19 in plain words: is the published price good? One sentence, the two
- * prices side by side and a few of the cars it was compared with — the
- * prudent terms ("mercado observado", "publicaciones comparables") stay.
- */
-function PriceVerdict({
-  listing,
-  sourceName,
-  refs,
-  minN,
-  window,
-  similar,
-  cautious,
-}: {
-  listing: Listing;
-  sourceName: string;
-  refs: PriceRef | null;
-  minN: number;
-  window: WebConfig["comparables"];
-  similar: Similar[];
-  cautious: boolean;
-}) {
-  const g = priceGap(listing, refs, minN);
-  if (!g || !refs) {
-    const usd = listing.price_usd;
-    return (
-      <div data-testid="price-analysis">
-        <p className="mt-3 rounded-lg bg-muted p-4 text-[15px]">
-          {listing.price_partial
-            ? "El precio publicado parece un anticipo o una cuota, así que no lo comparamos con otros autos."
-            : !usd
-              ? "Todavía no pudimos pasar el precio publicado a dólares para compararlo."
-              : !refs?.n
-                ? "Todavía no encontramos autos parecidos para comparar el precio."
-                : `Todavía no podemos decirlo: hay ${number(refs.n)} autos parecidos y necesitamos al menos ${minN} para comparar el precio publicado.`}
-        </p>
-      </div>
-    );
-  }
-
-  const { usd, median, diff, gap, inLine } = g;
-  const years = listing.year ? `, de ${listing.year - window.yearTol} a ${listing.year + window.yearTol}` : "";
-  const mileage = listing.mileage_km ? " y con kilometraje parecido" : "";
-  const model = [listing.make, listing.model].filter(Boolean).join(" ");
-
-  return (
-    <div data-testid="price-analysis">
-      <p className="mt-2.5 max-w-[34ch] text-xl leading-snug">
-        {inLine ? (
-          <>Está en línea con lo que suelen pedir por autos parecidos.</>
-        ) : diff > 0 ? (
-          <>
-            <span className="mark">Sí, está unos {money(gap, "USD")} más barato</span> que lo que suelen pedir por autos parecidos.
-          </>
-        ) : (
-          <>Está unos {money(gap, "USD")} más caro que lo que suelen pedir por autos parecidos.</>
-        )}
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {inLine
-          ? "En línea con el mercado observado."
-          : `${pct(Math.abs(diff))} ${diff > 0 ? "debajo" : "arriba"} del mercado observado.`}
-      </p>
-
-      <dl className="mt-4.5 grid gap-2.5 sm:grid-cols-2">
-        <div className={cn("rounded-lg px-4 pt-3.5 pb-4", diff > 0 && !inLine ? "bg-mark-soft ring-2 ring-mark ring-inset" : "bg-muted")}>
-          <dt className="text-sm">Pide este auto</dt>
-          <dd>
-            <b className="type-figure mt-1 block text-[28px] leading-none md:text-[32px]">{money(usd, "USD")}</b>
-            {listing.currency !== "USD" ? (
-              <span className="mt-1.5 block text-[13px]">Publicado en {money(listing.price, listing.currency)}</span>
-            ) : null}
-          </dd>
-        </div>
-        <div className="rounded-lg bg-muted px-4 pt-3.5 pb-4">
-          <dt className="text-sm text-muted-foreground">Suelen pedir por autos parecidos</dt>
-          <dd>
-            <b className="type-figure mt-1 block text-[28px] leading-none md:text-[32px]">{money(median, "USD")}</b>
-            {refs.p25 != null && refs.p75 != null ? (
-              <span className="mt-1.5 block text-[13px] text-muted-foreground">
-                La mitad pide entre {money(refs.p25, "USD")} y {money(refs.p75, "USD")}
-              </span>
-            ) : null}
-          </dd>
-        </div>
-      </dl>
-
-      <p className="mt-3 max-w-[62ch] text-sm text-muted-foreground">
-        Lo comparamos con {number(refs.n)} {model}
-        {SAME[refs.level_used] ?? ""}
-        {years}
-        {mileage}, publicados en los últimos {window.maxAgeDays} días.
-      </p>
-
-      {cautious && diff > 0 ? (
-        <p className="mt-4 grid grid-cols-[20px_1fr] gap-2.5 rounded-lg bg-warn-soft px-3.5 py-3 text-[15px]">
-          <AlertTriangle className="mt-0.5 size-4 text-warn" aria-hidden />
-          <span>
-            <b className="font-bold">{LOW_PRICE}</b> Antes de ir a verlo, preguntale al vendedor
-            por qué lo vende a ese precio.
-          </span>
-        </p>
-      ) : null}
-
-      {similar.length ? (
-        <>
-          <h3 className="mt-6 text-[15px] font-bold">Algunos autos parecidos</h3>
-          <ol className="mt-1">
-            <li className="mark-row -mx-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-2.5 py-2.5">
-              <span className="min-w-0 leading-tight font-semibold">
-                Este auto
-                <span className="mt-0.5 block text-[13px] font-normal">
-                  {[vehicle(listing), km(listing.mileage_km), sourceName].filter(Boolean).join(", ")}
-                </span>
-              </span>
-              <span className="type-figure text-right text-[17px]">{money(usd, "USD")}</span>
-            </li>
-            {similar.map((s) => (
-              <li key={s.id} className="-mx-2.5 border-t px-2.5">
-                <Link href={`/app/listings/${s.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-2.5">
-                  <span className="min-w-0 leading-tight font-semibold group-hover:underline">
-                    {s.name}
-                    <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground">
-                      {[s.mileage, s.source].filter(Boolean).join(", ")}
-                    </span>
-                  </span>
-                  <span className="type-figure text-right text-[17px]">{money(s.usd, "USD")}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
 /** "Suma mucho / algo / poco" from each part's share of its maximum (§6.3 in words). */
 function ScoreInWords({ breakdown }: { breakdown: Record<string, Component | string> }) {
   const parts = COMPONENTS.filter((c) => typeof breakdown[c] === "object").map((c) => ({ key: c, ...(breakdown[c] as Component) }));
@@ -787,26 +650,4 @@ async function similarListings(supabase: Supabase, listing: Listing, refs: Price
     source: r.sources?.name ?? r.source,
     usd: r.price_usd as number,
   }));
-}
-
-/** One point per price the listing had (§31); consecutive repeats collapse. */
-function priceHistory(
-  snapshots: { observed_at: string; price: number | null; currency: string | null; price_usd: number | null }[],
-): PricePoint[] {
-  const points: PricePoint[] = [];
-  for (const s of snapshots) {
-    if (s.price == null) continue;
-    const last = points[points.length - 1];
-    const currency = s.currency ?? "USD";
-    if (last && last.price === s.price && last.currency === currency) continue;
-    points.push({ at: s.observed_at, price: s.price, currency });
-  }
-  // Mixed currencies can't be compared line by line: fall back to USD.
-  if (new Set(points.map((p) => p.currency)).size > 1) {
-    return snapshots
-      .filter((s) => s.price_usd != null)
-      .map((s) => ({ at: s.observed_at, price: s.price_usd as number, currency: "USD" }))
-      .filter((p, i, all) => i === 0 || all[i - 1].price !== p.price);
-  }
-  return points;
 }

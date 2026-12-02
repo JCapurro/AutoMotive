@@ -148,6 +148,9 @@ export const FxRestateConfigInput = z
 /** «¿Por qué a este precio?»: app_config.price_why (lib/price-why.ts, worker pipeline/fair_value.py and notifications). */
 export const PRICE_WHY_CONFIG_MESSAGE = "price_why necesita detail, card, email y effects, los cuatro true/false; agency (true/false) es opcional.";
 export const PriceWhyConfigInput = z.object({ detail: z.boolean(), card: z.boolean(), email: z.boolean(), effects: z.boolean(), agency: z.boolean().optional() }).strict();
+/** «¿Está bien de precio?»: app_config.price_check (lib/price-check.ts, docs/PLAN_ESTA_BIEN_DE_PRECIO.md). */
+export const PRICE_CHECK_CONFIG_MESSAGE = "price_check necesita enabled y share (true/false); events_per_minute (entero de 0 a 10000) es opcional.";
+export const PriceCheckConfigInput = z.object({ enabled: z.boolean(), share: z.boolean(), events_per_minute: z.number().int().min(0).max(10000).optional() }).strict();
 /** Portada: app_config.landing_hero, the new hero's switch and the share of visitors who see it (lib/landing-hero.ts). */
 export const LANDING_HERO_CONFIG_MESSAGE = "landing_hero necesita enabled (true/false), share (entero de 0 a 100) y events_per_minute (entero de 0 a 10000).";
 export const LandingHeroConfigInput = z.object({ enabled: z.boolean(), share: z.number().int().min(0).max(100), events_per_minute: z.number().int().min(0).max(10000) }).passthrough();
@@ -525,6 +528,7 @@ export function validateConfigChange(key: string, value: unknown, current: unkno
   if (key === "trial_reserve" && !TrialReserveConfigInput.safeParse(value).success) return TRIAL_RESERVE_CONFIG_MESSAGE;
   if (key === "landing_hero" && !LandingHeroConfigInput.safeParse(value).success) return LANDING_HERO_CONFIG_MESSAGE;
   if (key === "price_why" && !PriceWhyConfigInput.safeParse(value).success) return PRICE_WHY_CONFIG_MESSAGE;
+  if (key === "price_check" && !PriceCheckConfigInput.safeParse(value).success) return PRICE_CHECK_CONFIG_MESSAGE;
   if (key === "dealer_program" && !DealerProgramConfigInput.safeParse(value).success) return DEALER_PROGRAM_CONFIG_MESSAGE;
   // PAR-01: every block with source and as_of, valid ranges and scales (lib/cost-estimator.ts, the parser's own rules).
   if (key === "cost_estimator") return costEstimatorProblem(value);
@@ -649,6 +653,9 @@ export function configFieldLabel(key: string, path: string): string {
   }
   if (key === "price_why") {
     return ({ detail: "Bloque «¿Por qué a este precio?» en la ficha", card: "Línea del porqué en las tarjetas", email: "Línea del porqué en el mail de oportunidad", effects: "Medir cuánto más baratos se publican (ajuste de las 03:30)", agency: "Lo que declaran los avisos, en el panel de agencias" } as Record<string, string>)[path] ?? path;
+  }
+  if (key === "price_check") {
+    return ({ enabled: "Página pública «¿Está bien de precio?» (/precio)", share: "Botón «Mandar por WhatsApp» en la ficha", events_per_minute: "Tope de eventos de la página por aviso y minuto" } as Record<string, string>)[path] ?? path;
   }
   if (key === "landing_hero") {
     return ({ enabled: "Prueba de la portada nueva", share: "Visitantes que ven la portada nueva (%)", events_per_minute: "Tope de eventos de la portada por minuto" } as Record<string, string>)[path] ?? path;

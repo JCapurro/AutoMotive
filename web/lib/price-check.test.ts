@@ -1,0 +1,162 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { parsePriceCheckCode, priceCheckCode, priceCheckSignature } from "@/lib/alert-session";
+import { landingKind } from "@/lib/acquisition";
+import { PRICE_GAP } from "@/lib/copy";
+import {
+  PRICE_CHECK_COPY,
+  PRICE_CHECK_FORBIDDEN,
+  priceCheckConfig,
+  priceCheckPath,
+  priceCheckPrompt,
+  priceCheckSummary,
+  pricePoints,
+  shareText,
+  whatsappHref,
+} from "@/lib/price-check";
+
+const SECRET = "price-check-test-secret-0123456789abcdef";
+const PREVIOUS = "price-check-old-secret-0123456789abcdef!";
+
+describe("the signed code of a listing's page", () => {
+  it("is the id and 12 characters of HMAC", () => {
+    const code = priceCheckCode(54891, [SECRET]);
+    expect(code).toMatch(/^54891-[A-Za-z0-9_-]{12}$/);
+    expect(code).toBe(`54891-${priceCheckSignature(SECRET, 54891)}`);
+    expect(parsePriceCheckCode(code!, [SECRET])).toBe(54891);
+  });
+
+  it("can't be moved to another listing or forged", () => {
+    const sig = priceCheckSignature(SECRET, 54891);
+    expect(parsePriceCheckCode(`54892-${sig}`, [SECRET])).toBeNull();
+    expect(parsePriceCheckCode(`54891-${"A".repeat(12)}`, [SECRET])).toBeNull();
+    expect(parsePriceCheckCode("54891", [SECRET])).toBeNull();
+    expect(parsePriceCheckCode(`054891-${sig}`, [SECRET])).toBeNull();
+    expect(parsePriceCheckCode(`54891-${sig}x`, [SECRET])).toBeNull();
+    expect(parsePriceCheckCode(`54891-${sig}`, [])).toBeNull();
+  });
+
+  it("differs from an email's signature of the same id", () => {
+    expect(priceCheckSignature(SECRET, 42)).not.toBe(priceCheckSignature(PREVIOUS, 42));
+    expect(priceCheckSignature(SECRET, 42)).toHaveLength(12);
+  });
+
+  it("keeps working with the previous secret while rotating", () => {
+    const old = priceCheckCode(7, [PREVIOUS])!;
+    expect(parsePriceCheckCode(old, [SECRET, PREVIOUS])).toBe(7);
+    expect(priceCheckCode(7, [SECRET, PREVIOUS])).toBe(priceCheckCode(7, [SECRET]));
+  });
+
+  it("has no code without a secret or with a bad id", () => {
+    expect(priceCheckCode(7, [])).toBeNull();
+    expect(priceCheckCode(0, [SECRET])).toBeNull();
+    expect(priceCheckCode(1.5, [SECRET])).toBeNull();
+  });
+});
+
+describe("the switch", () => {
+  it("is off unless enabled is true; share needs enabled", () => {
+    expect(priceCheckConfig(null)).toEqual({ enabled: false, share: false });
+    expect(priceCheckConfig({ enabled: "true", share: true })).toEqual({ enabled: false, share: false });
+    expect(priceCheckConfig({ enabled: true })).toEqual({ enabled: true, share: false });
+    expect(priceCheckConfig({ enabled: true, share: true })).toEqual({ enabled: true, share: true });
+  });
+});
+
+describe("the search the CTA starts with", () => {
+  it("is the comparison's years and the price in dollars", () => {
+    expect(priceCheckPrompt({ make: "Volkswagen", model: "Golf", year: 2017, price_usd: 14900 }, { yearTol: 1, partial: false })).toBe(
+      "Busco un Volkswagen Golf 2016 a 2018 hasta USD 14.900",
+    );
+  });
+
+  it("rounds the price to hundreds and leaves out what it doesn't know", () => {
+    expect(priceCheckPrompt({ make: "Fiat", model: "Cronos", year: 2020, price_usd: 13_456.5 }, { yearTol: 0, partial: false })).toBe(
+      "Busco un Fiat Cronos 2020 hasta USD 13.500",
+    );
+    expect(priceCheckPrompt({ make: "Fiat", model: "Cronos", year: null, price_usd: null }, { yearTol: 1, partial: false })).toBe("Busco un Fiat Cronos");
+  });
+
+  it("never puts a down payment as the top price", () => {
+    expect(priceCheckPrompt({ make: "Fiat", model: "Cronos", year: 2020, price_usd: 4800 }, { yearTol: 1, partial: true })).toBe(
+      "Busco un Fiat Cronos 2019 a 2021",
+    );
+  });
+
+  it("is null without make and model", () => {
+    expect(priceCheckPrompt({ make: null, model: "Golf", year: 2017, price_usd: 1 }, { yearTol: 1, partial: false })).toBeNull();
+  });
+});
+
+describe("the sentence", () => {
+  const refs = { n: 42, level_used: "trim_transmission", median: 13500, p25: 13000, p75: 14300, median_km: 100000, diff_pct: null };
+  const active = { status: "active", price_usd: 14900, price_partial: false, description_facts: null };
+
+  it("says the gap in PRICE_GAP's words", () => {
+    expect(priceCheckSummary(active, refs, 5)).toBe("USD 1.400 arriba de lo que suelen pedir por autos parecidos (+10%).");
+    expect(priceCheckSummary({ ...active, price_usd: 12900 }, refs, 5)).toBe("USD 600 debajo de lo que suelen pedir por autos parecidos (-4%).");
+    expect(priceCheckSummary({ ...active, price_usd: 13550 }, refs, 5)).toBe(PRICE_GAP.inLine);
+  });
+
+  it("doesn't compare under minN, a down payment or a gone listing", () => {
+    expect(priceCheckSummary(active, { ...refs, n: 4 }, 5)).toBeNull();
+    expect(priceCheckSummary({ ...active, price_partial: true }, refs, 5)).toBeNull();
+    expect(priceCheckSummary({ ...active, description_facts: { price_check: { published_kind: "down_payment" } } }, refs, 5)).toBeNull();
+    expect(priceCheckSummary({ ...active, status: "gone" }, refs, 5)).toBe("Ya no está disponible.");
+  });
+
+  it("never says caro, barato, vale, tasación or precio real (only «No es una tasación»)", () => {
+    const texts = [...Object.values(PRICE_CHECK_COPY), ...Object.values(PRICE_GAP)].filter((t) => t !== PRICE_CHECK_COPY.method);
+    for (const text of texts) {
+      for (const word of PRICE_CHECK_FORBIDDEN) expect(text.toLowerCase()).not.toMatch(new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u"));
+    }
+    expect(PRICE_CHECK_COPY.method).toContain("precios publicados");
+  });
+});
+
+describe("sharing", () => {
+  it("is one line with the page's link", () => {
+    const url = `https://eseauto.com.ar${priceCheckPath("54891-abcdefghijkl")}`;
+    expect(shareText("Volkswagen Golf 1.6 Trendline 2017", "USD 14.900", url)).toBe(
+      "Volkswagen Golf 1.6 Trendline 2017, USD 14.900. Mirá cómo está de precio: https://eseauto.com.ar/precio/54891-abcdefghijkl",
+    );
+    expect(shareText("Fiat Cronos 2020", null, url)).toBe(`Fiat Cronos 2020. Mirá cómo está de precio: ${url}`);
+    expect(whatsappHref("a b?")).toBe("https://wa.me/?text=a%20b%3F");
+  });
+});
+
+describe("the price history", () => {
+  it("collapses repeats and keeps the order", () => {
+    const at = (d: number) => `2026-11-${String(d).padStart(2, "0")}T12:00:00Z`;
+    expect(
+      pricePoints([
+        { observed_at: at(1), price: 15900, currency: "USD", price_usd: 15900 },
+        { observed_at: at(2), price: 15900, currency: "USD", price_usd: 15900 },
+        { observed_at: at(13), price: 14900, currency: "USD", price_usd: 14900 },
+      ]),
+    ).toEqual([
+      { at: at(1), price: 15900, currency: "USD" },
+      { at: at(13), price: 14900, currency: "USD" },
+    ]);
+  });
+});
+
+describe("Entró por", () => {
+  it("names the page", () => {
+    expect(landingKind("/precio/54891-abcdefghijkl")).toBe("Precio");
+  });
+});
+
+describe("/admin/config", () => {
+  it("validates price_check and names its fields", async () => {
+    const { configFieldLabel, PRICE_CHECK_CONFIG_MESSAGE, validateConfigChange } = await import("@/lib/admin-config");
+    const current = { enabled: false, share: false };
+    expect(validateConfigChange("price_check", { enabled: true, share: false }, current)).toBeNull();
+    expect(validateConfigChange("price_check", { enabled: true, share: false, events_per_minute: 60 }, current)).toBeNull();
+    expect(validateConfigChange("price_check", { enabled: "yes", share: false }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
+    expect(validateConfigChange("price_check", { enabled: true }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
+    expect(configFieldLabel("price_check", "share")).toBe("Botón «Mandar por WhatsApp» en la ficha");
+  });
+});

@@ -582,3 +582,15 @@ export async function seedTotalCost(
   }
   return { profileId: Number(profile.id), private: priv, dealer };
 }
+
+/**
+ * «¿Está bien de precio?» (e2e/price-check.spec.ts): the market's target is
+ * the compared one; plus a gone Fiesta and one whose price is a down payment.
+ */
+export async function seedPriceCheck(run: string): Promise<{ target: number; gone: number; down: number }> {
+  const [target] = await query<{ id: number }>(`select id from public.listings where external_id = $1`, [`${E2E_LISTING_PREFIX}target`]);
+  const gone = await insertListing(`${E2E_LISTING_PREFIX}price-gone-${run}`, { key: "price-gone", year: 2017, km: 108_000, price: 10_700, status: "gone" });
+  const down = await insertListing(`${E2E_LISTING_PREFIX}price-down-${run}`, { key: "price-down", year: 2017, km: 110_000, price: 4_800 });
+  await query(`update public.listings set price_partial = true where id = $1`, [down]);
+  return { target: Number(target.id), gone, down };
+}
