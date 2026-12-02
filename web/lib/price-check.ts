@@ -50,7 +50,7 @@ export const PRICE_CHECK_COPY = {
   ctaTitle: "Avisame si aparece uno mejor",
   ctaText: "Te mandamos por mail los autos parecidos que se publiquen. Gratis.",
   outbound: "Ver el aviso en {source}",
-  method: "Ese Auto compara precios publicados en Mercado Libre y otros sitios. No es una tasación.",
+  method: "Ese Auto compara precios publicados en Mercado Libre y otros sitios.",
   ogLine: "Precios publicados de autos parecidos, en eseauto.com.ar",
   shareButton: "Mandar por WhatsApp",
   shareText: "{name}, {price}. Mirá cómo está de precio: {url}",

@@ -77,7 +77,7 @@ test("sin sesión: el precio contra parecidos, los cambios y el botón", async (
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   const text = (await page.locator("main").innerText()).toLowerCase();
   expect(text).not.toContain("muy buen estado");
-  for (const word of ["caro", "barato", "tasación", "precio real"]) expect(text).not.toMatch(new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u"));
+  for (const word of ["caro", "barato", "vale", "tasación", "precio real"]) expect(text).not.toMatch(new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u"));
   await expectNoHorizontalScroll(page);
   await expect.poll(() => events("price_check_viewed", ids.target)).toBeGreaterThan(0);
 

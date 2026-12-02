@@ -107,8 +107,8 @@ describe("the sentence", () => {
     expect(priceCheckSummary({ ...active, status: "gone" }, refs, 5)).toBe("Ya no está disponible.");
   });
 
-  it("never says caro, barato, vale, tasación or precio real (only «No es una tasación»)", () => {
-    const texts = [...Object.values(PRICE_CHECK_COPY), ...Object.values(PRICE_GAP)].filter((t) => t !== PRICE_CHECK_COPY.method);
+  it("never says caro, barato, vale, tasación or precio real", () => {
+    const texts = [...Object.values(PRICE_CHECK_COPY), ...Object.values(PRICE_GAP)];
     for (const text of texts) {
       for (const word of PRICE_CHECK_FORBIDDEN) expect(text.toLowerCase()).not.toMatch(new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u"));
     }
