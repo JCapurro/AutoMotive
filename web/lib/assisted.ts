@@ -172,9 +172,38 @@ export function zonePlace(text: string): Place | City | undefined {
   return provinceCapital(text);
 }
 
-/** «Santa Fe o Buenos Aires» → its places, without the bare country words. */
+/** The province a zone part names alone («Santa Fe», «provincia de Córdoba», «Bs As», «PBA»), else undefined. */
+function provinceOnly(part: string): string | undefined {
+  const name = fold(part).replace(/^(la |el )?(provincia|prov|pcia) (de |del )?/, "").replace(/^(la |el )/, "");
+  if (["bs as", "bsas", "pba", "bs as provincia"].includes(name)) return "06";
+  const province = provinceInText(name);
+  return province && fold(province.label) === name ? province.id : undefined;
+}
+
+/**
+ * «Santa Fe o Buenos Aires» → its places, without the bare country words. A
+ * province after a comma names where the part before it is («Rosario, Santa
+ * Fe», «Córdoba, Córdoba»), so they stay one place; two provinces in a row
+ * («Santa Fe, Buenos Aires») are two.
+ */
 function zoneParts(text: string): string[] {
-  return text.split(/\s+o\s+|\s+y\s+|\s*[,;/]\s*/i).map((p) => p.trim()).filter((p) => withoutCountry(p));
+  const pieces = text.split(/(\s+o\s+|\s+y\s+|\s*[,;/]\s*)/i);
+  const parts: string[] = [];
+  let lastProvince: string | undefined;
+  for (let i = 0; i < pieces.length; i += 2) {
+    const part = pieces[i].trim();
+    if (!withoutCountry(part)) continue;
+    const province = provinceOnly(part);
+    const afterComma = i > 0 && pieces[i - 1].trim() === ",";
+    if (afterComma && province && parts.length && (!lastProvince || lastProvince === province)) {
+      parts[parts.length - 1] = `${parts[parts.length - 1]}, ${part}`;
+      lastProvince = undefined;
+      continue;
+    }
+    parts.push(part);
+    lastProvince = provinceOnly(part);
+  }
+  return parts;
 }
 
 type Zone = SearchValues["location"];
