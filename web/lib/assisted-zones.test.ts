@@ -62,6 +62,32 @@ describe("zonas del alta asistida (2026-12-01)", () => {
     expect(zonePlace("Villa Constitución")?.label).toMatch(/^Villa Constitución/);
   });
 
+  it.each([
+    ["Rosario, Santa Fe", /^Rosario, Santa Fe$/],
+    ["Federal, Entre Ríos", /^Federal, Entre Ríos$/],
+    ["San Isidro, Buenos Aires", /^San Isidro, Buenos Aires$/],
+    ["Córdoba, Córdoba", /^Córdoba, Córdoba$/],
+    ["Pilar, provincia de Buenos Aires", /^Pilar, Buenos Aires$/],
+    ["Tigre, Bs As", /^Tigre, Buenos Aires$/],
+    ["Quilmes, PBA", /^Quilmes, Buenos Aires$/],
+    ["Rosario, Santa Fe, Argentina", /^Rosario, Santa Fe$/],
+  ])("«%s» es una sola zona", (text, label) => {
+    const { location, note } = zoneFromText(text);
+    expect(location?.label).toMatch(label);
+    expect(note).toBe(`Buscamos en ${location?.label}. Si querés otra zona, cambiala abajo.`);
+  });
+
+  it.each([
+    ["Santa Fe o Buenos Aires", "Buenos Aires"],
+    ["Rosario y Córdoba", "Córdoba"],
+    ["Santa Fe, Buenos Aires", "Buenos Aires"],
+    ["Rosario, Santa Fe o Córdoba", "Córdoba"],
+  ])("«%s» siguen siendo dos zonas", (text, rest) => {
+    const { note } = zoneFromText(text);
+    expect(note).toContain("cada búsqueda sigue una zona");
+    expect(note).toContain(`Para ${rest},`);
+  });
+
   it("un lugar que no conocemos sigue avisando", () => {
     expect(zonePlace("Una zona que no existe")).toBeUndefined();
     const { location, note } = zoneFromText("Una zona que no existe");
@@ -93,5 +119,17 @@ describe("draftToValues usa la misma lectura", () => {
     const { values, notes } = draftToValues(draft("San Isidro"), BASE);
     expect(values.location?.label).toBe("San Isidro, Buenos Aires");
     expect(notes).toEqual([]);
+  });
+
+  it("«Rosario, Santa Fe» es una zona, sin aviso", () => {
+    const { values, notes } = draftToValues(draft("Rosario, Santa Fe"), BASE);
+    expect(values.location?.label).toBe("Rosario, Santa Fe");
+    expect(values.extra_locations).toEqual([]);
+    expect(notes).toEqual([]);
+  });
+
+  it("«Santa Fe, Buenos Aires» siguen siendo dos lugares", () => {
+    const { values } = draftToValues(draft("Santa Fe, Buenos Aires"), BASE);
+    expect([values.location, ...values.extra_locations].filter(Boolean)).toHaveLength(2);
   });
 });
