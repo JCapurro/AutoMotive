@@ -154,6 +154,9 @@ export const PriceCheckConfigInput = z.object({ enabled: z.boolean(), share: z.b
 /** Portada: app_config.landing_hero, the new hero's switch and the share of visitors who see it (lib/landing-hero.ts). */
 export const LANDING_HERO_CONFIG_MESSAGE = "landing_hero necesita enabled (true/false), share (entero de 0 a 100) y events_per_minute (entero de 0 a 10000).";
 export const LandingHeroConfigInput = z.object({ enabled: z.boolean(), share: z.number().int().min(0).max(100), events_per_minute: z.number().int().min(0).max(10000) }).passthrough();
+/** Guías: app_config.guide_prices, the «precios publicados» block (lib/guide-prices.ts, public.guide_price_table). */
+export const GUIDE_PRICES_CONFIG_MESSAGE = "guide_prices necesita enabled (true/false), min_n (entero de 1 a 1000) y min_years (entero de 1 a 50).";
+export const GuidePricesConfigInput = z.object({ enabled: z.boolean(), min_n: z.number().int().min(1).max(1000), min_years: z.number().int().min(1).max(50) }).strict();
 /** Demanda insatisfecha: app_config.unmet_demand, the nightly job behind /admin/demand (worker/intelligence/unmet_demand.py). */
 export const UNMET_DEMAND_CONFIG_MESSAGE = "unmet_demand necesita enabled (true/false); max_results (0 a 1000), min_age_hours (0 a 720), batch_size (1 a 1000), pause_seconds (0 a 60) y hour (HH:MM, hora argentina) son opcionales.";
 export const UnmetDemandConfigInput = z.object({
@@ -529,6 +532,7 @@ export function validateConfigChange(key: string, value: unknown, current: unkno
   if (key === "landing_hero" && !LandingHeroConfigInput.safeParse(value).success) return LANDING_HERO_CONFIG_MESSAGE;
   if (key === "price_why" && !PriceWhyConfigInput.safeParse(value).success) return PRICE_WHY_CONFIG_MESSAGE;
   if (key === "price_check" && !PriceCheckConfigInput.safeParse(value).success) return PRICE_CHECK_CONFIG_MESSAGE;
+  if (key === "guide_prices" && !GuidePricesConfigInput.safeParse(value).success) return GUIDE_PRICES_CONFIG_MESSAGE;
   if (key === "dealer_program" && !DealerProgramConfigInput.safeParse(value).success) return DEALER_PROGRAM_CONFIG_MESSAGE;
   // PAR-01: every block with source and as_of, valid ranges and scales (lib/cost-estimator.ts, the parser's own rules).
   if (key === "cost_estimator") return costEstimatorProblem(value);
@@ -656,6 +660,9 @@ export function configFieldLabel(key: string, path: string): string {
   }
   if (key === "price_check") {
     return ({ enabled: "Página pública «¿Está bien de precio?» (/precio)", share: "Botón «Mandar por WhatsApp» en la ficha", events_per_minute: "Tope de eventos de la página por aviso y minuto", max_gap_pct: "Diferencia máxima que la página muestra (%; más, no compara)" } as Record<string, string>)[path] ?? path;
+  }
+  if (key === "guide_prices") {
+    return ({ enabled: "Precios publicados en las guías", min_n: "Avisos mínimos de un año para mostrarlo", min_years: "Años mínimos para mostrar la tabla" } as Record<string, string>)[path] ?? path;
   }
   if (key === "landing_hero") {
     return ({ enabled: "Prueba de la portada nueva", share: "Visitantes que ven la portada nueva (%)", events_per_minute: "Tope de eventos de la portada por minuto" } as Record<string, string>)[path] ?? path;

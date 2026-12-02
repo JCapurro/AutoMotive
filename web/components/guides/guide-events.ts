@@ -3,7 +3,7 @@
 import { analyticsEvent } from "@/lib/google-analytics";
 import { createClient } from "@/lib/supabase/client";
 
-export type GuideEventName = "guide_viewed" | "guide_cta_clicked" | "guide_questions_copied";
+export type GuideEventName = "guide_viewed" | "guide_cta_clicked" | "guide_questions_copied" | "guide_prices_cta_clicked";
 
 /**
  * PAR-04: the guide pages are static, so their events leave from the browser

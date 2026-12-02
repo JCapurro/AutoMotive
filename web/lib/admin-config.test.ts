@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { FAIR_VALUE_DEFAULTS, FAIR_VALUE_LABELS, FAIR_VALUE_MODES, FairValueInput, fairValueProblem } from "@/lib/admin-config";
-import { FX_RESTATE_CONFIG_MESSAGE, PRICE_WHY_CONFIG_MESSAGE, OPPORTUNITY_GATE_CONFIG_MESSAGE, TRIM_SOFT_CAP_CONFIG_MESSAGE, AdminLifecycleInput, AdminOfferInput, AdminPlanLimitsInput, configDifferences, configFieldLabel, CONFIRM_SOURCES_MESSAGE, DEALER_MARGIN_MESSAGE, LEVEL_THRESHOLDS_ORDER_MESSAGE, LIFECYCLE_KINDS, MAX_OFFER_ARS, RESCORE_EVERY_HOURS_MESSAGE, RESCORE_HOUR_MESSAGE, sameConfig, SCORE_GUARDS_ORDER_MESSAGE, SCORE_MODEL_F3_BOUNDS, SCORE_MODEL_F3_DEFAULTS, SCORE_MODEL_F3_LABELS, SCORE_MODEL_F3_MODES, SCORE_WEIGHTS_ZERO_MESSAGE, ScoreModelF3Input, scoreModelF3Problem, SourceUpdateInput, TRIAL_RESERVE_CONFIG_MESSAGE, validateConfigChange, visibleConfigRows, ZONE_NOTICE_CONFIG_MESSAGE, LANDING_HERO_CONFIG_MESSAGE, UNMET_DEMAND_CONFIG_MESSAGE, DEALER_PROGRAM_CONFIG_MESSAGE } from "@/lib/admin-config";
+import { FX_RESTATE_CONFIG_MESSAGE, PRICE_WHY_CONFIG_MESSAGE, OPPORTUNITY_GATE_CONFIG_MESSAGE, TRIM_SOFT_CAP_CONFIG_MESSAGE, AdminLifecycleInput, AdminOfferInput, AdminPlanLimitsInput, configDifferences, configFieldLabel, CONFIRM_SOURCES_MESSAGE, DEALER_MARGIN_MESSAGE, LEVEL_THRESHOLDS_ORDER_MESSAGE, LIFECYCLE_KINDS, MAX_OFFER_ARS, RESCORE_EVERY_HOURS_MESSAGE, RESCORE_HOUR_MESSAGE, sameConfig, SCORE_GUARDS_ORDER_MESSAGE, SCORE_MODEL_F3_BOUNDS, SCORE_MODEL_F3_DEFAULTS, SCORE_MODEL_F3_LABELS, SCORE_MODEL_F3_MODES, SCORE_WEIGHTS_ZERO_MESSAGE, ScoreModelF3Input, scoreModelF3Problem, SourceUpdateInput, TRIAL_RESERVE_CONFIG_MESSAGE, validateConfigChange, visibleConfigRows, ZONE_NOTICE_CONFIG_MESSAGE, LANDING_HERO_CONFIG_MESSAGE, GUIDE_PRICES_CONFIG_MESSAGE, UNMET_DEMAND_CONFIG_MESSAGE, DEALER_PROGRAM_CONFIG_MESSAGE } from "@/lib/admin-config";
 import { DEFAULT_PRO_OFFER } from "@/lib/pro";
 
 describe("guided config validators", () => {
@@ -152,6 +152,16 @@ describe("guided config validators", () => {
     }
     expect(configFieldLabel("landing_hero", "enabled")).toBe("Prueba de la portada nueva");
     expect(configFieldLabel("landing_hero", "share")).toBe("Visitantes que ven la portada nueva (%)");
+  });
+  it("keeps guide_prices a switch with its two thresholds and names them (precios en las guías)", () => {
+    const current = { enabled: false, min_n: 8, min_years: 2 };
+    expect(validateConfigChange("guide_prices", { ...current, enabled: true }, current)).toBeNull();
+    expect(validateConfigChange("guide_prices", { enabled: true, min_n: 12, min_years: 3 }, current)).toBeNull();
+    for (const value of [{ ...current, enabled: "true" }, { ...current, min_n: 0 }, { ...current, min_years: 1.5 }, { enabled: true }, { ...current, extra: 1 }]) {
+      expect(validateConfigChange("guide_prices", value, current)).toBe(GUIDE_PRICES_CONFIG_MESSAGE);
+    }
+    expect(configFieldLabel("guide_prices", "enabled")).toBe("Precios publicados en las guías");
+    expect(configFieldLabel("guide_prices", "min_n")).toBe("Avisos mínimos de un año para mostrarlo");
   });
   it("keeps the much_cheaper bands reachable in red_flags (PAR-02)", () => {
     const current = { much_cheaper_pct: 25, anticipo_pct: 50, min_km_per_year: 5000, min_description_chars: 150 };

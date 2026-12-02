@@ -8,7 +8,7 @@ set local search_path = public, extensions;
 select no_plan();
 
 -- Guide events other runs left (the e2e) would count against the assertions and the caps.
-delete from public.events where name in ('guide_viewed', 'guide_cta_clicked', 'guide_questions_copied');
+delete from public.events where name in ('guide_viewed', 'guide_cta_clicked', 'guide_questions_copied', 'guide_prices_cta_clicked');
 
 insert into auth.users (id, email) values
   ('9a1de000-0000-4000-8000-000000000001', 'guides-admin@example.test'),
@@ -250,7 +250,7 @@ reset role;
 set local request.jwt.claims = '{"role": "anon"}';
 set local role anon;
 select throws_ok($$select public.log_guide_event('listing_saved', 'ford', 'fiesta')$$, '22023', 'invalid_guide_event',
-                 'only the three guide events');
+                 'only the guide events');
 select throws_ok($$select public.log_guide_event('guide_viewed', 'volkswagen', 'gol-trend')$$, 'P0002', 'guide_not_found',
                  'not for a draft');
 select lives_ok($$select public.log_guide_event('guide_viewed', 'ford', 'fiesta')$$, 'a visitor logs guide_viewed');
@@ -260,6 +260,8 @@ select ok((select user_id is null and props->>'make' = 'Ford' from public.events
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "9a1de000-0000-4000-8000-000000000002", "role": "authenticated"}';
 select lives_ok($$select public.log_guide_event('guide_cta_clicked', 'ford', 'fiesta')$$, 'a user logs guide_cta_clicked');
+-- 20270127120000: the «precios publicados» block's link.
+select lives_ok($$select public.log_guide_event('guide_prices_cta_clicked', 'ford', 'fiesta')$$, 'a user logs guide_prices_cta_clicked');
 reset role;
 select is((select user_id::text from public.events where name = 'guide_cta_clicked'),
           '9a1de000-0000-4000-8000-000000000002', 'with the user');

@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/admin";
 import { sameConfig, SourceUpdateInput, validateConfigChange } from "@/lib/admin-config";
@@ -8,6 +8,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/types/database";
 
 export type ActionResult = { ok?: boolean; error?: string };
+
+/** Every published guide page (app/guias/[marca]/[modelo]). */
+const GUIDE_PAGES = "/guias/[marca]/[modelo]";
 
 function writeError(message: string): string {
   if (message.includes("setting_conflict")) return "Otra persona cambió este valor. Recargá la página y revisá sus cambios antes de guardar.";
@@ -52,6 +55,8 @@ export async function updateConfig(key: string, text: string, expected: Json): P
     p_target_type: "app_config", p_target_key: key, p_expected: expected, p_value: value, p_actor_id: actor.id,
   });
   if (error) return { error: writeError(error.message) };
+  // The guides are ISR (an hour): their «precios publicados» block shows or goes at once.
+  if (key === "guide_prices") revalidatePath(GUIDE_PAGES, "page");
   refresh();
   return { ok: true };
 }
