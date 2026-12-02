@@ -6,7 +6,7 @@ select plan(22);
 
 -- ---------------------------------------------------------------- the switch
 select is((select value from public.app_config where key = 'price_check'),
-          '{"enabled": false, "share": false}'::jsonb, 'price_check is born off');
+          '{"enabled": false, "share": false, "max_gap_pct": 40}'::jsonb, 'price_check is born off');
 
 -- ---------------------------------------------------------------- grants
 select ok(not has_function_privilege('anon', 'public.price_check_listing(bigint)', 'execute'),
@@ -60,7 +60,7 @@ reset role;
 set local role anon;
 select lives_ok($$ select public.log_price_check_event('price_check_viewed', 9800) $$, 'off: says nothing');
 reset role;
-select is((select count(*)::int from public.events where name like 'price_check_%'), 0, 'off: writes nothing');
+select is((select count(*)::int from public.events where name like 'price_check_%' and props->>'listing_id' in ('9800', '9810')), 0, 'off: writes nothing');
 update public.app_config set value = '{"enabled": true, "share": false, "events_per_minute": 2}' where key = 'price_check';
 set local role anon;
 select public.log_price_check_event('price_check_viewed', 9800);
@@ -68,7 +68,7 @@ select public.log_price_check_event('price_check_cta_started', 9800);
 select public.log_price_check_event('price_check_outbound_clicked', 9800);
 select public.log_price_check_event('price_check_viewed', 9810);
 reset role;
-select is((select array_agg(name order by id) from public.events where name like 'price_check_%'),
+select is((select array_agg(name order by id) from public.events where name like 'price_check_%' and props->>'listing_id' in ('9800', '9810')),
           array['price_check_viewed', 'price_check_cta_started'],
           'on: written up to the cap per listing, never for a source that is off');
 set local role anon;

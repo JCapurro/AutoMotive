@@ -11,7 +11,7 @@
  */
 import { money } from "@/lib/format";
 import { publishedIsPartial } from "@/lib/price";
-import { priceGap, priceGapLine } from "@/lib/price-gap";
+import { type PriceGap, priceGap, priceGapLine } from "@/lib/price-gap";
 import type { PriceRef } from "@/lib/types";
 import type { PricePoint } from "@/components/app/price-history";
 
@@ -20,13 +20,39 @@ export type PriceCheckConfig = {
   enabled: boolean;
   /** «Mandar por WhatsApp» in the listing page (only with enabled). */
   share: boolean;
+  /**
+   * Sanity rule (02/12): a gap of more than this %, above or below, is not
+   * shown in public: comparables() can be dominated by one cloned listing
+   * (Facebook) and say «+155 %». 0 turns the rule off. Default 40.
+   */
+  maxGapPct: number;
 };
+
+export const DEFAULT_MAX_GAP_PCT = 40;
 
 /** app_config.price_check; off without the row or when it couldn't be read. */
 export function priceCheckConfig(raw: unknown): PriceCheckConfig {
   const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const enabled = v.enabled === true;
-  return { enabled, share: enabled && v.share === true };
+  const max = Number(v.max_gap_pct ?? DEFAULT_MAX_GAP_PCT);
+  return { enabled, share: enabled && v.share === true, maxGapPct: Number.isFinite(max) && max >= 0 ? max : DEFAULT_MAX_GAP_PCT };
+}
+
+/**
+ * The comparison the public page may state, or null. Same as priceGap
+ * (the app's, untouched), plus the sanity rule: a reference that puts the
+ * price more than maxGapPct % away from the comparables' median is not
+ * trusted, and the page says it can't compare yet.
+ */
+export function publicPriceGap(
+  listing: { price_usd: number | null; price_partial?: boolean | null; description_facts: unknown },
+  refs: PriceRef | null,
+  minN: number,
+  maxGapPct: number,
+): { gap: PriceGap | null; unreliable: boolean } {
+  const gap = priceGap({ price_usd: listing.price_usd, price_partial: publishedIsPartial(listing) }, refs, minN);
+  if (gap && maxGapPct > 0 && Math.abs(gap.diff) > maxGapPct) return { gap: null, unreliable: true };
+  return { gap, unreliable: false };
 }
 
 export const PRICE_CHECK_PATH = "/precio";
@@ -45,6 +71,7 @@ export const PRICE_CHECK_COPY = {
   few: "Todavía hay pocos autos parecidos publicados para comparar el precio ({n}; hacen falta {min}).",
   none: "Todavía no hay autos parecidos publicados para comparar el precio.",
   partial: "El precio publicado parece un anticipo o una cuota, así que no lo comparamos con otros autos.",
+  unreliable: "Todavía no podemos comparar este precio con autos parecidos.",
   noUsd: "Todavía no pudimos pasar el precio publicado a dólares para compararlo.",
   historyTitle: "Cambios de precio",
   ctaTitle: "Avisame si aparece uno mejor",
@@ -116,9 +143,10 @@ export function priceCheckSummary(
   listing: { status: string; price_usd: number | null; price_partial?: boolean | null; description_facts: unknown },
   refs: PriceRef | null,
   minN: number,
+  maxGapPct: number,
 ): string | null {
   if (listing.status !== "active") return PRICE_CHECK_COPY.gone;
-  const g = priceGap({ price_usd: listing.price_usd, price_partial: publishedIsPartial(listing) }, refs, minN);
+  const g = publicPriceGap(listing, refs, minN, maxGapPct).gap;
   if (!g) return null;
   const line = priceGapLine(g);
   return `${line.gap ?? ""}${line.rest}`.trim();

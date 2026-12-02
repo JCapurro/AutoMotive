@@ -23,7 +23,7 @@ function code(id: number): string {
 }
 
 let original: unknown = null;
-let ids: { target: number; gone: number; down: number };
+let ids: { target: number; gone: number; down: number; far: number };
 const run = Date.now().toString(36);
 
 async function setSwitch(value: { enabled: boolean; share: boolean }) {
@@ -117,6 +117,13 @@ test("anticipo: lo dice y no compara", async ({ page }) => {
   await expect(page.getByTestId("price-analysis")).toContainText("parece un anticipo o una cuota");
   await expect(page.getByTestId("price-gap-line")).toHaveCount(0);
   await expect(page.locator("#landing-search").getByLabel("¿Qué auto buscás?")).toHaveValue("Busco un Ford Fiesta 2016 a 2018");
+});
+
+test("referencia dudosa: más allá de max_gap_pct no compara", async ({ page }) => {
+  await setSwitch({ enabled: true, share: false });
+  await page.goto(`/precio/${code(ids.far)}`);
+  await expect(page.getByTestId("price-check-unreliable")).toHaveText("Todavía no podemos comparar este precio con autos parecidos.");
+  await expect(page.getByTestId("price-gap-line")).toHaveCount(0);
 });
 
 test("la ficha suma «Mandar por WhatsApp» solo con share", async ({ page }) => {

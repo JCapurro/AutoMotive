@@ -585,12 +585,15 @@ export async function seedTotalCost(
 
 /**
  * «¿Está bien de precio?» (e2e/price-check.spec.ts): the market's target is
- * the compared one; plus a gone Fiesta and one whose price is a down payment.
+ * the compared one; plus a gone Fiesta, one whose price is a down payment and
+ * one too far above the rest to be compared in public.
  */
-export async function seedPriceCheck(run: string): Promise<{ target: number; gone: number; down: number }> {
+export async function seedPriceCheck(run: string): Promise<{ target: number; gone: number; down: number; far: number }> {
   const [target] = await query<{ id: number }>(`select id from public.listings where external_id = $1`, [`${E2E_LISTING_PREFIX}target`]);
   const gone = await insertListing(`${E2E_LISTING_PREFIX}price-gone-${run}`, { key: "price-gone", year: 2017, km: 108_000, price: 10_700, status: "gone" });
   const down = await insertListing(`${E2E_LISTING_PREFIX}price-down-${run}`, { key: "price-down", year: 2017, km: 110_000, price: 4_800 });
   await query(`update public.listings set price_partial = true where id = $1`, [down]);
-  return { target: Number(target.id), gone, down };
+  // Far above its comparables (+75 %): past app_config.price_check.max_gap_pct the page doesn't compare.
+  const far = await insertListing(`${E2E_LISTING_PREFIX}price-far-${run}`, { key: "price-far", year: 2017, km: 112_000, price: 19_500 });
+  return { target: Number(target.id), gone, down, far };
 }

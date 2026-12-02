@@ -1,9 +1,12 @@
 -- «¿Está bien de precio?», fase 1 (docs/PLAN_ESTA_BIEN_DE_PRECIO.md §8): the
 -- public page /precio/<code> of a listing already in the base.
 --
--- * app_config.price_check: {"enabled": false, "share": false}. enabled: the
---   page answers (off: 404); share: «Mandar por WhatsApp» in the listing page.
---   events_per_minute caps the page's anonymous events per listing (30).
+-- * app_config.price_check: {"enabled": false, "share": false, "max_gap_pct": 40}.
+--   enabled: the page answers (off: 404); share: «Mandar por WhatsApp» in the
+--   listing page; max_gap_pct: past that gap, above or below, the public page
+--   doesn't compare (comparables() dominated by one cloned Facebook listing
+--   said «+155 %»). events_per_minute caps the page's anonymous events per
+--   listing (30).
 -- * public.price_check_listing(p_listing_id): service_role only. The allowed
 --   fields of the listing (no description, photos, seller or contact), the
 --   result of public.comparables() while it is active and not a down payment,
@@ -17,7 +20,7 @@
 -- Rollback: drop both functions and delete the price_check row.
 
 insert into public.app_config (key, value)
-values ('price_check', '{"enabled": false, "share": false}'::jsonb)
+values ('price_check', '{"enabled": false, "share": false, "max_gap_pct": 40}'::jsonb)
 on conflict (key) do nothing;
 
 create function public.price_check_listing(p_listing_id bigint)

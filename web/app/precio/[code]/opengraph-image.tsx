@@ -21,6 +21,6 @@ export default async function Image({ params }: { params: Promise<{ code: string
   return guideOgImage({
     eyebrow: PRICE_CHECK_COPY.eyebrow,
     title: [vehicle(listing), price].filter(Boolean).join(" · "),
-    line: priceCheckSummary(listing, data.comparables, cfg.minComparables) ?? PRICE_CHECK_COPY.ogLine,
+    line: priceCheckSummary(listing, data.comparables, cfg.minComparables, cfg.priceCheck.maxGapPct) ?? PRICE_CHECK_COPY.ogLine,
   });
 }

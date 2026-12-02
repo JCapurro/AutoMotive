@@ -9,7 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { webConfig } from "@/lib/config";
 import { ageLine, km, money, vehicle } from "@/lib/format";
 import { publishedIsPartial } from "@/lib/price";
-import { PRICE_CHECK_COPY, priceCheckPrompt, priceCheckSummary, pricePoints } from "@/lib/price-check";
+import { PRICE_CHECK_COPY, priceCheckPrompt, priceCheckSummary, pricePoints, publicPriceGap } from "@/lib/price-check";
 import { priceCheckData } from "@/lib/price-check-server";
 
 // The switch, the listing's state and its price change at any time: never cached.
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/precio/[code]">):
   const name = vehicle(data.listing);
   return {
     title: `${name}: ${PRICE_CHECK_COPY.eyebrow.toLowerCase()}`,
-    description: priceCheckSummary(data.listing, data.comparables, cfg.minComparables) ?? PRICE_CHECK_COPY.ogLine,
+    description: priceCheckSummary(data.listing, data.comparables, cfg.minComparables, cfg.priceCheck.maxGapPct) ?? PRICE_CHECK_COPY.ogLine,
     robots: { index: false, follow: false },
   };
 }
@@ -41,6 +41,8 @@ export default async function PriceCheckPage({ params }: PageProps<"/precio/[cod
   const name = vehicle(listing);
   const points = pricePoints(data.snapshots);
   const showHistory = points.length >= 2 && !partial;
+  // A reference we don't trust (one cloned listing dominating comparables()) is not stated in public.
+  const unreliable = !gone && publicPriceGap(listing, comparables, cfg.minComparables, cfg.priceCheck.maxGapPct).unreliable;
   const prompt = priceCheckPrompt(listing, { yearTol: cfg.comparables.yearTol, partial });
   const facts = [km(listing.mileage_km), listing.price != null ? money(listing.price, listing.currency) : null, listing.location_text].filter(Boolean);
 
@@ -69,6 +71,11 @@ export default async function PriceCheckPage({ params }: PageProps<"/precio/[cod
           ) : (
             <section aria-labelledby="price-check-compare">
               <h2 id="price-check-compare" className="type-heading text-lg">{PRICE_CHECK_COPY.compareTitle}</h2>
+              {unreliable ? (
+                <div data-testid="price-analysis">
+                  <p data-testid="price-check-unreliable" className="mt-3 rounded-lg bg-muted p-4 text-[15px]">{PRICE_CHECK_COPY.unreliable}</p>
+                </div>
+              ) : (
               <PriceVerdict
                 listing={{ ...listing, price_partial: partial }}
                 sourceName={listing.source_name}
@@ -77,6 +84,7 @@ export default async function PriceCheckPage({ params }: PageProps<"/precio/[cod
                 window={cfg.comparables}
                 publicPage
               />
+              )}
             </section>
           )}
 
