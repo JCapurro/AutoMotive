@@ -373,6 +373,17 @@ class NotVehicleTests(unittest.TestCase):
         self.assertIsNone(not_vehicle.classify("Motor Volkswagen Gol 1.6", "Vendo mi auto, titular, VTV al día"))
         self.assertIsNone(not_vehicle.classify("2012 Motor Volkswagen Gol 1.6"))
 
+    def test_a_high_pressure_pump_is_a_part(self):
+        # ×59 and ×58 on Facebook (2026-11-18), stored as Ford Rangers at USD 80.000.
+        row = {"source": "facebook", "title": "Bomba alta presion ford ranger 3.0 LEER DESCRIPCION",
+               "description": "Bomba alta presion reparada a nueva. Garantía 1 año", "year": None,
+               "mileage_km": None, "price": 80_000, "currency": "USD", "attributes": {}}
+        self.assertEqual(not_vehicle.classify_row(row), "título: «bomba alta presion»")
+        self.assertIsNotNone(not_vehicle.classify("Bomba alta presión Ford Ranger 3.2 motor Puma"))
+        self.assertIsNotNone(not_vehicle.classify("Bomba de inyección Peugeot 408 HDI"))
+        # «Bomba» alone is still a car in great shape.
+        self.assertIsNone(not_vehicle.classify("BOMBA Gol Trend 2015 full"))
+
     def test_equipment_without_a_single_year_is_still_a_part(self):
         for title in ("Llantas Peugeot 206 2008 al 2012", "Radio Peugeot 206", "Caja automatica Peugeot 208",
                       "Techo solar Peugeot 206/207", "Alarma Ford Ka 2010-2014", "Bomba nafta Gol Trend",

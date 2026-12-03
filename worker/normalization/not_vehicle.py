@@ -68,7 +68,8 @@ _PARTS = (
     # «Octicas de Peugeot 307».
     r"faros?", r"farol\w*", r"faritos?", r"o[cp]ticas?", r"lentes?",
     # «Bomba» alone is also slang for a car in great shape («BOMBA Gol Trend»).
-    r"bombas? (?:de|nafta|inyector\w*|electrica|hidraulica|combustible|centrifuga)",
+    # «Bomba alta presion Ford Ranger 3.2 motor Puma», ×117 at USD 80.000 (2026-11).
+    r"bombas? (?:de|nafta|inyector\w*|electrica|hidraulica|combustible|centrifuga|alta presion|inyeccion)",
     r"burros?(?: de arranque)?", r"tapas?(?: de cilindro\w*)?", r"tableros?", r"puertas?", r"porton\w*",
     r"embragues?", r"espejos?", r"retrovisor\w*",
     r"ciguenal\w*", r"ecu", r"modulos?", r"computadora", r"centralita",
