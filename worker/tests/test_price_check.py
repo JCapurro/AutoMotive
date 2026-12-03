@@ -45,6 +45,28 @@ class KeywordPartialTests(unittest.TestCase):
         self.assertIsNone(keyword_partial("Chery QQ", "LLEVATE este Chery QQ (2018) por $11.500.000. "
                                                       "Tomamos TU USADO en parte de pago."))
 
+    def test_doy_a_pagar_is_a_loan_taken_over(self):
+        # Facebook, 2026-11/12: ×53, ×34, ×31 at ARS 3.000.000–4.037.373 (USD ~2.000).
+        self.assertEqual(keyword_partial("2022 Doy a pagar!!! Volkswagen Taos!!!"), "keyword: doy a pagar")
+        self.assertEqual(keyword_partial("2008 vendo o doy a pagar volkswagen gol power urgente"),
+                         "keyword: doy a pagar")
+
+    def test_ingresa_con_an_amount_is_a_down_payment(self):
+        title = ("2026 Peugeot 208 0 km | Remate de stock ¡Se retira 100 % financiado! "
+                 "Ingresá con aprox. $2.000.000 Peugeot")
+        self.assertEqual(keyword_partial(title), "keyword: ingresa con aprox. $")
+        self.assertIsNotNone(keyword_partial("Fiat Cronos 0km ingresa con 30% y cuotas"))
+        # A trade-in is no down payment.
+        self.assertIsNone(keyword_partial("Peugeot 208 Allure 2022 ingresá con tu usado"))
+
+    def test_con_an_amount_te_lo_llevas_with_financing_is_a_down_payment(self):
+        description = ("VENDO FIAT ARGO 1.3 DRIVE 2019 CON 44.000KM\nTITULAR TODO AL DIA.. TOMO PERMUTA Y "
+                       "DIFERENCIA\nCON $10.500.000 TE LO LLEVAS\nFINANCIÓ SOLO CON DNI")
+        self.assertEqual(keyword_partial("2019 FIAT ARGO 1.3 drive titular $10.500.000", description),
+                         "keyword: con $10.500.000 te lo llevas")
+        # Without financing the amount may be the whole price.
+        self.assertIsNone(keyword_partial("Ford Ka 2018", "Contado. Con $12.000.000 te lo llevás hoy."))
+
     def test_the_title_keywords_do_not_apply_to_the_description(self):
         # Dealers offer cuotas and planes next to a real total.
         self.assertIsNone(keyword_partial("Ford Ka 2017 1.5 Sel",

@@ -43,6 +43,13 @@ _KEYWORD_PATTERNS = [
     r"\bfinanci\w+\s+(100|total)",
     r"\bplanes?\s+de\s+ahorro",
     r"\bcredito\s+\w*\s*aprobado",
+    # «Doy a pagar!!! Volkswagen Taos!!!» at ARS 3.737.373: the car comes with
+    # its loan and the price is what you pay to take it over (571 active on
+    # Facebook on 2026-12-03, median USD 2.258).
+    r"\bdoy\s+a\s+pagar\b",
+    # «Peugeot 208 0 km | remate de stock … ingresá con aprox. $2.000.000».
+    # An amount after it, not «ingresá con tu usado» (a trade-in).
+    r"\bingresa\s+con\s+(?:aprox\w*\.?\s*)?(?:u\$[sd]|us\$|\$|\d)",
 ]
 
 _KW_RE = re.compile("|".join(_KEYWORD_PATTERNS), re.IGNORECASE)
@@ -69,6 +76,15 @@ BLANK_TOTAL_REASON = "keyword: precio total en blanco"
 
 _DESC_RE = re.compile("|".join(_DESC_PATTERNS), re.IGNORECASE)
 
+# «FIAT ARGO 1.3 drive titular $10.500.000» (23 copies on Facebook,
+# 2026-11-15) says in its description «CON $10.500.000 TE LO LLEVAS /
+# FINANCIO SOLO CON DNI»: that amount takes the car away, the rest is financed.
+# Only with financing in the text: «con $12.000.000 te lo llevás» alone may be
+# the total (25 active descriptions say it on 2026-12-03, all with financing).
+_FINANCED_RE = re.compile(r"\bfinanci\w*|\bcuotas?\b", re.IGNORECASE)
+_TAKE_AWAY_RE = re.compile(
+    r"\bcon\s*(?:u\$[sd]|us\$|\$)\s*[\d.,]+\s*(?:millones\s*)?(?:te\s*lo|lo)\s*llev\w*", re.IGNORECASE)
+
 
 def keyword_partial(title: str | None, description: str | None = None) -> str | None:
     """Return a reason string if the title looks like an anticipo/plan, or the
@@ -77,6 +93,9 @@ def keyword_partial(title: str | None, description: str | None = None) -> str | 
         return f"keyword: {m.group(0).strip()}"
     if description and _DESC_RE.search(_strip_accents(description).lower()):
         return BLANK_TOTAL_REASON
+    text = _strip_accents(description or "").lower()
+    if (m := _TAKE_AWAY_RE.search(text)) and _FINANCED_RE.search(text):
+        return f"keyword: {m.group(0).strip()}"
     return None
 
 

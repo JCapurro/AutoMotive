@@ -155,6 +155,47 @@ async def find_repost_of(cx: AsyncConnection, *, listing_id: int, fingerprint: s
     return row["original"] if row else None
 
 
+# The title a clone repeats: lowercase, spaces joined, without the model year
+# Facebook puts first («2020 Vendo Peugeot 208…» and «2021 Vendo Peugeot
+# 208…» are one ad). docs/sql/medir_clones_en_referencia.sql and
+# docs/sql/backfill_clones_facebook.sql use the same expression.
+CLONE_TITLE = ("btrim(regexp_replace(lower(regexp_replace(btrim({}), '\\s+', ' ', 'g')), "
+               "'^(19|20)\\d\\d\\s+', ''))")
+
+
+async def find_clone_of(cx: AsyncConnection, row: Mapping[str, Any], *, window_days: int,
+                        km_tol_pct: float = 10.0) -> int | None:
+    """The listing `row` (a stored one) clones, when the fingerprint finds
+    none: one ad published over and over under new IDs, each with its own
+    photo and year, no km and no seller (Facebook, 2026-12: a Peugeot 208
+    «Vendo … Feline Tiptronic impecable» at ARS 9.000.000 ×87, half of its
+    model's comparables). The same source, make and model, the same title
+    (CLONE_TITLE) and the same price in the same currency, first seen within
+    `window_days`, and no two stated mileages more than `km_tol_pct` apart
+    (two km that differ are two cars; a missing one contradicts nothing).
+    The year is left out on purpose: the clones change it. Chains collapse
+    onto the first one, as find_repost_of's do, so comparable_listings()
+    counts the family once."""
+    if not (row.get("title") and row.get("make") and row.get("model") and row.get("price")
+            and row.get("currency")):
+        return None
+    found = await (await cx.execute(
+        "SELECT coalesce(o.probable_repost_of, o.id) AS original FROM listings o "
+        " WHERE o.source = %(source)s AND o.id <> %(id)s "
+        "   AND lower(o.make) = lower(%(make)s) AND lower(o.model) = lower(%(model)s) "
+        "   AND o.price = %(price)s AND o.currency = %(currency)s "
+        f"  AND {CLONE_TITLE.format('o.title')} = {CLONE_TITLE.format('%(title)s::text')} "
+        f"  AND {CLONE_TITLE.format('o.title')} <> '' "
+        "   AND o.first_seen_at >= now() - make_interval(days => %(window)s) "
+        "   AND (o.mileage_km IS NULL OR %(km)s::int IS NULL "
+        "        OR abs(o.mileage_km - %(km)s::int) <= greatest(o.mileage_km, %(km)s::int) * %(tol)s / 100.0) "
+        " ORDER BY o.first_seen_at, o.id LIMIT 1",
+        {"source": row["source"], "id": row["id"], "make": row["make"], "model": row["model"],
+         "price": row["price"], "currency": row["currency"], "title": row["title"],
+         "window": int(window_days), "km": row.get("mileage_km"), "tol": float(km_tol_pct)})).fetchone()
+    return found["original"] if found else None
+
+
 async def set_repost_of(cx: AsyncConnection, listing_id: int, original_id: int) -> None:
     await cx.execute("UPDATE listings SET probable_repost_of = %s WHERE id = %s",
                      (original_id, listing_id))

@@ -37,7 +37,7 @@ from db.repos import runs as repo_runs, targets as repo_targets
 from db.repos import config as app_config
 from llm.schemas import ListingFacts
 from pipeline import crawl, enrich, news, rematch, retention, scheduler, watchlist
-from pipeline.ingest import ingest
+from pipeline.ingest import IngestConfig, ingest
 from tools import reprocess
 
 pytestmark = [pytest.mark.db, requires_db]
@@ -274,6 +274,87 @@ class RepostTests(IngestCase):
             await cx.execute("UPDATE listings SET first_seen_at = now() - interval '61 days'")
         await ingest([card("B", ubicacion="Munro")], geocode=None)
         self.assertIsNone((await self.listing("B"))["probable_repost_of"])
+
+
+class CloneTests(IngestCase):
+    """listings.find_clone_of: one Facebook ad published again and again under new
+    IDs (2026-12: «Vendo Peugeot 208 1.6 Feline Tiptronic impecable» ×87 at
+    ARS 9.000.000, each with another year and photo, no km, no seller) is one
+    family that counts once in comparables. Invented data, the same shape."""
+    SOURCES = ("mercadolibre", "facebook")
+    CLONES = IngestConfig(clone_sources=frozenset({"facebook"}))
+    TITLE = "Vendo Peugeot 208 1.6 Feline Tiptronic impecable"
+
+    def clone(self, external_id: str, year: int, **kw) -> Listing:
+        base = dict(source="facebook", listing_id=external_id, titulo=f"{year} {self.TITLE}",
+                    url=f"https://example.test/facebook/{external_id}", precio=9_000_000.0, moneda="ARS",
+                    anio=year, km=None, marca="Peugeot", modelo="208")
+        base.update(kw)
+        return Listing(**base)
+
+    def real(self, external_id: str, price: float, km: int) -> Listing:
+        return card(external_id, titulo=f"Peugeot 208 Feline 1.6 AT {external_id}", marca="Peugeot",
+                    modelo="208", anio=2020, km=km, precio=price, moneda="USD")
+
+    async def market(self) -> int:
+        """Seven real 208 2020 around USD 12.000 and the target, a 2020 at USD 13.897 with 91.000 km."""
+        reals = [self.real(f"r{i}", p, 80_000 + i * 3_000)
+                 for i, p in enumerate((11_000, 11_500, 12_000, 12_200, 12_500, 13_000, 14_000))]
+        await ingest(reals + [self.real("target", 13_897, 91_000)], geocode=None)
+        return (await self.listing("target"))["id"]
+
+    async def test_the_copies_point_to_the_first_and_the_family_counts_once(self):
+        target = await self.market()
+        for n, year in enumerate((2020, 2021, 2019, 2020, 2021, 2019, 2020, 2021, 2019, 2020)):
+            # One per batch, as the crawl finds them over the days.
+            await ingest([self.clone(f"c{n}", year)], geocode=None, config=self.CLONES)
+        first = await self.listing("c0")
+        self.assertIsNone(first["probable_repost_of"])
+        links = {r["probable_repost_of"] for r in await self.rows(
+            "SELECT probable_repost_of FROM listings WHERE source = 'facebook' AND external_id <> 'c0'")}
+        self.assertEqual(links, {first["id"]})
+        async with db.connection() as cx:
+            ref = await comparables.fetch(cx, target, {"min_n": 5})
+        # c0 once among the seven: the median stays the real cars'.
+        self.assertEqual(ref.n, 8)
+        self.assertAlmostEqual(ref.median, 12_100, delta=200)
+
+    async def test_without_the_switch_the_copies_decide_the_reference(self):
+        # Today's behavior, the measurement's «before»: the clones are most of the pool.
+        target = await self.market()
+        await ingest([self.clone(f"c{n}", 2019 + n % 3) for n in range(10)], geocode=None,
+                     config=IngestConfig())
+        self.assertEqual((await self.rows("SELECT count(*) AS n FROM listings WHERE probable_repost_of IS NOT NULL"))
+                         [0]["n"], 0)
+        async with db.connection() as cx:
+            ref = await comparables.fetch(cx, target, {"min_n": 5})
+        self.assertEqual(ref.n, 17)
+        self.assertLess(ref.median, 10_000)
+
+    async def test_what_is_not_a_clone(self):
+        await ingest([self.clone("a", 2020, km=60_000)], geocode=None, config=self.CLONES)
+        await ingest([
+            self.clone("price", 2020, precio=9_500_000.0),            # another price
+            self.clone("km", 2020, km=120_000),                        # two stated km: two cars
+            self.clone("title", 2020, titulo="2020 Peugeot 208 Feline impecable"),
+            self.clone("model", 2020, titulo=f"2020 {self.TITLE}", modelo="2008"),
+        ], geocode=None, config=self.CLONES)
+        # Another source with the same title and price: not a clone source.
+        await ingest([self.real("ml", 9_000.0, 90_000)], geocode=None, config=self.CLONES)
+        for x in ("price", "km", "title", "model", "ml"):
+            self.assertIsNone((await self.listing(x))["probable_repost_of"], x)
+        # A km close to the first's, or none, is the same ad.
+        await ingest([self.clone("near", 2021, km=62_000), self.clone("none", 2019)], geocode=None,
+                     config=self.CLONES)
+        a = (await self.listing("a"))["id"]
+        self.assertEqual([(await self.listing(x))["probable_repost_of"] for x in ("near", "none")], [a, a])
+
+    async def test_outside_the_window_it_starts_a_new_family(self):
+        await ingest([self.clone("old", 2020)], geocode=None, config=self.CLONES)
+        async with db.connection() as cx:
+            await cx.execute("UPDATE listings SET first_seen_at = now() - interval '61 days'")
+        await ingest([self.clone("new", 2020)], geocode=None, config=self.CLONES)
+        self.assertIsNone((await self.listing("new"))["probable_repost_of"])
 
 
 class CountAfterExpiryCrawlTests(IngestCase):
