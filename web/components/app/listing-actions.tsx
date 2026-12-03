@@ -1,15 +1,16 @@
 "use client";
 
-import { Bookmark, Check, ExternalLink, X } from "lucide-react";
+import { Bookmark, Check, ExternalLink, Send, X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { setSaved, setStatus } from "@/app/app/listings/actions";
+import { logListingShared, setSaved, setStatus } from "@/app/app/listings/actions";
 import { Button } from "@/components/ui/button";
 import { pixel } from "@/lib/meta-pixel";
 import { analyticsEvent } from "@/lib/google-analytics";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { REJECTION, type RejectionReason, type InteractionStatus } from "@/lib/copy";
 import { statusOnSave } from "@/lib/listing-tracking";
+import { PRICE_CHECK_COPY, whatsappHref } from "@/lib/price-check";
 
 type Props = {
   listingId: number;
@@ -17,13 +18,15 @@ type Props = {
   saved: boolean;
   /** null: a car an agency loaded here (source 'directo') has no other publication to open. */
   outboundHref: string | null;
+  /** «¿Está bien de precio?» (app_config.price_check.share): the public page's link and WhatsApp's line; null: no button. */
+  share?: { url: string; text: string } | null;
 };
 
 /**
  * The listing page's actions: in its decision panel from lg; below it, a bar
  * fixed at the bottom of the screen, with Guardar and Descartar as icons on a phone.
  */
-export function ListingActions({ listingId, status, saved, outboundHref }: Props) {
+export function ListingActions({ listingId, status, saved, outboundHref, share = null }: Props) {
   const [pending, start] = useTransition();
   const [discarding, setDiscarding] = useState(false);
   // X-01: "Guardada" follows saved, so a contacted listing can be saved too.
@@ -70,11 +73,44 @@ export function ListingActions({ listingId, status, saved, outboundHref }: Props
       >
         <X aria-hidden /> <span className="max-md:sr-only">Descartar</span>
       </Button>
+      {share ? <ShareButton listingId={listingId} share={share} /> : null}
       <DiscardDialog open={discarding} onOpenChange={setDiscarding} onConfirm={(reason) => {
         setDiscarding(false);
         run(() => setStatus(listingId, "discarded", reason), "Publicación descartada");
       }} />
     </div>
+  );
+}
+
+/**
+ * «Mandar por WhatsApp»: the phone's share menu when there is one, else a
+ * wa.me link with one line and the public page (docs/PLAN_ESTA_BIEN_DE_PRECIO.md).
+ * listing_shared says which one (a cancelled share menu counts nothing).
+ */
+function ShareButton({ listingId, share }: { listingId: number; share: { url: string; text: string } }) {
+  const record = (how: "share_sheet" | "whatsapp") => {
+    analyticsEvent("share", { method: how, item_id: String(listingId), content_type: "listing" });
+    void logListingShared(listingId, how).catch(() => undefined);
+  };
+  return (
+    <Button asChild variant="outline" size="lg" className="h-11 max-md:w-11 max-md:px-0 lg:col-span-2">
+      <a
+        href={whatsappHref(share.text)}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="listing-share"
+        onClick={(event) => {
+          if (typeof navigator.share !== "function") {
+            record("whatsapp");
+            return;
+          }
+          event.preventDefault();
+          navigator.share({ text: share.text }).then(() => record("share_sheet"), () => undefined);
+        }}
+      >
+        <Send aria-hidden /> <span className="max-md:sr-only">{PRICE_CHECK_COPY.shareButton}</span>
+      </a>
+    </Button>
   );
 }
 

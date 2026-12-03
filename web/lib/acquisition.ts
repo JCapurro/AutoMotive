@@ -164,6 +164,7 @@ export function landingKind(landing: string | undefined): string {
   if (!landing) return "—";
   if (landing === "/") return "Inicio";
   if (landing.startsWith("/guias")) return "Guía";
+  if (landing.startsWith("/precio")) return "Precio";
   if (landing.startsWith("/fundador")) return "Fundador";
   if (landing.startsWith("/planes")) return "Planes";
   if (landing.startsWith("/vender-mi-auto")) return "Vender mi auto";

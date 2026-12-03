@@ -71,6 +71,13 @@ export async function markSeen(listingId: number, notificationId: number | null,
   });
 }
 
+/** «Mandar por WhatsApp» (app_config.price_check.share): listing_shared, with how it left. */
+export async function logListingShared(listingId: number, how: "share_sheet" | "whatsapp"): Promise<void> {
+  const user = await requireUser();
+  if (!Number.isSafeInteger(listingId) || listingId <= 0 || (how !== "share_sheet" && how !== "whatsapp")) return;
+  await track(await createClient(), user.id, "listing_shared", { listing_id: listingId, how });
+}
+
 /**
  * §26 states; a discard may carry a §27 reason. Purchases go through
  * recordPurchase, and a purchased listing keeps its status (X-01: terminal in
