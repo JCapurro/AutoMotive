@@ -26,7 +26,11 @@ export type PriceCheckConfig = {
    * (Facebook) and say «+155 %». 0 turns the rule off. Default 40.
    */
   maxGapPct: number;
+  /** Reads with the comparison per IP and minute (claim_auth_throttle); past it the page shows no comparison. 0: no cap. Default 20. */
+  readsPerIpMinute: number;
 };
+
+export const DEFAULT_READS_PER_IP_MINUTE = 20;
 
 export const DEFAULT_MAX_GAP_PCT = 40;
 
@@ -35,7 +39,13 @@ export function priceCheckConfig(raw: unknown): PriceCheckConfig {
   const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const enabled = v.enabled === true;
   const max = Number(v.max_gap_pct ?? DEFAULT_MAX_GAP_PCT);
-  return { enabled, share: enabled && v.share === true, maxGapPct: Number.isFinite(max) && max >= 0 ? max : DEFAULT_MAX_GAP_PCT };
+  const reads = Number(v.reads_per_ip_minute ?? DEFAULT_READS_PER_IP_MINUTE);
+  return {
+    enabled,
+    share: enabled && v.share === true,
+    maxGapPct: Number.isFinite(max) && max >= 0 ? max : DEFAULT_MAX_GAP_PCT,
+    readsPerIpMinute: Number.isInteger(reads) && reads >= 0 ? reads : DEFAULT_READS_PER_IP_MINUTE,
+  };
 }
 
 /**
@@ -72,6 +82,7 @@ export const PRICE_CHECK_COPY = {
   none: "Todavía no hay autos parecidos publicados para comparar el precio.",
   partial: "El precio publicado parece un anticipo o una cuota, así que no lo comparamos con otros autos.",
   unreliable: "Todavía no podemos comparar este precio con autos parecidos.",
+  busy: "Probá de nuevo en un minuto para ver cómo está de precio.",
   noUsd: "Todavía no pudimos pasar el precio publicado a dólares para compararlo.",
   historyTitle: "Cambios de precio",
   ctaTitle: "Avisame si aparece uno mejor",

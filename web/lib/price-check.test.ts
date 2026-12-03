@@ -59,10 +59,11 @@ describe("the signed code of a listing's page", () => {
 
 describe("the switch", () => {
   it("is off unless enabled is true; share needs enabled", () => {
-    expect(priceCheckConfig(null)).toEqual({ enabled: false, share: false, maxGapPct: 40 });
-    expect(priceCheckConfig({ enabled: "true", share: true })).toEqual({ enabled: false, share: false, maxGapPct: 40 });
-    expect(priceCheckConfig({ enabled: true })).toEqual({ enabled: true, share: false, maxGapPct: 40 });
-    expect(priceCheckConfig({ enabled: true, share: true, max_gap_pct: 0 })).toEqual({ enabled: true, share: true, maxGapPct: 0 });
+    expect(priceCheckConfig(null)).toEqual({ enabled: false, share: false, maxGapPct: 40, readsPerIpMinute: 20 });
+    expect(priceCheckConfig({ enabled: "true", share: true })).toEqual({ enabled: false, share: false, maxGapPct: 40, readsPerIpMinute: 20 });
+    expect(priceCheckConfig({ enabled: true })).toEqual({ enabled: true, share: false, maxGapPct: 40, readsPerIpMinute: 20 });
+    expect(priceCheckConfig({ enabled: true, share: true, max_gap_pct: 0, reads_per_ip_minute: 0 })).toEqual({ enabled: true, share: true, maxGapPct: 0, readsPerIpMinute: 0 });
+    expect(priceCheckConfig({ enabled: true, reads_per_ip_minute: 2.5 }).readsPerIpMinute).toBe(20);
     expect(priceCheckConfig({ enabled: true, max_gap_pct: -3 }).maxGapPct).toBe(40);
   });
 });
@@ -172,6 +173,10 @@ describe("/admin/config", () => {
     expect(validateConfigChange("price_check", { enabled: true, share: false }, current)).toBeNull();
     expect(validateConfigChange("price_check", { enabled: true, share: false, events_per_minute: 60, max_gap_pct: 35 }, current)).toBeNull();
     expect(validateConfigChange("price_check", { enabled: true, share: false, max_gap_pct: -1 }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
+    expect(validateConfigChange("price_check", { enabled: true, share: false, events_per_minute_total: 300, reads_per_ip_minute: 20 }, current)).toBeNull();
+    expect(validateConfigChange("price_check", { enabled: true, share: false, events_per_minute_total: 2.5 }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
+    expect(validateConfigChange("price_check", { enabled: true, share: false, reads_per_ip_minute: -1 }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
+    expect(configFieldLabel("price_check", "events_per_minute_total")).toBe("Tope de eventos de la página por minuto, todos los avisos juntos");
     expect(validateConfigChange("price_check", { enabled: "yes", share: false }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
     expect(validateConfigChange("price_check", { enabled: true }, current)).toBe(PRICE_CHECK_CONFIG_MESSAGE);
     expect(configFieldLabel("price_check", "share")).toBe("Botón «Mandar por WhatsApp» en la ficha");

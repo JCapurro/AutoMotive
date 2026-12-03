@@ -71,7 +71,11 @@ export default async function PriceCheckPage({ params }: PageProps<"/precio/[cod
           ) : (
             <section aria-labelledby="price-check-compare">
               <h2 id="price-check-compare" className="type-heading text-lg">{PRICE_CHECK_COPY.compareTitle}</h2>
-              {unreliable ? (
+              {data.throttled ? (
+                <div data-testid="price-analysis">
+                  <p data-testid="price-check-busy" className="mt-3 rounded-lg bg-muted p-4 text-[15px]">{PRICE_CHECK_COPY.busy}</p>
+                </div>
+              ) : unreliable ? (
                 <div data-testid="price-analysis">
                   <p data-testid="price-check-unreliable" className="mt-3 rounded-lg bg-muted p-4 text-[15px]">{PRICE_CHECK_COPY.unreliable}</p>
                 </div>
