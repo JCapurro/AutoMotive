@@ -260,7 +260,7 @@ select ok((select user_id is null and props->>'make' = 'Ford' from public.events
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "9a1de000-0000-4000-8000-000000000002", "role": "authenticated"}';
 select lives_ok($$select public.log_guide_event('guide_cta_clicked', 'ford', 'fiesta')$$, 'a user logs guide_cta_clicked');
--- 20270127120000: the «precios publicados» block's link.
+-- 20270130120000: the «precios publicados» block's link.
 select lives_ok($$select public.log_guide_event('guide_prices_cta_clicked', 'ford', 'fiesta')$$, 'a user logs guide_prices_cta_clicked');
 reset role;
 select is((select user_id::text from public.events where name = 'guide_cta_clicked'),

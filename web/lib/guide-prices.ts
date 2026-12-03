@@ -1,5 +1,5 @@
 /**
- * «Precios publicados» in the model guides (migration 20270127120000_guide_prices).
+ * «Precios publicados» in the model guides (migration 20270130120000_guide_prices).
  * Pure: the switch, a tolerant parser of public.guide_price_table() and the
  * formatting of the table. The guide's own text keeps its no-amounts rule
  * (MONEY_WORDS in lib/guides.ts); this block is data, not guide text.
