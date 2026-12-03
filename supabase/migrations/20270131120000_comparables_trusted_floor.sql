@@ -17,7 +17,8 @@
 -- at least trusted_floor.min_n of them, leaves out every comparable below
 -- trusted_floor.ratio × that median, whatever its source. The anchor is taken
 -- over the whole pool (all trims, the year window), the same set the p75 floor
--- reads. With fewer trusted comparables nothing changes.
+-- reads. With fewer trusted comparables, or a target without a year (its pool
+-- spans every year), nothing changes.
 --
 -- Off until trusted_floor says so (absent, not an object, or a ratio outside
 -- (0, 1) = today's result):
@@ -100,11 +101,13 @@ as $$
         or (r.copy = 1 and r.family is distinct from r.target_family)
   ),
   -- The trusted sources' median, the anchor of the floor below (null when off or too few).
+  -- Not for a target without a year: its pool spans every year, and old real cars sit below half
+  -- of that median (most of the trusted cars the floor would cut in the measurement were there).
   trusted_floor as materialized (
     select case when count(*) >= cfg.trusted_min_n
                 then cfg.trusted_ratio * percentile_cont(0.5) within group (order by raw.price_usd) end as min_usd
-      from raw cross join cfg
-     where cfg.trusted_ratio is not null and cfg.confirm_sources ? raw.source
+      from raw cross join cfg cross join target t
+     where cfg.trusted_ratio is not null and t.year is not null and cfg.confirm_sources ? raw.source
      group by cfg.trusted_ratio, cfg.trusted_min_n
   ),
   anchored as (
@@ -167,7 +170,7 @@ comment on function public.comparables(bigint, integer, integer, numeric, intege
   'trim+transmission → transmission → model cascade, plus dealer/private n and median at the chosen level '
   '(F-02 paso 3; dealer = seller_type dealer or dealer_inferred). For the sources in '
   'app_config.comparables.once_sources a family (same source, title without its leading year, price, currency '
-  'and km) counts once and the target''s own family not at all. With at least trusted_floor.min_n comparables '
-  'from confirm_sources, those below trusted_floor.ratio × their median are left out (absent = off). Then '
+  'and km) counts once and the target''s own family not at all. For a target with a year and at least '
+  'trusted_floor.min_n comparables from confirm_sources, those below trusted_floor.ratio × their median are left out (absent = off). Then '
   'comparables below app_config.comparables.floor_of_p75 (default 0.35) × the pool''s p75 are left out. '
   'Stored in matches.price_ref.';
