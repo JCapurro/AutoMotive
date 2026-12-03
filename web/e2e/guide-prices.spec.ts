@@ -6,7 +6,7 @@ import { E2E_EMAIL_DOMAIN } from "./support/env";
 import { clearGuidePrices, seedGuidePrices, setGuidePrices } from "./support/guide-prices";
 
 /**
- * «Precios publicados» in the guides (20270130120000_guide_prices):
+ * «Precios publicados» in the guides (20270127120000_guide_prices):
  *   * with app_config.guide_prices off, the guide is as before (no block);
  *   * switched on from /admin/config, the guide shows it at once (the save
  *     revalidates the ISR pages): title, rows newest first, the older years

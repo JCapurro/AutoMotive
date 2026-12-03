@@ -1394,7 +1394,7 @@ isOneToOne: false
             admin_guide_event_counts: { Args: { p_days?: number }; Returns: { guide_id: number; viewed: number; cta_clicked: number; questions_copied: number }[] },
             model_guide_jobs_since: { Args: { p_since: string }; Returns: number },
             log_guide_event: { Args: { p_name: string; p_slug_make: string; p_slug_model: string }; Returns: undefined },
-            // Guide prices (20270130120000): service role only; null when too few years qualify.
+            // Guide prices (20270127120000): service role only; null when too few years qualify.
             guide_price_table: { Args: { p_make: string; p_model: string; p_year_from: number | null; p_year_to: number | null }; Returns: Json },
             // Landing hero (20261219120000): landing_feed is service role only; log_landing_event is anon and authenticated.
             landing_feed: { Args: Record<string, never>; Returns: Json },

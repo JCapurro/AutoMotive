@@ -1,4 +1,4 @@
--- «Precios publicados» in the guides (20270130120000_guide_prices): the switch,
+-- «Precios publicados» in the guides (20270127120000_guide_prices): the switch,
 -- who can read the table and which listings count.
 begin;
 create extension if not exists pgtap with schema extensions;

@@ -4,7 +4,7 @@ import { guideKm, guidePrice, guidePriceRange, guidePricesDate, guidePricesEnabl
 import { forbiddenTermsIn } from "@/lib/copy";
 import { GUIDE_PRICES_COPY, hasMoney } from "@/lib/guides";
 
-/** «Precios publicados» in the guides (20270130120000_guide_prices). */
+/** «Precios publicados» in the guides (20270127120000_guide_prices). */
 const year = (y: number, extra: Record<string, unknown> = {}) => ({ year: y, n: 10, median: 10574, p25: 9927, p75: 11480, median_km: 78000, ...extra });
 
 describe("guidePricesEnabled", () => {
