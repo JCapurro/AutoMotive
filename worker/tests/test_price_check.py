@@ -66,6 +66,11 @@ class KeywordPartialTests(unittest.TestCase):
                          "keyword: con $10.500.000 te lo llevas")
         # Without financing the amount may be the whole price.
         self.assertIsNone(keyword_partial("Ford Ka 2018", "Contado. Con $12.000.000 te lo llevás hoy."))
+        # A negated mention is not financing.
+        for negated in ("No financio.", "Sin cuotas.", "No se financia."):
+            self.assertIsNone(keyword_partial("Ford Ka 2018", f"Con $12.000.000 te lo llevás. {negated}"), negated)
+        self.assertEqual(keyword_partial("Ford Ka 2018", "Con $3.000.000 te lo llevás, sin interés. Financio el resto."),
+                         "keyword: con $3.000.000 te lo llevas")
 
     def test_the_title_keywords_do_not_apply_to_the_description(self):
         # Dealers offer cuotas and planes next to a real total.

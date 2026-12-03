@@ -84,6 +84,13 @@ _DESC_RE = re.compile("|".join(_DESC_PATTERNS), re.IGNORECASE)
 _FINANCED_RE = re.compile(r"\bfinanci\w*|\bcuotas?\b", re.IGNORECASE)
 _TAKE_AWAY_RE = re.compile(
     r"\bcon\s*(?:u\$[sd]|us\$|\$)\s*[\d.,]+\s*(?:millones\s*)?(?:te\s*lo|lo)\s*llev\w*", re.IGNORECASE)
+# «no financio», «sin cuotas», «no se financia»: a negated mention is not an offer.
+_NEGATED_RE = re.compile(r"\b(?:no|sin)\s+(?:\w+\s+)?$", re.IGNORECASE)
+
+
+def _offers_financing(text: str) -> bool:
+    return any(not _NEGATED_RE.search(text[max(0, m.start() - 20):m.start()])
+               for m in _FINANCED_RE.finditer(text))
 
 
 def keyword_partial(title: str | None, description: str | None = None) -> str | None:
@@ -94,7 +101,7 @@ def keyword_partial(title: str | None, description: str | None = None) -> str | 
     if description and _DESC_RE.search(_strip_accents(description).lower()):
         return BLANK_TOTAL_REASON
     text = _strip_accents(description or "").lower()
-    if (m := _TAKE_AWAY_RE.search(text)) and _FINANCED_RE.search(text):
+    if (m := _TAKE_AWAY_RE.search(text)) and _offers_financing(text):
         return f"keyword: {m.group(0).strip()}"
     return None
 
