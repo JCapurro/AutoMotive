@@ -6,18 +6,18 @@ select plan(22);
 
 -- ---------------------------------------------------------------- the switch
 select is((select value from public.app_config where key = 'price_check'),
-          '{"enabled": false, "share": false, "max_gap_pct": 40}'::jsonb, 'price_check is born off');
+          '{"enabled": false, "share": false, "max_gap_pct": 40, "events_per_minute_total": 300, "reads_per_ip_minute": 20}'::jsonb, 'price_check is born off, with its caps (20270129120000)');
 
 -- ---------------------------------------------------------------- grants
-select ok(not has_function_privilege('anon', 'public.price_check_listing(bigint)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.price_check_listing(bigint,boolean)', 'execute'),
           'anon cannot execute price_check_listing');
-select ok(not has_function_privilege('authenticated', 'public.price_check_listing(bigint)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.price_check_listing(bigint,boolean)', 'execute'),
           'authenticated cannot execute price_check_listing');
-select ok(has_function_privilege('service_role', 'public.price_check_listing(bigint)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.price_check_listing(bigint,boolean)', 'execute'),
           'the service role (the page) can');
 select ok(has_function_privilege('anon', 'public.log_price_check_event(text,bigint)', 'execute'),
           'anon can log the page''s events');
-select is((select prosecdef from pg_proc where oid = 'public.price_check_listing(bigint)'::regprocedure),
+select is((select prosecdef from pg_proc where oid = 'public.price_check_listing(bigint,boolean)'::regprocedure),
           false, 'price_check_listing is not security definer');
 
 -- ---------------------------------------------------------------- fixtures

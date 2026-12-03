@@ -9,8 +9,8 @@ import { E2E_EMAIL_DOMAIN } from "./support/env";
 /**
  * «¿Está bien de precio?», fase 1 (docs/PLAN_ESTA_BIEN_DE_PRECIO.md): the
  * public page /precio/<code> without a session, a code that isn't ours (404),
- * a gone listing, a down payment, the switch off (404) and «Mandar por
- * WhatsApp» in the listing page. On desktop and on a 375 px phone.
+ * a gone listing, a down payment, a doubtful reference, the cap of reads per
+ * IP, the switch off (404) and «Mandar por WhatsApp» in the listing page. On desktop and on a 375 px phone.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -26,10 +26,11 @@ let original: unknown = null;
 let ids: { target: number; gone: number; down: number; far: number };
 const run = Date.now().toString(36);
 
-async function setSwitch(value: { enabled: boolean; share: boolean }) {
+/** reads_per_ip_minute 0 (no cap) unless a test sets it: every test here loads pages from the same IP. */
+async function setSwitch(value: { enabled: boolean; share: boolean; reads_per_ip_minute?: number }) {
   await query(
     `insert into public.app_config (key, value) values ('price_check', $1::jsonb) on conflict (key) do update set value = excluded.value`,
-    [JSON.stringify(value)],
+    [JSON.stringify({ reads_per_ip_minute: 0, ...value })],
   );
 }
 
@@ -124,6 +125,19 @@ test("referencia dudosa: más allá de max_gap_pct no compara", async ({ page })
   await page.goto(`/precio/${code(ids.far)}`);
   await expect(page.getByTestId("price-check-unreliable")).toHaveText("Todavía no podemos comparar este precio con autos parecidos.");
   await expect(page.getByTestId("price-gap-line")).toHaveCount(0);
+});
+
+test("pasado el tope por IP, la página sigue sin la comparación", async ({ page }) => {
+  await query(`delete from public.auth_throttle where kind = 'price_check_ip'`);
+  await setSwitch({ enabled: true, share: false, reads_per_ip_minute: 1 });
+  await page.goto(`/precio/${code(ids.target)}`);
+  await expect(page.getByTestId("price-gap-line")).toBeVisible();
+  const second = await page.goto(`/precio/${code(ids.target)}`);
+  expect(second?.status()).toBe(200);
+  await expect(page.getByTestId("price-check-busy")).toHaveText("Probá de nuevo en un minuto para ver cómo está de precio.");
+  await expect(page.getByTestId("price-gap-line")).toHaveCount(0);
+  await expect(page.getByTestId("price-check-title")).toHaveText("Ford Fiesta Titanium 2017");
+  await query(`delete from public.auth_throttle where kind = 'price_check_ip'`);
 });
 
 test("la ficha suma «Mandar por WhatsApp» solo con share", async ({ page }) => {
