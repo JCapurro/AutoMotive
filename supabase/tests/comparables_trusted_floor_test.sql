@@ -44,9 +44,9 @@ select is((select array_agg(k order by k) from jsonb_object_keys(public.comparab
 -- A target without a year (its pool spans every year) keeps today's reference.
 insert into public.listings (id, source, external_id, url, title, make, model, trim, year, price, currency,
                              price_usd, mileage_km, transmission, last_seen_at) overriding system value values
-  (9850, 'mercadolibre', 'pgtap-tf-ny', 'https://example.test/tf/ny', 'Pgtap Ancla Feline AT sin año',
+  (9870, 'mercadolibre', 'pgtap-tf-ny', 'https://example.test/tf/ny', 'Pgtap Ancla Feline AT sin año',
    'Pgtap', 'Ancla', 'Feline', null, 14000, 'USD', 14000, 60000, 'automatic', now());
-select is((select (public.comparables(9850)->>'median')::numeric), 5645.00, 'on: a target without a year is off');
+select is((select (public.comparables(9870)->>'median')::numeric), 5645.00, 'on: a target without a year is off');
 
 -- Not enough trusted comparables (12 Mercado Libre in the pool, 13 asked): today's result.
 update public.app_config set value = value || '{"trusted_floor": {"ratio": 0.5, "min_n": 13}}' where key = 'comparables';
