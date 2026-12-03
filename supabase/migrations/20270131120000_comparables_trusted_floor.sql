@@ -23,7 +23,7 @@
 -- Off until trusted_floor says so (absent, not an object, or a ratio outside
 -- (0, 1) = today's result):
 --   update public.app_config
---      set value = value || '{"trusted_floor": {"ratio": 0.5, "min_n": 10}}'
+--      set value = value || '{"trusted_floor": {"ratio": 0.5, "min_n": 5}}'
 --    where key = 'comparables';   -- with Juan's OK and its admin_config_audit row
 --
 -- Not changed: comparable_listings() and comparable_pool() (the listing page's
