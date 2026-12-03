@@ -54,7 +54,7 @@ export function GuidePrices({ table, name, slugMake, slugModel }: { table: Guide
     <section aria-labelledby="guide-prices" data-testid="guide-prices" className="space-y-3 border-y-2 border-foreground py-4">
       <div>
         <h2 id="guide-prices" className="type-heading text-xl leading-tight text-balance">{GUIDE_PRICES_COPY.title.replace("{name}", name)}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p data-testid="guide-prices-meta" className="mt-1 text-sm text-muted-foreground">
           {GUIDE_PRICES_COPY.meta.split("{date}")[0].replace("{n}", number(table.n))}
           <time dateTime={table.asOf}>{guidePricesDate(table.asOf)}</time>
         </p>
@@ -67,10 +67,10 @@ export function GuidePrices({ table, name, slugMake, slugModel }: { table: Guide
         </details>
       ) : null}
       <p className="text-[13px] leading-snug text-muted-foreground" data-testid="guide-prices-note">{GUIDE_PRICES_COPY.note}</p>
-      <p className="text-[15px] leading-snug">
-        <GuidePricesLink slugMake={slugMake} slugModel={slugModel} />{" "}
-        <span className="text-muted-foreground">{GUIDE_PRICES_COPY.linkText}</span>
-      </p>
+      <div className="text-[15px] leading-snug">
+        <p><GuidePricesLink slugMake={slugMake} slugModel={slugModel} /></p>
+        <p className="mt-0.5 text-muted-foreground">{GUIDE_PRICES_COPY.linkText}</p>
+      </div>
     </section>
   );
 }

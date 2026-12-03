@@ -79,8 +79,8 @@ export function guideKm(value: number | null): string {
   return `${number(Math.round(value / 1000) * 1000)} km`;
 }
 
-/** «2 de diciembre de 2026», read as an Argentine date (not UTC midnight). */
+/** «2 de diciembre», without the year (one line at 375 px), read as an Argentine date (not UTC midnight). */
 export function guidePricesDate(asOf: string): string {
-  return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" })
+  return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" })
     .format(new Date(`${asOf}T12:00:00-03:00`));
 }

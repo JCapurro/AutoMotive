@@ -68,7 +68,10 @@ test("Guías: precios publicados detrás de guide_prices", async ({ page }, test
     await page.goto("/guias/fiat/palio");
     const block = page.getByTestId("guide-prices");
     await expect(block.getByRole("heading", { level: 2, name: "¿Cuánto piden por un Fiat Palio?" })).toBeVisible();
-    await expect(block).toContainText(/\d[\d.]* avisos publicados · actualizado el \d+ de \w+ de \d{4}/);
+    await expect(block.getByTestId("guide-prices-meta")).toHaveText(/^\d[\d.]* avisos publicados · actualizado el \d+ de \w+$/);
+    // A four-digit count and the date fit one line, at 375 px too.
+    await expect(block.getByTestId("guide-prices-meta")).toHaveText(/^1\.140 avisos/);
+    expect(await block.getByTestId("guide-prices-meta").evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.5);
     // Right after «En resumen», before the notice.
     expect(await page.evaluate(() => {
       const summary = document.querySelector('[data-testid="guide-summary"]');

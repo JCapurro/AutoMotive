@@ -58,8 +58,9 @@ describe("formatting", () => {
     expect(guideKm(0)).toBe("0 km");
     expect(guideKm(null)).toBe("—");
   });
-  it("reads as_of as an Argentine date", () => {
-    expect(guidePricesDate("2026-12-02")).toBe("2 de diciembre de 2026");
+  it("reads as_of as an Argentine date, without the year", () => {
+    expect(guidePricesDate("2026-12-02")).toBe("2 de diciembre");
+    expect(guidePricesDate("2027-01-01")).toBe("1 de enero");
   });
 });
 

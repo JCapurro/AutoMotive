@@ -4,7 +4,7 @@ import { E2E_LISTING_PREFIX } from "./env";
 /**
  * «Precios publicados» fixtures: three published guides and invented listings
  * (example.test URLs) shaped like the production aggregates of 2026-12-02.
- *   * Fiat Palio (1996–2017): 15 years qualify, so the older ones fold.
+ *   * Fiat Palio (1996–2017): 15 years qualify, so the older ones fold; 1.140 listings (a four-digit count).
  *   * Kia K3 (2025–): two years, the newest at 0 km.
  *   * Suzuki Grand Vitara (2008–2018): 12 listings, no year reaches 8: no block.
  */
@@ -20,7 +20,7 @@ type YearShape = [number, number, number, number, number, number];
 const PALIO: YearShape[] = Array.from({ length: 15 }, (_, i) => {
   const year = 2003 + i;
   const median = 3600 + 420 * i;
-  return [year, 9 + (i % 5) * 3, median, Math.round(median * 0.93), Math.round(median * 1.08), 190000 - 9000 * i];
+  return [year, 70 + (i % 5) * 3, median, Math.round(median * 0.93), Math.round(median * 1.08), 190000 - 9000 * i];
 });
 const K3: YearShape[] = [
   [2026, 21, 28500, 28000, 29000, 0],
