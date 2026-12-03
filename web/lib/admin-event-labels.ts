@@ -41,6 +41,7 @@ export const EVENT_LABEL: Record<string, string> = {
   contact_message_copied: "Copió el mensaje al vendedor",
   duplicate_link_clicked: "Abrió un aviso duplicado",
   guide_viewed: "Leyó una guía",
+  guide_prices_cta_clicked: "Tocó «Avisame» en los precios de una guía",
   phone_prompt_viewed: "Vio el pedido de celular",
   phone_prompt_dismissed: "Cerró el pedido de celular",
   phone_added: "Agregó su celular",

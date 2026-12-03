@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), client: vi.fn(), read: vi.fn(), rpc: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
+const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), client: vi.fn(), read: vi.fn(), rpc: vi.fn(), refresh: vi.fn(), revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: mocks.refresh, revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/admin", () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.client }));
 import { updateConfig, updateSource } from "@/app/admin/actions";
@@ -19,6 +19,17 @@ it("uses the session actor and one atomic RPC for config, without a separate upd
   expect(await updateConfig("existing", '{"x":2}', { x: 1 })).toEqual({ ok: true });
   expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("admin_update_setting", { p_target_type: "app_config", p_target_key: "existing", p_expected: { x: 1 }, p_value: { x: 2 }, p_actor_id: "session-admin" });
   expect(mocks.refresh).toHaveBeenCalledOnce();
+  expect(mocks.revalidatePath).not.toHaveBeenCalled();
+});
+it("saving guide_prices refreshes every guide page at once (ISR)", async () => {
+  const current = { enabled: false, min_n: 8, min_years: 2 };
+  mocks.read.mockResolvedValue({ data: { value: current }, error: null });
+  expect(await updateConfig("guide_prices", JSON.stringify({ ...current, enabled: true }), current)).toEqual({ ok: true });
+  expect(mocks.revalidatePath).toHaveBeenCalledExactlyOnceWith("/guias/[marca]/[modelo]", "page");
+  mocks.rpc.mockResolvedValue({ error: { message: "setting_conflict" } });
+  mocks.revalidatePath.mockClear();
+  await updateConfig("guide_prices", JSON.stringify(current), { ...current, enabled: true });
+  expect(mocks.revalidatePath).not.toHaveBeenCalled();
 });
 it("rejects stale config before RPC and detects a race from the locked comparison", async () => {
   expect(await updateConfig("existing", '{"x":2}', { x: 0 })).toHaveProperty("error", expect.stringMatching(/Otra persona/));

@@ -102,6 +102,24 @@ export const GUIDE_COPY = {
   whatsappIntro: "Hola, te consulto por el {name}:",
 } as const;
 
+/**
+ * «Precios publicados» (lib/guide-prices.ts): data next to the guide, not guide
+ * text. Always «precios publicados» / «piden» / «suelen pedir»; never a sale
+ * price, a valuation or anything about sellers.
+ */
+export const GUIDE_PRICES_COPY = {
+  title: "¿Cuánto piden por un {name}?",
+  meta: "{n} avisos publicados · actualizado el {date}",
+  year: "Año",
+  median: "Piden",
+  range: "La mitad pide entre",
+  km: "Km",
+  older: "Ver los años anteriores",
+  note: "Son precios publicados en Mercado Libre y otros sitios, en dólares al tipo de cambio del día. No son precios de venta, y no contamos anticipos ni cuotas.",
+  link: "Avisame cuando aparezca uno",
+  linkText: "Te decimos si está por debajo de lo que suelen pedir.",
+} as const;
+
 /** Who publishes the guides (schema.org Organization). */
 export const SITE_NAME = "Ese Auto";
 

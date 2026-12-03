@@ -5,10 +5,12 @@ import { notFound } from "next/navigation";
 import { GuideContent, GuideNotice } from "@/components/guides/guide-content";
 import { GuideCta } from "@/components/guides/guide-cta";
 import { GuideLeaders } from "@/components/guides/guide-leaders";
+import { GuidePrices } from "@/components/guides/guide-prices";
 import { GuideTracker } from "@/components/guides/guide-tracker";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { siteUrl } from "@/lib/env";
+import { guidePriceTable } from "@/lib/guide-prices-data";
 import {
   articleJsonLd,
   ctaPrompt,
@@ -97,7 +99,8 @@ export default async function GuidePage({ params }: PageProps<"/guias/[marca]/[m
   const summary = guideSummaryParts(guides);
   const sources = guides.reduce((n, g) => n + g.sources.length, 0);
   const { modified } = guideDates(guides);
-  const related = relatedGuides(await indexOrEmpty(), marca, modelo);
+  const [index, prices] = await Promise.all([indexOrEmpty(), guidePriceTable(make, model, years.from, years.to)]);
+  const related = relatedGuides(index, marca, modelo);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -136,6 +139,8 @@ export default async function GuidePage({ params }: PageProps<"/guias/[marca]/[m
               </p>
             </section>
           ) : null}
+          {/* Published prices: off with app_config.guide_prices, absent without enough data. */}
+          {prices ? <GuidePrices table={prices} name={name} slugMake={marca} slugModel={modelo} /> : null}
           <GuideNotice />
           <p className="flex items-center justify-between gap-3 rounded-md bg-muted p-3.5 text-[15px] leading-snug">
             <span>{GUIDE_COPY.ctaTopText.replace("{name}", name)}</span>
