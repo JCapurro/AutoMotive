@@ -124,20 +124,14 @@ class IngestConfig:
     price_drop_min_pct: float = 3.0
     repost_window_days: int = 60
     repost_price_tol_pct: float = 10.0
-    # The sources whose clones (listings.find_clone_of) are linked as reposts:
-    # app_config.repost.clone_sources, none until it says so.
-    clone_sources: frozenset[str] = frozenset()
 
     @classmethod
     async def load(cls) -> "IngestConfig":
         repost = await db.get_config("repost", {}) or {}
-        clones = repost.get("clone_sources")
         return cls(
             price_drop_min_pct=float(config_number("price_drop_min_pct", await db.get_config("price_drop_min_pct"))),
             repost_window_days=int(repost.get("window_days", 60)),
             repost_price_tol_pct=float(repost.get("price_tol_pct", 10)),
-            clone_sources=frozenset(s for s in clones if isinstance(s, str)) if isinstance(clones, list)
-            else frozenset(),
         )
 
 
@@ -490,9 +484,6 @@ async def _on_insert(cx, stored: dict[str, Any], row: dict[str, Any], result: In
     original = await repo.find_repost_of(
         cx, listing_id=lid, fingerprint=stored.get("fingerprint"), price_usd=stored.get("price_usd"),
         window_days=config.repost_window_days, price_tol_pct=config.repost_price_tol_pct)
-    if not original and stored["source"] in config.clone_sources:
-        # No fingerprint (no km): the same ad published again under a new ID.
-        original = await repo.find_clone_of(cx, stored, window_days=config.repost_window_days)
     if original:
         await repo.set_repost_of(cx, lid, original)
     result.new += 1
