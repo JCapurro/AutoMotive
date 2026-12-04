@@ -7,7 +7,8 @@ import socket
 from telegram import Bot
 from telegram.ext import Application
 
-from config import (CRAWL_LOOP_STALE_SECONDS, DEALER_TICK_SECONDS, EMAIL_FROM, ENRICH_TICK_SECONDS, HEARTBEAT_SECONDS, LOG_FILE, LOG_KEEP_DAYS,
+from config import (CRAWL_LOOP_RESTART_SECONDS, CRAWL_LOOP_RESTART_STAMP,
+                    CRAWL_LOOP_RESTART_WINDOW_SECONDS, CRAWL_LOOP_STALE_SECONDS, DEALER_TICK_SECONDS, EMAIL_FROM, ENRICH_TICK_SECONDS, HEARTBEAT_SECONDS, LOG_FILE, LOG_KEEP_DAYS,
                     LOW_RESULTS_TICK_SECONDS, NEAR_ZONE_TICK_SECONDS, UNMET_DEMAND_TICK_SECONDS,
                     NOTIFY_TICK_SECONDS, RESEND_API_KEY, TELEGRAM_ADMIN_CHAT_ID, TELEGRAM_ENABLED, TELEGRAM_TOKEN,
                     TRIAL_REMINDER_TICK_SECONDS, WATCHLIST_TICK_SECONDS, MATCHED_TICK_SECONDS, WEB_BASE_URL, ALERT_LINK_SECRET,
@@ -36,7 +37,8 @@ from pipeline.unmet_demand import run_unmet_demand
 from pipeline.fair_value import fair_value_loop
 from pipeline.market_stats import market_stats_loop
 from pipeline.rescore import nightly_loop
-from pipeline.scheduler import loop_stale, run_loop
+from pipeline.crawl_guard import CrawlGuard
+from pipeline.scheduler import loop_age, loop_stale, run_loop
 from pipeline.watchlist import refresh_matched, refresh_watchlist
 from collectors._browser import shutdown as browser_shutdown
 from collectors._loop import run_collector
@@ -84,6 +86,20 @@ async def beat_while_crawling(started_at) -> None:
         log.error("crawl loop hasn't come round in %d s: heartbeat withheld", CRAWL_LOOP_STALE_SECONDS)
         return
     await heartbeat.beat(started_at)
+
+
+# Checked apart from the heartbeat, which writes to the database and could
+# hang on the same silent connection as the tick.
+CRAWL_GUARD_SECONDS = 60
+
+
+def build_crawl_guard() -> CrawlGuard:
+    return CrawlGuard(CRAWL_LOOP_RESTART_SECONDS, CRAWL_LOOP_RESTART_WINDOW_SECONDS, CRAWL_LOOP_RESTART_STAMP,
+                      loop_age)
+
+
+async def guard_crawl(guard: CrawlGuard) -> None:
+    guard.check()
 
 
 def build_notifier(bot, links: Links) -> Notifier:
@@ -176,7 +192,10 @@ async def amain() -> None:
     except Exception:
         log.exception("could not clean up after the previous worker")
     provider = build_provider()
+    crawl_guard = build_crawl_guard()
     tasks = [
+        asyncio.create_task(_every("crawl_guard", CRAWL_GUARD_SECONDS,
+                                   lambda _stop: guard_crawl(crawl_guard), stop)),
         asyncio.create_task(_every("heartbeat", HEARTBEAT_SECONDS,
                                    lambda _stop: beat_while_crawling(started_at), stop)),
         asyncio.create_task(run_loop(notifier, stop, source_alerts.on_health if source_alerts else None)),
