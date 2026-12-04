@@ -70,6 +70,42 @@ class CrawlLeaseTests(IngestCase):
                           ('elsewhere:1', 'running'), (None, 'failed')])
 
 
+    async def test_a_lane_frees_only_its_own_claim_of_its_source(self):
+        await targets.claim_next('mercadolibre', runs.worker_id(), 3600)
+        self.assertEqual(await targets.release_source_claims('kavak', runs.worker_id()), 0)
+        self.assertEqual(await targets.release_source_claims('mercadolibre', 'vps:2'), 0)
+        self.assertEqual(await targets.release_source_claims('mercadolibre', runs.worker_id()), 1)
+        self.assertIsNotNone(await targets.claim_next('mercadolibre', 'vps:2', 60))
+
+    async def test_runs_left_open_by_a_live_worker_are_failed(self):
+        """A finish_run cut mid-way, or a start_run whose reply was lost:
+        closed without waiting for a restart; the runs still going are not."""
+        going = await runs.start_run('mercadolibre', self.target['id'])
+        stranded = await runs.start_run('mercadolibre', self.target['id'])
+        runs._open_runs.discard(stranded)                 # its finish_run failed
+        async with db.connection() as cx:
+            lost = (await (await cx.execute(                # its start_run's reply never came
+                "INSERT INTO collector_runs (source, target_id, worker) VALUES ('mercadolibre', %s, %s) "
+                "RETURNING id", (self.target['id'], runs.worker_id()))).fetchone())['id']
+            young = (await (await cx.execute(
+                "INSERT INTO collector_runs (source, target_id, worker) VALUES ('mercadolibre', %s, %s) "
+                "RETURNING id", (self.target['id'], runs.worker_id()))).fetchone())['id']
+            other = (await (await cx.execute(
+                "INSERT INTO collector_runs (source, target_id, worker) VALUES ('mercadolibre', %s, 'vps:2') "
+                "RETURNING id", (self.target['id'],))).fetchone())['id']
+            await cx.execute("UPDATE collector_runs SET started_at = now() - interval '1 hour' "
+                             "WHERE id = ANY(%s)", ([going, stranded, lost, other],))
+        self.assertEqual(await runs.fail_stranded_runs(), 2)
+        rows = await self.rows("SELECT id, status, error FROM collector_runs WHERE id = ANY(%s) ORDER BY id",
+                               [going, stranded, lost, young, other])
+        self.assertEqual({r['id']: r['status'] for r in rows},
+                         {going: 'running', stranded: 'failed', lost: 'failed', young: 'running',
+                          other: 'running'})
+        self.assertEqual({r['error'] for r in rows if r['status'] == 'failed'}, {runs.STRANDED_ERROR})
+        await runs.finish_run(going, ok=True)
+        self.assertNotIn(going, runs._open_runs)
+
+
 class OneLanePerSourceTests(IngestCase):
     """Two workers never crawl the same source at once (one Facebook session)."""
     SOURCES = ('mercadolibre',)

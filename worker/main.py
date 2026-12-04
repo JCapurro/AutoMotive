@@ -8,7 +8,8 @@ from telegram import Bot
 from telegram.ext import Application
 
 from config import (CRAWL_LOOP_RESTART_SECONDS, CRAWL_LOOP_RESTART_STAMP,
-                    CRAWL_LOOP_RESTART_WINDOW_SECONDS, CRAWL_LOOP_STALE_SECONDS, DEALER_TICK_SECONDS, EMAIL_FROM, ENRICH_TICK_SECONDS, HEARTBEAT_SECONDS, LOG_FILE, LOG_KEEP_DAYS,
+                    CRAWL_LOOP_RESTART_WINDOW_SECONDS, CRAWL_LOOP_STALE_SECONDS, DB_REPLY_DEADLINE_SECONDS,
+                    DEALER_TICK_SECONDS, EMAIL_FROM, ENRICH_TICK_SECONDS, HEARTBEAT_SECONDS, LOG_FILE, LOG_KEEP_DAYS,
                     GUIDE_PRICES_REFRESH_TICK_SECONDS, LOW_RESULTS_TICK_SECONDS, NEAR_ZONE_TICK_SECONDS, UNMET_DEMAND_TICK_SECONDS,
                     NOTIFY_TICK_SECONDS, RESEND_API_KEY, TELEGRAM_ADMIN_CHAT_ID, TELEGRAM_ENABLED, TELEGRAM_TOKEN,
                     TRIAL_REMINDER_TICK_SECONDS, WATCHLIST_TICK_SECONDS, MATCHED_TICK_SECONDS, WEB_BASE_URL, ALERT_LINK_SECRET,
@@ -26,7 +27,7 @@ from notifications.service import Notifier
 from notifications.lifecycle import run_lifecycle_emails
 from notifications.product_feedback import run_product_feedback
 from db.repos import targets as targets_repo
-from db.repos.runs import dead_workers, fail_orphan_runs
+from db.repos.runs import dead_workers, fail_orphan_runs, fail_stranded_runs
 from pipeline import heartbeat
 from pipeline.dealers import run_dealers
 from pipeline.enrich import enrich_pass
@@ -89,6 +90,16 @@ async def beat_while_crawling(started_at) -> None:
     await heartbeat.beat(started_at)
 
 
+# How often the crawl runs this worker left open while alive are closed
+# (runs.fail_stranded_runs: a connection cut mid-run, db/pool.py).
+STRANDED_RUNS_SECONDS = 600
+
+
+async def close_stranded_runs() -> None:
+    if n := await fail_stranded_runs():
+        log.warning("%d crawl runs left open by a lost database connection marked failed", n)
+
+
 # Checked apart from the heartbeat, which writes to the database and could
 # hang on the same silent connection as the tick.
 CRAWL_GUARD_SECONDS = 60
@@ -143,7 +154,8 @@ async def amain() -> None:
     if TELEGRAM_ENABLED and not TELEGRAM_TOKEN:
         raise SystemExit("TELEGRAM_TOKEN no está seteado en .env")
 
-    await db.open_pool()
+    await db.open_pool(reply_deadline=DB_REPLY_DEADLINE_SECONDS)
+    log.info("database reply deadline: %s", f"{DB_REPLY_DEADLINE_SECONDS:g} s" if DB_REPLY_DEADLINE_SECONDS else "off")
 
     links = Links(WEB_BASE_URL, ALERT_LINK_SECRET)
     app = Application.builder().token(TELEGRAM_TOKEN).build() if TELEGRAM_ENABLED else None
@@ -200,6 +212,8 @@ async def amain() -> None:
         asyncio.create_task(_every("heartbeat", HEARTBEAT_SECONDS,
                                    lambda _stop: beat_while_crawling(started_at), stop)),
         asyncio.create_task(run_loop(notifier, stop, source_alerts.on_health if source_alerts else None)),
+        asyncio.create_task(_every("stranded_runs", STRANDED_RUNS_SECONDS,
+                                   lambda _stop: close_stranded_runs(), stop)),
         asyncio.create_task(_every("enrichment", ENRICH_TICK_SECONDS,
                                    notifying(enrich_pass, notifier), stop)),
         asyncio.create_task(_every("watchlist", WATCHLIST_TICK_SECONDS,

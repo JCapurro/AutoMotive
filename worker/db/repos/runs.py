@@ -15,6 +15,13 @@ log = logging.getLogger("runs")
 _MAX_ERROR = 4_000
 # The error of a run a dead or restarted worker left 'running' (fail_orphan_runs).
 ORPHAN_ERROR = "worker restarted mid-run"
+# The error of a run this worker left 'running' while alive (fail_stranded_runs).
+STRANDED_ERROR = "run left open: the database connection was lost mid-run"
+# A run younger than this is never stranded: its start_run may still be on its way back.
+STRANDED_MIN_AGE_SECONDS = 600
+
+# The runs this process started and hasn't finished (start_run, finish_run).
+_open_runs: set[int] = set()
 
 
 def worker_id() -> str:
@@ -51,6 +58,7 @@ async def start_run(source: str, target_id: int | None) -> int:
         row = await (await cx.execute(
             "INSERT INTO collector_runs (source, target_id, worker) VALUES (%s, %s, %s) RETURNING id",
             (source, target_id, worker_id()))).fetchone()
+    _open_runs.add(row["id"])
     return row["id"]
 
 
@@ -68,7 +76,9 @@ class SourceHealth:
 async def finish_run(run_id: int, *, ok: bool, found: int | None = None, new: int | None = None,
                      updated: int | None = None, error: str | None = None) -> SourceHealth | None:
     """Close a run and keep the source's health counters in step. Returns the
-    source's streak (None for an unknown run)."""
+    source's streak (None for an unknown run). The run is no longer this
+    process's even if this fails (fail_stranded_runs then closes it)."""
+    _open_runs.discard(run_id)
     async with connection() as cx:
         row = await (await cx.execute(
             "UPDATE collector_runs SET finished_at = now(), status = %s, found = %s, new = %s, "
@@ -112,6 +122,21 @@ async def fail_orphan_runs(started_before: datetime) -> int:
             "  error = %s WHERE status = 'running' "
             "  AND (worker = ANY(%s) OR (worker IS NULL AND started_at < %s))",
             (ORPHAN_ERROR, dead, started_before))
+        return cur.rowcount
+
+
+async def fail_stranded_runs() -> int:
+    """Close the runs this worker left 'running' and no longer runs: a
+    finish_run that failed, or a start_run whose reply was lost after the
+    insert (a database connection cut mid-run, db/pool.py). Like
+    fail_orphan_runs, without waiting for a restart; the source's failure
+    streak is left alone. Returns how many."""
+    async with connection() as cx:
+        cur = await cx.execute(
+            "UPDATE collector_runs SET status = 'failed', finished_at = now(), error = %s "
+            "WHERE status = 'running' AND worker = %s AND NOT (id = ANY(%s)) "
+            "  AND started_at < now() - make_interval(secs => %s)",
+            (STRANDED_ERROR, worker_id(), sorted(_open_runs), STRANDED_MIN_AGE_SECONDS))
         return cur.rowcount
 
 

@@ -160,6 +160,13 @@ GEOCODING_USER_AGENT = os.getenv(
 # transaction pooler (port 6543) prepared statements are disabled.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_POOL_MAX_SIZE = int(os.getenv("DB_POOL_MAX_SIZE", "5"))
+# The worker service's connections give up on a database reply after this
+# many seconds without receiving anything (db/pool.py, DeadlineConnection;
+# 2026-12-03 a lost reply held the crawl loop 77 minutes). Production's
+# statement_timeout is 120 s, so no statement of the worker is silent that
+# long; never under 150 s. 0 turns it off. The tools (tools/*) don't use it.
+_reply_deadline = float(os.getenv("DB_REPLY_DEADLINE_SECONDS", "300"))
+DB_REPLY_DEADLINE_SECONDS = 0.0 if _reply_deadline <= 0 else max(150.0, _reply_deadline)
 
 FB_STORAGE_STATE = str(ROOT / os.getenv("FB_STORAGE_STATE", "fb_state.json"))
 _instagram_state = os.getenv("INSTAGRAM_STORAGE_STATE", "").strip()

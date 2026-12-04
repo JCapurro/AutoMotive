@@ -853,7 +853,13 @@ async def _drain(source: str, on_batch: BatchHandler | None, jitter_seconds: flo
     source. Returns how many it crawled."""
     done = 0
     while (stop is None or not stop.is_set()) and not breaker.paused(source):
-        target = await targets_repo.claim_next(source, runs.worker_id(), LEASE_SECONDS)
+        try:
+            target = await targets_repo.claim_next(source, runs.worker_id(), LEASE_SECONDS)
+        except Exception:
+            # Its claim may have gone through without the reply reaching us:
+            # held, it would keep the source waiting out the lease.
+            await _free_claims(source)
+            raise
         if target is None:
             break
         if done and jitter_seconds > 0:
@@ -868,9 +874,18 @@ async def _drain(source: str, on_batch: BatchHandler | None, jitter_seconds: flo
             try:
                 await targets_repo.finish_target(target["id"], ok=False, retry_seconds=retry_seconds(target))
             except Exception:
-                log.exception("target=%s keeps its claim until the lease ends", target["id"])
+                log.exception("target=%s: could not reschedule it", target["id"])
+                await _free_claims(source)
         done += 1
     return done
+
+
+async def _free_claims(source: str) -> None:
+    """Free this lane's claim after a database error (targets.release_source_claims)."""
+    try:
+        await targets_repo.release_source_claims(source, runs.worker_id())
+    except Exception:
+        log.exception("%s: this worker's claim stays until the lease ends", source)
 
 
 def _due_sources(due: list[dict[str, Any]]) -> list[str]:

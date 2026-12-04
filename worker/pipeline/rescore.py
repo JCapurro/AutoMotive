@@ -52,6 +52,8 @@ log = logging.getLogger("rescore")
 
 # America/Argentina/Buenos_Aires (no DST since 2009).
 _AR = timezone(timedelta(hours=-3))
+# How long a loop waits to read its config again after a database error.
+CONFIG_RETRY_SECONDS = 60
 
 
 async def rescore(queue: list[dict[str, Any]], scorer: Scorer | None = None) -> int:
@@ -151,7 +153,16 @@ async def nightly_loop(stop: asyncio.Event) -> None:
         await log_error("rescore", "outdated", traceback.format_exc())
     while not stop.is_set():
         # rescore_config keeps hour a valid HH:MM: next_slot is outside the try below.
-        cfg = rescore_config(await db.get_config("rescore"))
+        try:
+            cfg = rescore_config(await db.get_config("rescore"))
+        except Exception:
+            # A database error must not end the loop: the re-score would stop for good.
+            await log_error("rescore", "config", traceback.format_exc())
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=CONFIG_RETRY_SECONDS)
+                return
+            except asyncio.TimeoutError:
+                continue
         wait, is_anchor = next_slot(cfg["hour"], cfg["every_hours"], datetime.now(_AR))
         try:
             await asyncio.wait_for(stop.wait(), timeout=wait)

@@ -292,6 +292,18 @@ async def release_claims(workers: Iterable[str]) -> int:
         return cur.rowcount
 
 
+async def release_source_claims(source: str, worker: str) -> int:
+    """Free what `worker` holds of `source`: a lane whose claim_next or
+    finish_target failed mid-way, which may have claimed without hearing back
+    (a lost reply, db/pool.py). Only that lane claims for its worker and
+    source (pipeline/crawl.py), so nothing it is running is freed. Returns how many."""
+    async with connection() as cx:
+        cur = await cx.execute(
+            "UPDATE crawl_targets SET claimed_by = NULL, claimed_until = NULL "
+            "WHERE source = %s AND claimed_by = %s", (source, worker))
+        return cur.rowcount
+
+
 async def set_prefilter_rejected(target_id: int, external_ids: Iterable[str]) -> None:
     """A Facebook target by model's date memory: the ads dated out of the
     window ("id") or whose page had no date ("id@epoch#n"),

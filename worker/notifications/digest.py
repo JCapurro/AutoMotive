@@ -36,6 +36,8 @@ log = logging.getLogger("digest")
 SECTION = {"new_match": "matches", "opportunity": "matches", "price_drop": "price_drops",
            "listing_gone": "gone"}
 WINDOW = timedelta(hours=24)
+# How long a loop waits to read its config again after a database error.
+CONFIG_RETRY_SECONDS = 60
 
 
 def build_items(pending: list[dict[str, Any]], top: list[dict[str, Any]], top_n: int) -> list[dict[str, Any]]:
@@ -128,7 +130,16 @@ async def digest_loop(notifier: Notifier, stop: asyncio.Event) -> None:
     already passed, catch up (a digest that was already sent is not repeated)."""
     first = True
     while not stop.is_set():
-        hour = str(await db.get_config("digest_hour", "20:00"))
+        try:
+            hour = str(await db.get_config("digest_hour", "20:00"))
+        except Exception:
+            # A database error must not end the loop: the digest would stop for good.
+            await log_error("digest", "config", traceback.format_exc())
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=CONFIG_RETRY_SECONDS)
+                return
+            except asyncio.TimeoutError:
+                continue
         now = datetime.now(AR)
         hh, mm = (int(x) for x in hour.split(":"))
         if not (first and now >= now.replace(hour=hh, minute=mm, second=0, microsecond=0)):
