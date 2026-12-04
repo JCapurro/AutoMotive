@@ -58,6 +58,19 @@ registra `no self-restart` y sigue sin latir, así este chequeo sigue avisando.
 Caso que lo motivó: el 03/12 una consulta de la vuelta esperó 77 minutos una
 respuesta de la base que no llegó.
 
+Ese reinicio es el respaldo. Lo primero es el límite de silencio de las
+conexiones del worker (`worker/db/pool.py`, `DB_REPLY_DEADLINE_SECONDS`, 300 s;
+`0` lo apaga, nunca menos de 150): si una operación pasa ese tiempo sin recibir
+nada de la base, se cierra esa conexión y la operación falla como una caída de
+red. El bucle que la hizo (crawl, carriles, alertas, mails, recálculos) sigue con
+su manejo de errores y el pool abre otra conexión; el proceso no se reinicia.
+Cada corte deja una línea `ERROR db.pool: database reply deadline: nothing
+received in 300 s, connection closed` en `worker.log`, para contarlos con
+`grep -c "database reply deadline" worker.log.*`. Lo que quedó a medias se
+libera solo: el carril suelta su búsqueda tomada y las corridas que quedaron
+abiertas se cierran como `failed` cada 10 minutos. Solo lo usa el servicio: las
+herramientas de `worker/tools` tienen consultas de hasta 300 s y no lo activan.
+
 ## Cuota de emails (Resend)
 
 El plan gratis de Resend permite 100 emails por día y 3.000 por mes. Pasado el
