@@ -193,6 +193,12 @@ LOW_RESULTS_TICK_SECONDS = int(os.getenv("LOW_RESULTS_TICK_SECONDS", "3600"))
 NEAR_ZONE_TICK_SECONDS = int(os.getenv("NEAR_ZONE_TICK_SECONDS", "900"))
 # Demanda insatisfecha (pipeline/unmet_demand.py): looks every tick, works once a day; app_config.unmet_demand rules the rest.
 UNMET_DEMAND_TICK_SECONDS = int(os.getenv("UNMET_DEMAND_TICK_SECONDS", "900"))
+# Precios de las guías (pipeline/guide_prices.py): once a day after this hour (Argentina; empty = off).
+GUIDE_PRICES_REFRESH_HOUR = os.getenv("GUIDE_PRICES_REFRESH_HOUR", "07:00").strip()
+GUIDE_PRICES_REFRESH_TICK_SECONDS = int(os.getenv("GUIDE_PRICES_REFRESH_TICK_SECONDS", "900"))
+# Between one guide and the next, and before asking again for the ones not yet current.
+GUIDE_PRICES_REFRESH_PAUSE_SECONDS = float(os.getenv("GUIDE_PRICES_REFRESH_PAUSE_SECONDS", "5"))
+GUIDE_PRICES_REFRESH_WAIT_SECONDS = float(os.getenv("GUIDE_PRICES_REFRESH_WAIT_SECONDS", "30"))
 # The color pass (pipeline/color_vision.py): new matches without a color, within app_config.color_vision.
 COLOR_VISION_TICK_SECONDS = int(os.getenv("COLOR_VISION_TICK_SECONDS", "900"))
 # The description read pass (pipeline/description_reads.py): the AI's reading of what the searches show, within app_config.description_facts.llm_daily_cap.
