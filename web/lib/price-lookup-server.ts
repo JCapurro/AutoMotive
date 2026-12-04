@@ -33,6 +33,26 @@ export async function logLookupEvent(name: string, props: Record<string, Json>):
   if (error) console.error(`${name}:`, error.message);
 }
 
+/**
+ * The car someone asked about, for demand (what buyers look at, for agencies):
+ * one `price_lookup_car` event per answer, by link or typed by hand. Anonymous.
+ */
+export async function logLookupCar(car: {
+  how: "link" | "manual";
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  km: number | null;
+  price: number | null;
+  currency: string | null;
+  price_usd: number | null;
+  enough: boolean;
+  listing_id?: number;
+  source?: string;
+}): Promise<void> {
+  await logLookupEvent("price_lookup_car", car);
+}
+
 /** The listing of a pasted link in the base, of an enabled source. */
 export async function findListing(link: Extract<PastedLink, { kind: "mercadolibre" | "source" }>): Promise<number | null> {
   const tries = link.kind === "mercadolibre"
@@ -60,7 +80,13 @@ export async function listingHref(id: number): Promise<string | null> {
   const read = data as Omit<PriceCheckData, "throttled"> | null;
   if (!read) return null;
   const { listing, comparables } = read;
-  if (listing.status === "active" && (comparables?.n ?? 0) < cfg.minComparables) {
+  const enough = (comparables?.n ?? 0) >= cfg.minComparables;
+  await logLookupCar({
+    how: "link", listing_id: id, source: listing.source,
+    make: listing.make, model: listing.model, year: listing.year, km: listing.mileage_km,
+    price: listing.price, currency: listing.currency, price_usd: listing.price_usd, enough,
+  });
+  if (listing.status === "active" && !enough) {
     await logLookupEvent("price_check_no_reference", {
       how: "link", listing_id: id, make: listing.make, model: listing.model, year: listing.year,
     });

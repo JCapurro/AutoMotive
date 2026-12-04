@@ -102,6 +102,10 @@ test("un aviso que tenemos lleva a su página", async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`/precio/${ids.target}-`));
     await expect(page.getByTestId("price-gap-line")).toBeVisible();
     await capture(page, "02-aviso-encontrado");
+    await expect.poll(async () => (await query(
+      `select 1 from public.events where name = 'price_lookup_car' and props->>'how' = 'link'
+        and (props->>'listing_id')::bigint = $1 and props->>'source' = 'kavak' and props->>'model' is not null`,
+      [ids.target])).length).toBeGreaterThan(0);
   } finally {
     await query(`update public.listings set source = 'mercadolibre', url = $2 where id = $1`, [ids.target, `https://example.test/${listing.external_id}`]);
   }
@@ -256,6 +260,10 @@ test("modelo con pocos parecidos: lo dice, ofrece la búsqueda y anota la demand
   await capture(page, "26-pocos-parecidos");
   await expect.poll(async () => (await query(
     `select 1 from public.events where name = 'price_check_no_reference' and props->>'model' = 'Niva'`)).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await query(
+    `select 1 from public.events where name = 'price_lookup_car' and user_id is null and props->>'how' = 'manual'
+      and props->>'model' = 'Niva' and props->>'year' = '1995' and props->>'km' = '150000'
+      and props->>'price_usd' = '5000' and props->>'enough' = 'false'`)).length).toBeGreaterThan(0);
 });
 
 test("/admin/config muestra el interruptor", async ({ page }) => {
