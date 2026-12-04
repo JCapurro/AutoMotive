@@ -90,6 +90,9 @@ class FakeRepo:
         self.queue_kw = kw
         return self.rows
 
+    async def photo_images_used(self):
+        return self.used
+
     async def reserve_photo_run(self, listing_id, images, daily_cap):
         if self.used + images > daily_cap:
             return None
@@ -214,6 +217,13 @@ class PassTests(unittest.TestCase):
         _, fake, requests, _, _ = run_pass(rows, ok, {"photo_hash": {"daily_image_cap": 7}})
         self.assertEqual(len(requests), 6)
         self.assertEqual(sorted(fake.saved), [1, 2])
+
+    def test_a_spent_daily_cap_never_builds_the_queue(self):
+        for cap, used, built in ((600, 541, False), (600, 540, True), (7, 7, False), (0, 0, False)):
+            with self.subTest(cap=cap, used=used), \
+                    patch.object(FakeRepo, "photo_images_used", AsyncMock(return_value=used)):
+                _, fake, _, _, _ = run_pass([], ok, {"photo_hash": {"daily_image_cap": cap}})
+                self.assertEqual(hasattr(fake, "queue_kw"), built)
 
     def test_skip_sources_and_unsafe_urls_are_never_downloaded(self):
         rows = [queue_row(id=1, source="facebook"),

@@ -14,7 +14,8 @@ db/repos/duplicates.photo_hash_queue get a perceptual hash
 A listing is hashed again only when its first N URLs change (attempts back to
 0) or when a photo failed and attempts < max_attempts: never an endless retry.
 Every download reserves its images in photo_hash_runs first (rolling 24 h,
-daily_image_cap; a reservation counts even if it fails). Downloads: public
+daily_image_cap; a reservation counts even if it fails). With less than
+MIN_IMAGES_LEFT of it left the queue is not even built. Downloads: public
 https URLs already stored, no cookies, at most max_bytes (Content-Length and
 streamed), only image/*, one image per host every per_host_interval_seconds,
 never a source in skip_sources (Facebook and Instagram by default: facebook,
@@ -56,6 +57,9 @@ log = logging.getLogger("photo_hash")
 
 VERSION = 1
 QUEUE_LIMIT = 200
+# Building the queue costs about a minute of database reads: not worth it for
+# less than this many images left of the daily cap.
+MIN_IMAGES_LEFT = 60
 MAX_REDIRECTS = 3
 # Facebook and Instagram images (signed URLs, terms of use: spec question 6).
 BLOCKED_HOSTS = ("fbcdn.net", "facebook.com", "fbsbx.com", "cdninstagram.com", "instagram.com")
@@ -237,6 +241,9 @@ async def photo_hash_pass(stop: asyncio.Event | None = None, *, client: httpx.As
             return done
         if not photo_hash.available():
             await _report_missing_pillow()
+            return done
+        cap = int(ph["daily_image_cap"])
+        if cap - await repo.photo_images_used() < max(1, min(cap, MIN_IMAGES_LEFT)):
             return done
         queue = await repo.photo_hash_queue(limit=QUEUE_LIMIT, skip_sources=ph["skip_sources"],
                                             km_tol_pct=cfg["cross_source"]["km_tol_pct"],
