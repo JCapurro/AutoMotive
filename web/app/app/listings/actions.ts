@@ -71,10 +71,10 @@ export async function markSeen(listingId: number, notificationId: number | null,
   });
 }
 
-/** «Mandar por WhatsApp» (app_config.price_check.share): listing_shared, with how it left. */
-export async function logListingShared(listingId: number, how: "share_sheet" | "whatsapp"): Promise<void> {
+/** «Mandar por WhatsApp» (app_config.price_check.share): listing_shared; how is "whatsapp" (the button no longer opens the share menu). */
+export async function logListingShared(listingId: number, how: "whatsapp"): Promise<void> {
   const user = await requireUser();
-  if (!Number.isSafeInteger(listingId) || listingId <= 0 || (how !== "share_sheet" && how !== "whatsapp")) return;
+  if (!Number.isSafeInteger(listingId) || listingId <= 0 || how !== "whatsapp") return;
   await track(await createClient(), user.id, "listing_shared", { listing_id: listingId, how });
 }
 

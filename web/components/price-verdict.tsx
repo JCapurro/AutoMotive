@@ -52,7 +52,9 @@ export function PriceVerdict({
         <p className="mt-3 rounded-lg bg-muted p-4 text-[15px]">
           {listing.price_partial
             ? "El precio publicado parece un anticipo o una cuota, así que no lo comparamos con otros autos."
-            : !usd
+            : listing.price == null
+              ? "Este aviso no publica el precio, así que no lo comparamos con otros autos."
+              : !usd
               ? "Todavía no pudimos pasar el precio publicado a dólares para compararlo."
               : !refs?.n
                 ? "Todavía no encontramos autos parecidos para comparar el precio."

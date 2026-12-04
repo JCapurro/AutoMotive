@@ -42,7 +42,7 @@ export function ListingActions({ listingId, status, saved, outboundHref, share =
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t bg-background/95 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-6 lg:static lg:grid lg:grid-cols-2 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
       {outboundHref ? (
-        <Button asChild size="lg" className="h-11 flex-1 text-[15px] max-lg:order-last lg:col-span-2">
+        <Button asChild size="lg" className="h-11 flex-1 text-[15px] max-lg:order-last max-[359px]:px-1 max-[359px]:[&_svg]:hidden lg:col-span-2">
           <a href={outboundHref} target="_blank" rel="noopener noreferrer">Ver publicación <ExternalLink aria-hidden /></a>
         </Button>
       ) : null}
@@ -83,32 +83,28 @@ export function ListingActions({ listingId, status, saved, outboundHref, share =
 }
 
 /**
- * «Mandar por WhatsApp»: the phone's share menu when there is one, else a
- * wa.me link with one line and the public page (docs/PLAN_ESTA_BIEN_DE_PRECIO.md).
- * listing_shared says which one (a cancelled share menu counts nothing).
+ * «Mandar por WhatsApp»: a wa.me link with one line and the public page
+ * (docs/PLAN_ESTA_BIEN_DE_PRECIO.md), on the phone too: the button says
+ * WhatsApp, so it opens WhatsApp and not the share menu. The phone's bar has
+ * no room for the whole label next to «Ver publicación»: «WhatsApp» under the icon.
  */
 function ShareButton({ listingId, share }: { listingId: number; share: { url: string; text: string } }) {
-  const record = (how: "share_sheet" | "whatsapp") => {
-    analyticsEvent("share", { method: how, item_id: String(listingId), content_type: "listing" });
-    void logListingShared(listingId, how).catch(() => undefined);
-  };
   return (
-    <Button asChild variant="outline" size="lg" className="h-11 max-md:w-11 max-md:px-0 lg:col-span-2">
+    <Button asChild variant="outline" size="lg" className="h-11 max-md:w-14 max-md:flex-col max-md:gap-0.5 max-md:px-0 lg:col-span-2">
       <a
         href={whatsappHref(share.text)}
         target="_blank"
         rel="noopener noreferrer"
         data-testid="listing-share"
-        onClick={(event) => {
-          if (typeof navigator.share !== "function") {
-            record("whatsapp");
-            return;
-          }
-          event.preventDefault();
-          navigator.share({ text: share.text }).then(() => record("share_sheet"), () => undefined);
+        aria-label={PRICE_CHECK_COPY.shareButton}
+        onClick={() => {
+          analyticsEvent("share", { method: "whatsapp", item_id: String(listingId), content_type: "listing" });
+          void logListingShared(listingId, "whatsapp").catch(() => undefined);
         }}
       >
-        <Send aria-hidden /> <span className="max-md:sr-only">{PRICE_CHECK_COPY.shareButton}</span>
+        <Send aria-hidden />
+        <span className="text-[11px] leading-none md:hidden">WhatsApp</span>
+        <span className="max-md:hidden">{PRICE_CHECK_COPY.shareButton}</span>
       </a>
     </Button>
   );

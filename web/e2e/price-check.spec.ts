@@ -23,7 +23,7 @@ function code(id: number): string {
 }
 
 let original: unknown = null;
-let ids: { target: number; gone: number; down: number; far: number };
+let ids: { target: number; gone: number; down: number; far: number; noPrice: number };
 const run = Date.now().toString(36);
 
 /** reads_per_ip_minute 0 (no cap) unless a test sets it: every test here loads pages from the same IP. */
@@ -120,6 +120,13 @@ test("anticipo: lo dice y no compara", async ({ page }) => {
   await expect(page.locator("#landing-search").getByLabel("¿Qué auto buscás?")).toHaveValue("Busco un Ford Fiesta 2016 a 2018");
 });
 
+test("sin precio: lo dice y no compara", async ({ page }) => {
+  await setSwitch({ enabled: true, share: false });
+  await page.goto(`/precio/${code(ids.noPrice)}`);
+  await expect(page.getByTestId("price-analysis")).toContainText("Este aviso no publica el precio");
+  await expect(page.getByTestId("price-gap-line")).toHaveCount(0);
+});
+
 test("referencia dudosa: más allá de max_gap_pct no compara", async ({ page }) => {
   await setSwitch({ enabled: true, share: false });
   await page.goto(`/precio/${code(ids.far)}`);
@@ -152,6 +159,10 @@ test("la ficha suma «Mandar por WhatsApp» solo con share", async ({ page }) =>
   await page.goto(`/app/listings/${ids.target}`);
   const share = page.getByTestId("listing-share");
   await expect(share).toBeVisible();
+  await expect(share).toContainText("WhatsApp", { useInnerText: true });
+  // The phone's fixed bar still fits the screen with the label.
+  const view = await page.getByRole("link", { name: "Ver publicación" }).boundingBox();
+  expect(view!.x + view!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   const href = decodeURIComponent((await share.getAttribute("href")) ?? "");
   expect(href).toContain("https://wa.me/?text=Ford Fiesta Titanium 2017, USD 10.300. Mirá cómo está de precio: ");
   expect(href).toContain(`/precio/${code(ids.target)}`);
