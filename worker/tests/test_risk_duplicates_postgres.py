@@ -7,6 +7,8 @@ the new flags; the photo budget is atomic. Run with
 """
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from psycopg.types.json import Jsonb
 
@@ -246,6 +248,20 @@ class PhotoBudgetTests(DuplicatesCase):
         rows = await self.queue()
         self.assertEqual([r["id"] for r in rows], [a, b, c], "matched, data candidate, photo candidate")
         self.assertNotIn(far, [r["id"] for r in rows])
+
+    async def test_later_tiers_only_fill_the_room_left(self):
+        a = await self.listing()
+        b = await self.listing("rosariogarage", mileage_km=91_000)
+        c = await self.listing("v6", mileage_km=150_000)
+        await self.alert()
+        async with db.connection() as cx:
+            await cx.execute("DELETE FROM matches WHERE listing_id <> %s", (a,))
+        self.assertEqual([r["id"] for r in await self.queue(limit=2)], [a, b])
+        # A finished base listing still brings its candidates.
+        await repo.save_photo_hashes(a, {"v": 1, "urls": ["u"], "hashes": [H1], "attempts": 1})
+        self.assertEqual([r["id"] for r in await self.queue()], [b, c])
+        with patch.object(repo, "PHOTO_CANDIDATE_BASES", 0):
+            self.assertEqual([r["id"] for r in await self.queue()], [b])
 
     async def test_a_much_cheaper_copy_brings_the_original_into_the_queue(self):
         # Copied photos come with another price and year: the original is outside the data tolerances.

@@ -149,6 +149,65 @@ _NEEDS_HASH = """
 """
 
 
+# Tier 2 sorts every listing of a model once per base listing, so only this many
+# base listings (the newest) pull look-alikes: with all ~15,000 of them it read
+# ~35 million rows and never finished within statement_timeout.
+PHOTO_CANDIDATE_BASES = 500
+
+# Tier 0, all of it: which ones still need work is a column, because tiers 1
+# and 2 start from the finished ones too.
+_BASE = """,
+    base AS (
+      SELECT l.id, l.first_seen_at, l.images, l.attributes -> '_photo_hashes' AS ph
+        FROM listings l
+       WHERE l.status = 'active' AND jsonb_array_length(l.images) > 0
+         AND l.last_seen_at >= now() - make_interval(days => %(days)s)
+         AND NOT (l.source = ANY(%(skip)s))
+         AND (l.price_partial OR EXISTS (
+               SELECT 1 FROM matches m JOIN live ON live.id = m.search_profile_id WHERE m.listing_id = l.id)))
+    SELECT l.id, """ + _NEEDS_HASH + """ AS needs
+      FROM base l
+     ORDER BY l.first_seen_at DESC, l.id
+"""
+
+_BASE_ROWS = """
+    WITH base AS (
+      SELECT l.id, l.source, lower(l.make) AS make, lower(l.model) AS model, l.year, l.mileage_km, l.price_usd
+        FROM listings l WHERE l.id = ANY(%(base)s))"""
+
+_DATA_CANDIDATES = _BASE_ROWS + """
+    SELECT o.id FROM base b JOIN listings o
+      ON lower(o.make) = b.make AND lower(o.model) = b.model AND o.year = b.year
+     AND o.source <> b.source AND o.status = 'active' AND jsonb_array_length(o.images) > 0
+     AND NOT (o.source = ANY(%(skip)s))
+     AND o.mileage_km IS NOT NULL AND b.mileage_km IS NOT NULL
+     AND abs(o.mileage_km - b.mileage_km) <= %(km)s / 100.0 * greatest(o.mileage_km, b.mileage_km)
+     AND o.price_usd > 0 AND b.price_usd > 0
+     AND abs(o.price_usd - b.price_usd) <= %(price)s / 100.0 * greatest(o.price_usd, b.price_usd)
+"""
+
+_PHOTO_CANDIDATES = _BASE_ROWS + """
+    SELECT c.id FROM base b CROSS JOIN LATERAL (
+      SELECT o.id FROM listings o
+       WHERE lower(o.make) = b.make AND lower(o.model) = b.model AND o.id <> b.id
+         AND o.status = 'active' AND jsonb_array_length(o.images) > 0
+         AND o.last_seen_at >= now() - make_interval(days => %(days)s)
+         AND NOT (o.source = ANY(%(skip)s))
+         AND (o.year IS NULL OR b.year IS NULL OR abs(o.year - b.year) <= 1)
+       ORDER BY (o.source = b.source), abs(coalesce(o.year, b.year, 0) - coalesce(b.year, 0)),
+                abs(coalesce(o.mileage_km, 0) - coalesce(b.mileage_km, 0)), o.id
+       LIMIT %(per)s) c
+"""
+
+
+def _pick(candidates: str) -> str:
+    """The candidates that still need work and are not already queued, newest first."""
+    return ("SELECT l.id FROM listings l "
+            " CROSS JOIN LATERAL (SELECT l.attributes -> '_photo_hashes' AS ph) x "
+            " WHERE l.id IN (" + candidates + ") AND NOT (l.id = ANY(%(queued)s)) AND " + _NEEDS_HASH +
+            " ORDER BY l.first_seen_at DESC, l.id LIMIT %(room)s")
+
+
 async def photo_hash_queue(*, limit: int, skip_sources: list[str], max_age_days: int = 30,
                            km_tol_pct: float, price_tol_pct: float, version: int,
                            max_attempts: int) -> list[dict[str, Any]]:
@@ -156,57 +215,43 @@ async def photo_hash_queue(*, limit: int, skip_sources: list[str], max_age_days:
     in SQL so that finished ones never fill the page): the ones with a live
     match or a partial price, then their data candidates in another source
     (same make, model and year, km and price in tolerance), then up to
-    PHOTO_CANDIDATES other listings of their model each: without the other side
-    hashed there is no pair. Newest first within each tier.
+    PHOTO_CANDIDATES other listings of their model each (of the newest
+    PHOTO_CANDIDATE_BASES): without the other side hashed there is no pair.
+    Newest first within each tier. A tier is only queried when the ones before
+    it leave room.
     pipeline/photo_hash.needs_hash has the final word. 'directo' is always
     skipped (a dealer's stock never forms duplicate pairs)."""
-    skip_sources = list({*skip_sources, DEALER_SOURCE})
+    params: dict[str, Any] = {
+        "days": max_age_days, "skip": list({*skip_sources, DEALER_SOURCE}), "km": km_tol_pct,
+        "price": price_tol_pct, "per": PHOTO_CANDIDATES, "version": str(version), "max_attempts": max_attempts}
     async with connection() as cx:
+        base = await (await cx.execute(LIVE_SEARCHES.rstrip() + _BASE, params)).fetchall()
+        queued = [r["id"] for r in base if r["needs"]][:limit]
+        base_ids = [r["id"] for r in base]
+        for sql, ids in ((_DATA_CANDIDATES, base_ids), (_PHOTO_CANDIDATES, base_ids[:PHOTO_CANDIDATE_BASES])):
+            if len(queued) >= limit or not ids:
+                continue
+            rows = await (await cx.execute(
+                _pick(sql), {**params, "base": ids, "queued": queued, "room": limit - len(queued)})).fetchall()
+            queued += [r["id"] for r in rows]
         return await (await cx.execute(
-            LIVE_SEARCHES + """,
-            base AS (
-              SELECT l.id, l.source, lower(l.make) AS make, lower(l.model) AS model, l.year, l.mileage_km,
-                     l.price_usd
-                FROM listings l
-               WHERE l.status = 'active' AND jsonb_array_length(l.images) > 0
-                 AND l.last_seen_at >= now() - make_interval(days => %(days)s)
-                 AND NOT (l.source = ANY(%(skip)s))
-                 AND (l.price_partial OR EXISTS (
-                       SELECT 1 FROM matches m JOIN live ON live.id = m.search_profile_id WHERE m.listing_id = l.id))),
-            cand AS (
-              SELECT o.id FROM base b JOIN listings o
-                ON lower(o.make) = b.make AND lower(o.model) = b.model AND o.year = b.year
-               AND o.source <> b.source AND o.status = 'active' AND jsonb_array_length(o.images) > 0
-               AND NOT (o.source = ANY(%(skip)s))
-               AND o.mileage_km IS NOT NULL AND b.mileage_km IS NOT NULL
-               AND abs(o.mileage_km - b.mileage_km) <= %(km)s / 100.0 * greatest(o.mileage_km, b.mileage_km)
-               AND o.price_usd > 0 AND b.price_usd > 0
-               AND abs(o.price_usd - b.price_usd) <= %(price)s / 100.0 * greatest(o.price_usd, b.price_usd)),
-            photo_cand AS (
-              SELECT c.id FROM base b CROSS JOIN LATERAL (
-                SELECT o.id FROM listings o
-                 WHERE lower(o.make) = b.make AND lower(o.model) = b.model AND o.id <> b.id
-                   AND o.status = 'active' AND jsonb_array_length(o.images) > 0
-                   AND o.last_seen_at >= now() - make_interval(days => %(days)s)
-                   AND NOT (o.source = ANY(%(skip)s))
-                   AND (o.year IS NULL OR b.year IS NULL OR abs(o.year - b.year) <= 1)
-                 ORDER BY (o.source = b.source), abs(coalesce(o.year, b.year, 0) - coalesce(b.year, 0)),
-                          abs(coalesce(o.mileage_km, 0) - coalesce(b.mileage_km, 0)), o.id
-                 LIMIT %(per)s) c),
-            tiers AS (
-              SELECT id, min(tier) AS tier FROM (
-                SELECT id, 0 AS tier FROM base UNION ALL SELECT id, 1 FROM cand
-                UNION ALL SELECT id, 2 FROM photo_cand) t GROUP BY id)
-            SELECT l.id, l.source, l.images, l.attributes -> '_photo_hashes' AS photo_hashes
-              FROM listings l JOIN tiers t ON t.id = l.id
-             CROSS JOIN LATERAL (SELECT l.attributes -> '_photo_hashes' AS ph) x
-             WHERE """ + _NEEDS_HASH + """
-             ORDER BY t.tier, l.first_seen_at DESC, l.id
-             LIMIT %(limit)s
-            """,
-            {"days": max_age_days, "skip": list(skip_sources), "km": km_tol_pct, "price": price_tol_pct,
-             "limit": limit, "per": PHOTO_CANDIDATES, "version": str(version),
-             "max_attempts": max_attempts})).fetchall()
+            "SELECT l.id, l.source, l.images, l.attributes -> '_photo_hashes' AS photo_hashes "
+            "  FROM unnest(%(ids)s::bigint[]) WITH ORDINALITY AS q(id, n) "
+            "  JOIN listings l ON l.id = q.id ORDER BY q.n",
+            {"ids": queued})).fetchall()
+
+
+async def photo_images_used() -> int:
+    """Images reserved in the rolling 24 h the daily cap counts."""
+    async with connection() as cx:
+        return await _images_used(cx)
+
+
+async def _images_used(cx: AsyncConnection) -> int:
+    row = await (await cx.execute(
+        "SELECT coalesce(sum(images_requested), 0)::int AS n FROM photo_hash_runs "
+        " WHERE started_at > now() - interval '1 day'")).fetchone()
+    return int(row["n"])
 
 
 async def reserve_photo_run(listing_id: int, images: int, daily_cap: int) -> int | None:
@@ -217,10 +262,7 @@ async def reserve_photo_run(listing_id: int, images: int, daily_cap: int) -> int
     async with connection() as cx:
         async with cx.transaction():
             await cx.execute("SELECT pg_advisory_xact_lock(7060141301)")
-            used = await (await cx.execute(
-                "SELECT coalesce(sum(images_requested), 0)::int AS n FROM photo_hash_runs "
-                " WHERE started_at > now() - interval '1 day'")).fetchone()
-            if int(used["n"]) + images > daily_cap:
+            if await _images_used(cx) + images > daily_cap:
                 return None
             run = await (await cx.execute(
                 "INSERT INTO photo_hash_runs (listing_id, images_requested) VALUES (%s, %s) RETURNING id",
