@@ -470,7 +470,12 @@ def loop_stale(max_age_seconds: float) -> bool:
     """Whether the crawl loop hasn't come round for `max_age_seconds`: a tick
     stuck in the database or in a bootstrap. The heartbeat stops then, so the
     watchdog alerts (main.py)."""
-    return time.monotonic() - _last_round > max_age_seconds
+    return loop_age() > max_age_seconds
+
+
+def loop_age() -> float:
+    """Seconds since the crawl loop last came round (pipeline/crawl_guard.py)."""
+    return time.monotonic() - _last_round
 
 
 async def run_loop(notifier: Notifier, stop_event: asyncio.Event,

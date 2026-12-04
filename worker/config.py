@@ -44,6 +44,15 @@ SOURCE_SUSPECT_STREAK = max(1, int(os.getenv("SOURCE_SUSPECT_STREAK", "3")))
 # The heartbeat stops when the crawl loop hasn't finished a tick for this long,
 # so the watchdog's stale-heartbeat alert also covers a stuck loop.
 CRAWL_LOOP_STALE_SECONDS = max(120, int(os.getenv("CRAWL_LOOP_STALE_SECONDS", "900")))
+# Past this the worker exits on its own (non-zero) so systemd starts it again:
+# a tick waiting on a database reply that never comes doesn't come back, and
+# cancelling it doesn't free it (incident 2026-12-03, 77 min without crawl).
+# 0 = off; any other value is at least 300 (pipeline/crawl_guard.py).
+_restart = int(os.getenv("CRAWL_LOOP_RESTART_SECONDS", "1200"))
+CRAWL_LOOP_RESTART_SECONDS = 0 if _restart <= 0 else max(300, _restart)
+# At most one such restart in this window; past it a stuck loop is only logged
+# (the heartbeat stays withheld, so the watchdog keeps alerting).
+CRAWL_LOOP_RESTART_WINDOW_SECONDS = max(0, int(os.getenv("CRAWL_LOOP_RESTART_WINDOW_SECONDS", "3600")))
 # Pause between two targets of the same source (randomized in [x/2, x]).
 CRAWL_JITTER_SECONDS = float(os.getenv("CRAWL_JITTER_SECONDS", "8"))
 # Caps mark the scan incomplete rather than silently finishing a bootstrap.
@@ -226,6 +235,10 @@ LLM_CONCURRENCY = int(os.getenv("LLM_CONCURRENCY", "1"))
 # considers it dead.
 LOG_FILE = os.getenv("LOG_FILE", str(ROOT / "logs" / "worker.log")).strip()
 LOG_KEEP_DAYS = int(os.getenv("LOG_KEEP_DAYS", "14"))
+# When the worker last restarted itself over a stuck crawl loop (unix time),
+# next to the log so it survives the restart.
+CRAWL_LOOP_RESTART_STAMP = os.getenv("CRAWL_LOOP_RESTART_STAMP", "").strip() or str(
+    (Path(LOG_FILE).parent if LOG_FILE else ROOT / "logs") / "crawl-self-restart.stamp")
 HEARTBEAT_SECONDS = int(os.getenv("HEARTBEAT_SECONDS", "60"))
 WATCHDOG_STALE_MINUTES = int(os.getenv("WATCHDOG_STALE_MINUTES", "10"))
 PLATFORM_HEALTH_EMAIL = os.getenv("PLATFORM_HEALTH_EMAIL", "").strip()
