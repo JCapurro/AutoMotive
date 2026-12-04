@@ -95,7 +95,7 @@ class Headers(unittest.TestCase):
     def test_request_signature_covers_authority_and_agent(self):
         key = wba.SigningKey.parse(RFC9421_D)
         headers = {k.lower(): v for k, v in wba.signature_headers(key, "www.deruedas.com.ar", now=1000).items()}
-        self.assertEqual(headers["signature-agent"], '"https://eseauto.com.ar"')
+        self.assertEqual(headers["signature-agent"], '"https://www.eseauto.com.ar"')
         params = verify(headers, "www.deruedas.com.ar", RFC9421_X)
         self.assertEqual(params["components"], ["@authority", "signature-agent"])
         self.assertEqual((params["created"], params["expires"]), ("1000", "1120"))

@@ -36,7 +36,7 @@ export default function BotPage() {
         <li>
           Firma cada pedido con{" "}
           <a href="https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/">Web Bot Auth</a>{" "}
-          (HTTP Message Signatures, RFC 9421), con el encabezado <code>Signature-Agent: &quot;https://eseauto.com.ar&quot;</code>.
+          (HTTP Message Signatures, RFC 9421), con el encabezado <code>Signature-Agent: &quot;https://www.eseauto.com.ar&quot;</code>.
           Las claves públicas están en <a href={DIRECTORY_PATH}><code>{DIRECTORY_PATH}</code></a>.
         </li>
         <li>

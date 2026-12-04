@@ -3,7 +3,7 @@
 What Cloudflare's Verified Bots program reads
 (developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/):
 
-    Signature-Agent: "https://eseauto.com.ar"
+    Signature-Agent: "https://www.eseauto.com.ar"
     Signature-Input: sig1=("@authority" "signature-agent");created=…;expires=…;
                      keyid="<JWK thumbprint>";alg="ed25519";nonce="…";tag="web-bot-auth"
     Signature: sig1=:<Ed25519 signature of the signature base>:
@@ -32,7 +32,8 @@ from typing import Callable
 
 import httpx
 
-SIGNATURE_AGENT = "https://eseauto.com.ar"
+# With www: the apex answers 308, and the directory is signed for the host that serves it.
+SIGNATURE_AGENT = "https://www.eseauto.com.ar"
 USER_AGENT = "EseAutoBot/1.0 (+https://eseauto.com.ar/bot)"
 # What a robots.txt names in `User-agent:` to address us.
 ROBOTS_TOKEN = "EseAutoBot"
