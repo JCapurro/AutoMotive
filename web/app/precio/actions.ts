@@ -4,7 +4,7 @@ import { webConfig } from "@/lib/config";
 import { claimThrottle, clientIpKey } from "@/lib/email-only";
 import { priceCheckPrompt, publicPriceGap } from "@/lib/price-check";
 import { type LookupProblem, type ManualCar, type ManualField, parseManualCar, parsePastedLink } from "@/lib/price-lookup";
-import { findListing, listingHref, logLookupEvent, mayLookUp, priceLookupOn } from "@/lib/price-lookup-server";
+import { findListing, listingHref, logLookupCar, logLookupEvent, mayLookUp, priceLookupOn } from "@/lib/price-lookup-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PriceRef } from "@/lib/types";
 
@@ -115,6 +115,7 @@ export async function checkManual(input: Record<ManualField | "currency", string
     read.comparables, cfg.minComparables, cfg.priceCheck.maxGapPct,
   ).unreliable;
   await logLookupEvent("price_lookup_submitted", { how: "manual", result: enough ? "compared" : "few" });
+  await logLookupCar({ how: "manual", ...car, price_usd: read.price_usd, enough });
   if (!enough) {
     await logLookupEvent("price_check_no_reference", { how: "manual", make: car.make, model: car.model, year: car.year });
   }
