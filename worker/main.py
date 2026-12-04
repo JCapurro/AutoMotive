@@ -8,7 +8,7 @@ from telegram import Bot
 from telegram.ext import Application
 
 from config import (CRAWL_LOOP_STALE_SECONDS, DEALER_TICK_SECONDS, EMAIL_FROM, ENRICH_TICK_SECONDS, HEARTBEAT_SECONDS, LOG_FILE, LOG_KEEP_DAYS,
-                    LOW_RESULTS_TICK_SECONDS, NEAR_ZONE_TICK_SECONDS, UNMET_DEMAND_TICK_SECONDS,
+                    GUIDE_PRICES_REFRESH_TICK_SECONDS, LOW_RESULTS_TICK_SECONDS, NEAR_ZONE_TICK_SECONDS, UNMET_DEMAND_TICK_SECONDS,
                     NOTIFY_TICK_SECONDS, RESEND_API_KEY, TELEGRAM_ADMIN_CHAT_ID, TELEGRAM_ENABLED, TELEGRAM_TOKEN,
                     TRIAL_REMINDER_TICK_SECONDS, WATCHLIST_TICK_SECONDS, MATCHED_TICK_SECONDS, WEB_BASE_URL, ALERT_LINK_SECRET,
                     startup_warnings)
@@ -29,6 +29,7 @@ from db.repos.runs import dead_workers, fail_orphan_runs
 from pipeline import heartbeat
 from pipeline.dealers import run_dealers
 from pipeline.enrich import enrich_pass
+from pipeline.guide_prices import run_guide_prices
 from pipeline.llm_jobs import llm_jobs_loop
 from pipeline.low_results import run_low_results
 from pipeline.near_zone import run_near_zone
@@ -207,6 +208,8 @@ async def amain() -> None:
                                    lambda _stop: run_near_zone(notifier.channels.get("email"), links), stop)),
         asyncio.create_task(_every("unmet_demand", UNMET_DEMAND_TICK_SECONDS,
                                    lambda _stop: run_unmet_demand(), stop)),
+        asyncio.create_task(_every("guide_prices", GUIDE_PRICES_REFRESH_TICK_SECONDS,
+                                   lambda _stop: run_guide_prices(ops_bot), stop)),
         # Agencias: only the sweep (a no-op without dealer rows) while dealer_program.enabled is false.
         asyncio.create_task(_every("dealers", DEALER_TICK_SECONDS,
                                    lambda _stop: run_dealers(notifier, links), stop)),
