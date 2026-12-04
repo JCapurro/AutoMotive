@@ -151,6 +151,9 @@ export const PriceWhyConfigInput = z.object({ detail: z.boolean(), card: z.boole
 /** «¿Está bien de precio?»: app_config.price_check (lib/price-check.ts, docs/PLAN_ESTA_BIEN_DE_PRECIO.md). */
 export const PRICE_CHECK_CONFIG_MESSAGE = "price_check necesita enabled y share (true/false); events_per_minute y events_per_minute_total (enteros de 0 a 10000), max_gap_pct (0 a 1000, 0 apaga la regla) y reads_per_ip_minute (entero de 0 a 10000, 0 sin tope) son opcionales.";
 export const PriceCheckConfigInput = z.object({ enabled: z.boolean(), share: z.boolean(), events_per_minute: z.number().int().min(0).max(10000).optional(), max_gap_pct: z.number().min(0).max(1000).optional(), events_per_minute_total: z.number().int().min(0).max(10000).optional(), reads_per_ip_minute: z.number().int().min(0).max(10000).optional() }).strict();
+/** «¿Está bien de precio?», fase 2: app_config.price_lookup (lib/price-lookup.ts). */
+export const PRICE_LOOKUP_CONFIG_MESSAGE = "price_lookup necesita enabled (true/false); per_ip_hour, per_day y ml_per_day (enteros de 0 a 100000) son opcionales.";
+export const PriceLookupConfigInput = z.object({ enabled: z.boolean(), per_ip_hour: z.number().int().min(0).max(100000).optional(), per_day: z.number().int().min(0).max(100000).optional(), ml_per_day: z.number().int().min(0).max(100000).optional() }).strict();
 /** Portada: app_config.landing_hero, the new hero's switch and the share of visitors who see it (lib/landing-hero.ts). */
 export const LANDING_HERO_CONFIG_MESSAGE = "landing_hero necesita enabled (true/false), share (entero de 0 a 100) y events_per_minute (entero de 0 a 10000).";
 export const LandingHeroConfigInput = z.object({ enabled: z.boolean(), share: z.number().int().min(0).max(100), events_per_minute: z.number().int().min(0).max(10000) }).passthrough();
@@ -532,6 +535,7 @@ export function validateConfigChange(key: string, value: unknown, current: unkno
   if (key === "landing_hero" && !LandingHeroConfigInput.safeParse(value).success) return LANDING_HERO_CONFIG_MESSAGE;
   if (key === "price_why" && !PriceWhyConfigInput.safeParse(value).success) return PRICE_WHY_CONFIG_MESSAGE;
   if (key === "price_check" && !PriceCheckConfigInput.safeParse(value).success) return PRICE_CHECK_CONFIG_MESSAGE;
+  if (key === "price_lookup" && !PriceLookupConfigInput.safeParse(value).success) return PRICE_LOOKUP_CONFIG_MESSAGE;
   if (key === "guide_prices" && !GuidePricesConfigInput.safeParse(value).success) return GUIDE_PRICES_CONFIG_MESSAGE;
   if (key === "dealer_program" && !DealerProgramConfigInput.safeParse(value).success) return DEALER_PROGRAM_CONFIG_MESSAGE;
   // PAR-01: every block with source and as_of, valid ranges and scales (lib/cost-estimator.ts, the parser's own rules).
@@ -660,6 +664,9 @@ export function configFieldLabel(key: string, path: string): string {
   }
   if (key === "price_check") {
     return ({ enabled: "Página pública «¿Está bien de precio?» (/precio)", share: "Botón «Mandar por WhatsApp» en la ficha", events_per_minute: "Tope de eventos de la página por aviso y minuto", max_gap_pct: "Diferencia máxima que la página muestra (%; más, no compara)", events_per_minute_total: "Tope de eventos de la página por minuto, todos los avisos juntos", reads_per_ip_minute: "Lecturas con comparación por IP y minuto (pasado, la página no compara)" } as Record<string, string>)[path] ?? path;
+  }
+  if (key === "price_lookup") {
+    return ({ enabled: "/precio: pegar un link o cargar un auto a mano", per_ip_hour: "Consultas por IP y hora", per_day: "Consultas por día, entre todos", ml_per_day: "Avisos de Mercado Libre leídos a pedido por día" } as Record<string, string>)[path] ?? path;
   }
   if (key === "guide_prices") {
     return ({ enabled: "Precios publicados en las guías", min_n: "Avisos mínimos de un año para mostrarlo", min_years: "Años mínimos para mostrar la tabla" } as Record<string, string>)[path] ?? path;

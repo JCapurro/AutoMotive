@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/price-lookup-server", () => ({ priceLookupOn: vi.fn(async () => false) }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: vi.fn() }));
 // The CTA pulls the signup's server actions; the page test only needs its prompt.
@@ -22,6 +23,7 @@ import GuidePage, { generateMetadata, generateStaticParams, revalidate } from "@
 import GuidesIndex, { metadata as indexMetadata } from "@/app/guias/page";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
+import { priceLookupOn } from "@/lib/price-lookup-server";
 import { GUIDE_COPY } from "@/lib/guides";
 import {
   articleJsonLd,
@@ -455,6 +457,19 @@ describe("/guias and the sitemap", () => {
     const failed = (await sitemap()).map((e) => e.url);
     expect(failed.some((u) => u.endsWith("/planes"))).toBe(true);
     expect(failed.some((u) => u.includes("/guias"))).toBe(false);
+  });
+});
+
+describe("/precio in the sitemap", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is listed only while the lookup is on", async () => {
+    vi.mocked(createPublicClient).mockReturnValue(client({ data: [], error: null }).client);
+    const lists = async () => (await sitemap()).some((e) => e.url.endsWith("/precio"));
+    vi.mocked(priceLookupOn).mockResolvedValue(false);
+    expect(await lists()).toBe(false);
+    vi.mocked(priceLookupOn).mockResolvedValue(true);
+    expect(await lists()).toBe(true);
   });
 });
 

@@ -57,6 +57,8 @@ export async function updateConfig(key: string, text: string, expected: Json): P
   if (error) return { error: writeError(error.message) };
   // The guides are ISR (an hour): their «precios publicados» block shows or goes at once.
   if (key === "guide_prices") revalidatePath(GUIDE_PAGES, "page");
+  // /precio is in the sitemap only while both switches are on.
+  if (key === "price_lookup" || key === "price_check") revalidatePath("/sitemap.xml");
   refresh();
   return { ok: true };
 }

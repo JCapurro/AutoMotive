@@ -3,6 +3,8 @@ import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/env";
 import { guidePath, makePath, METHOD_PATH } from "@/lib/guides";
 import { publishedGuideIndex } from "@/lib/guides-data";
+import { PRICE_CHECK_PATH } from "@/lib/price-check";
+import { priceLookupOn } from "@/lib/price-lookup-server";
 
 // PAR-04: the published guides change without a deploy (revalidatePath on publishing).
 export const revalidate = 3600;
@@ -20,17 +22,28 @@ function latest(dates: string[]): string | undefined {
   return [...dates].sort().at(-1);
 }
 
+/** «¿Está bien de precio?» (/precio), only while it is on. */
+async function priceLookupEntry(): Promise<MetadataRoute.Sitemap> {
+  try {
+    return (await priceLookupOn()) ? [{ url: `${siteUrl}${PRICE_CHECK_PATH}`, changeFrequency: "monthly", priority: 0.7 }] : [];
+  } catch {
+    return [];
+  }
+}
+
 /** F7, punto 11: the landing and the pages anyone can read; PAR-04: /guias and each published guide. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const lookup = await priceLookupEntry();
   let guides: Awaited<ReturnType<typeof publishedGuideIndex>> = [];
   try {
     guides = await publishedGuideIndex();
   } catch {
     // A database problem never takes the sitemap down: the static entries stay.
-    return STATIC;
+    return [...STATIC, ...lookup];
   }
   return [
     ...STATIC,
+    ...lookup,
     { url: `${siteUrl}/guias`, lastModified: latest(guides.map((g) => g.updatedAt)), changeFrequency: "weekly", priority: 0.6 },
     { url: `${siteUrl}${METHOD_PATH}`, changeFrequency: "yearly", priority: 0.3 },
     // One page per make: its date is its newest model's.

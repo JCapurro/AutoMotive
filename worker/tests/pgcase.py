@@ -16,7 +16,7 @@ _TRUNCATE = ("search_profiles, listings, listing_snapshots, matches, geocode_cac
              "events, notifications, user_listing_interactions, owned_vehicles, "
              "crawl_targets, collector_runs, pipeline_errors, fx_rates, description_llm_runs, "
              "listing_zones, market_stats, market_stats_runs, seller_classification_runs, "
-             "guide_price_refresh_runs")
+             "guide_price_refresh_runs, price_lookup_requests")
 
 # Every DB test gets this quote instead of calling dolarapi.com.
 TEST_FX_RATE = 1_000.0

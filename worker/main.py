@@ -35,6 +35,7 @@ from pipeline.guide_prices import run_guide_prices
 from pipeline.llm_jobs import llm_jobs_loop
 from pipeline.low_results import run_low_results
 from pipeline.near_zone import run_near_zone
+from pipeline.price_lookup import price_lookup_loop, recheck as recheck_on_demand
 from pipeline.unmet_demand import run_unmet_demand
 from pipeline.fair_value import fair_value_loop
 from pipeline.market_stats import market_stats_loop
@@ -220,6 +221,11 @@ async def amain() -> None:
                                    notifying(refresh_watchlist, notifier), stop)),
         asyncio.create_task(_every("watchlist_matched", MATCHED_TICK_SECONDS,
                                    notifying(refresh_matched, notifier), stop)),
+        # «¿Está bien de precio?» fase 2: pasted links (a no-op while app_config.price_lookup is off)
+        # and the hourly re-read of the ads read that way.
+        asyncio.create_task(price_lookup_loop(notifier, stop)),
+        asyncio.create_task(_every("on_demand_recheck", WATCHLIST_TICK_SECONDS,
+                                   notifying(recheck_on_demand, notifier), stop)),
         asyncio.create_task(_every("notifications", NOTIFY_TICK_SECONDS,
                                    lambda _stop: notifier.deliver(), stop)),
         # f3 shadow (spec §4.4): the 'sweeper' rows of the decision log; nothing with score_model_f3 off.
