@@ -4,7 +4,7 @@ import { createHash, createPrivateKey, createPublicKey, type KeyObject, randomBy
  * EseAutoBot's key directory for Web Bot Auth (Cloudflare Verified Bots):
  * the worker signs its deRuedas requests (worker/web_bot_auth.py) and
  * Cloudflare fetches the public keys from
- * https://eseauto.com.ar/.well-known/http-message-signatures-directory.
+ * https://www.eseauto.com.ar/.well-known/http-message-signatures-directory.
  *
  * The response is a JWKS signed with each private key we hold (Cloudflare
  * asks for one signature per key), covering `"@authority";req` and tagged
