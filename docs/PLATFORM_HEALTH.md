@@ -46,6 +46,18 @@ una página que falló, el tope de páginas) no es una falla del collector: avis
 seguidas (`PARTIAL_RUNS`), no con 3. Si entre las últimas hay una falla real, vale el umbral de siempre.
 También controla la base, el heartbeat del worker y la web.
 
+El heartbeat solo late mientras la vuelta del crawl avanza: si lleva más de
+`CRAWL_LOOP_STALE_SECONDS` (900 s) sin completar una vuelta, el worker deja de
+latir y este chequeo avisa. Si la vuelta sigue detenida
+`CRAWL_LOOP_RESTART_SECONDS` (1200 s; `0` lo apaga), el worker escribe una línea
+`CRITICAL crawl loop stuck for … s` en `worker.log` y se cierra con código 75
+para que systemd lo levante (`Restart=always`). Lo hace como mucho una vez cada
+`CRAWL_LOOP_RESTART_WINDOW_SECONDS` (3600 s): la hora del último queda en
+`logs/crawl-self-restart.stamp`, junto al log. Dentro de esa ventana solo
+registra `no self-restart` y sigue sin latir, así este chequeo sigue avisando.
+Caso que lo motivó: el 03/12 una consulta de la vuelta esperó 77 minutos una
+respuesta de la base que no llegó.
+
 ## Cuota de emails (Resend)
 
 El plan gratis de Resend permite 100 emails por día y 3.000 por mes. Pasado el
