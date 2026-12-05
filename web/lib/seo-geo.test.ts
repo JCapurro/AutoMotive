@@ -1,7 +1,9 @@
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { renderStatic } from "@/lib/test-utils/render";
+
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/price-lookup-server", () => ({ priceLookupOn: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -50,7 +52,7 @@ describe("/guias/<marca>", () => {
   it("lists the make's models with their years and first known issue, a CollectionPage and the breadcrumb", async () => {
     const { client: c, calls } = client({ data: [row({}), row({ id: 2, model: "Polo", slug_model: "polo", year_from: 2018, year_to: 2024, content_updated_at: "2026-11-06T12:00:00Z" })], error: null });
     vi.mocked(createPublicClient).mockReturnValue(c);
-    const html = renderToStaticMarkup(await MakeGuides(params("volkswagen")));
+    const html = await renderStatic(await MakeGuides(params("volkswagen")));
     expect(calls).toContainEqual(["eq", "slug_make", "volkswagen"]);
     expect(html).toContain("Guías de Volkswagen usados");
     expect(html).toContain('href="/guias/volkswagen/gol-trend"');
@@ -111,8 +113,8 @@ describe("section questions", () => {
 });
 
 describe("/guias/como-las-hacemos", () => {
-  it("answers in questions, with its FAQPage, breadcrumb and canonical, in clean copy", () => {
-    const html = renderToStaticMarkup(GuidesMethod());
+  it("answers in questions, with its FAQPage, breadcrumb and canonical, in clean copy", async () => {
+    const html = await renderStatic(GuidesMethod());
     expect(html).toContain("¿De dónde sale la información?");
     expect(html).toContain("Actualizada el");
     const types = lds(html).map((ld) => ld["@type"]);

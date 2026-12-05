@@ -1,10 +1,14 @@
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/price-lookup-server", () => ({ priceLookupOn: vi.fn(async () => false) }));
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { copyProblem, GUIDE_COPY, guideForListing } from "@/lib/guides";
+import { priceLookupOn } from "@/lib/price-lookup-server";
+import { renderStatic } from "@/lib/test-utils/render";
 
 const index = [
   { make: "Ford", model: "Focus", slugMake: "ford", slugModel: "focus", updatedAt: "2026-11-01T00:00:00Z" },
@@ -32,17 +36,24 @@ describe("guideForListing (the ficha's «Ver la guía del …»)", () => {
 });
 
 describe("«Guías» in the public header and footer", () => {
-  it("the header links to /guias next to Inicio and Planes, current on the guides' pages", () => {
-    const home = renderToStaticMarkup(createElement(SiteHeader, { signedIn: false, page: "home" }));
+  it("the header links to /guias next to Inicio and Planes, current on the guides' pages", async () => {
+    const home = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "home" }));
     expect(home).toMatch(/<a[^>]*href="\/guias"[^>]*>Guías<\/a>/);
     expect(home).not.toMatch(/<a aria-current="page"[^>]*href="\/guias"/);
-    const guides = renderToStaticMarkup(createElement(SiteHeader, { signedIn: false, page: "guias" }));
+    const guides = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "guias" }));
     expect(guides).toMatch(/<a aria-current="page"[^>]*href="\/guias">Guías<\/a>/);
     expect(guides.indexOf(">Planes<")).toBeLessThan(guides.indexOf(">Guías<"));
+    expect(guides).not.toContain('href="/precio"');
   });
 
-  it("the footer links to /guias with the legal links", () => {
-    const html = renderToStaticMarkup(createElement(SiteFooter));
+  it("links to /precio only while price_lookup is on", async () => {
+    vi.mocked(priceLookupOn).mockResolvedValueOnce(true);
+    const html = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "precio" }));
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/precio">¿Está bien de precio\?<\/a>/);
+  });
+
+  it("the footer links to /guias with the legal links", async () => {
+    const html = await renderStatic(createElement(SiteFooter));
     expect(html).toMatch(/<a[^>]*href="\/guias"[^>]*>Guías<\/a>/);
     expect(html).toContain('href="/privacidad"');
   });
