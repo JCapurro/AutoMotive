@@ -27,6 +27,10 @@ A match whose listing no longer passes the search (a detail page placed it
 outside the radius, the price went over the cap...) is deleted: the user
 sees only listings that fit. The row is also the bot's "already seen"
 record, so if the listing fits again later it is a new match and alerts.
+
+A search is written in batches of WRITE_BATCH rows, one transaction each. The
+crawl writes the same rows meanwhile, and one transaction for a wide search
+(14,000 rows) deadlocked and lost all of them.
 """
 from __future__ import annotations
 
@@ -35,6 +39,8 @@ import logging
 import traceback
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
+
+from psycopg.errors import DeadlockDetected
 
 import db
 from db.repos import matches as matches_repo
@@ -54,6 +60,20 @@ log = logging.getLogger("rescore")
 _AR = timezone(timedelta(hours=-3))
 # How long a loop waits to read its config again after a database error.
 CONFIG_RETRY_SECONDS = 60
+# Rows of one search written per transaction.
+WRITE_BATCH = 200
+
+
+async def _write_batch(profile_id: int, rows: list[tuple[int, dict]]) -> None:
+    """One transaction. A deadlock is tried once more: the other side has gone on."""
+    for last in (False, True):
+        try:
+            async with db.connection() as cx:
+                await matches_repo.upsert_scored(cx, profile_id, rows, backfill=True)
+            return
+        except DeadlockDetected:
+            if last:
+                raise
 
 
 async def rescore(queue: list[dict[str, Any]], scorer: Scorer | None = None) -> int:
@@ -77,12 +97,13 @@ async def rescore(queue: list[dict[str, Any]], scorer: Scorer | None = None) -> 
             by_profile.setdefault(q["search_profile_id"], []).append((q["listing_id"], ev.row()))
     updated = 0
     for profile_id, rows in by_profile.items():
-        try:
-            async with db.connection() as cx:
-                await matches_repo.upsert_scored(cx, profile_id, rows, backfill=True)
-            updated += len(rows)
-        except Exception:
-            await log_error("rescore", f"profile:{profile_id}", traceback.format_exc())
+        for start in range(0, len(rows), WRITE_BATCH):
+            batch = rows[start:start + WRITE_BATCH]
+            try:
+                await _write_batch(profile_id, batch)
+                updated += len(batch)
+            except Exception:
+                await log_error("rescore", f"profile:{profile_id}", traceback.format_exc())
     for profile_id, listing_ids in gone.items():
         try:
             async with db.connection() as cx:
