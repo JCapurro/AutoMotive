@@ -147,6 +147,17 @@ _PARTS += (
     r"motor (?:semi ?armado|con 04|k4m|k7m|maxion)",
     rf"caja (?:manual|carga) (?:de )?{_MAKE}",
 )
+# The rest of that list: wheels, stereos and gearboxes sold for one model
+# year, which _EQUIPMENT lets through. Only when what follows the word is no
+# way a car's title goes on («Llantas de aleación, Gol Trend 2013 full»).
+_PARTS += (
+    rf"llantas? (?:(?:originale?s?|completas?|de) )?{_MAKE}", r"llantas? (?:y )?cubiertas?",
+    r"llantas? (?:completas? de|con tazas|nueva sin uso)", r"llanta original",
+    rf"ruedas? (?:(?:de )?{_MAKE}|completa|0 ?km)", r"cubiertas? y llantas?",
+    rf"e?stereos? (?:(?:original|pantalla)\b|y computadora|{_MAKE})",
+    rf"caja {_MAKE}", rf"optica {_MAKE}", r"discos? de frenos", r"discos? (?:de )?embrague", r"discos? marca",
+    r"escapes? (?:para|ford ranger)", r"motor (?:burro|y tapa)", r"bomba(?=$)",
+)
 # Words a part's title may open with before the part («Vendo frente de...»,
 # «Kit faros auxiliares», «Juego de llantas», «Base Moldura», and Facebook's
 # «Sold · » on a listing that sold).
