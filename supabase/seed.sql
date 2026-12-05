@@ -136,12 +136,12 @@ with models (make, model, aliases, year_from, year_to, transmissions, fuels, tri
   ('Toyota', 'SW4',            '{sw 4,hilux sw4}',                     null, null, '{manual,automatic}', '{diesel,nafta}', '{SR,SRV,SRX,Diamond,GR-Sport}'),
   -- Ford
   ('Ford', 'Fiesta',           '{fiesta kinetic,fiesta kinetic design,fiesta max}', null, 2019, '{manual,automatic}', '{nafta,diesel}', '{LX,CLX,Ghia,Ambiente,Edge,Trend,S,S Plus,SE,SE Plus,Titanium,ST,SEL}'),
-  ('Ford', 'Focus',            '{}',                                   null, 2019, '{manual,automatic}', '{nafta,diesel}', '{LX,CLX,Ambiente,Trend,Trend Plus,Edge,Ghia,Sport,S,SE,SE Plus,Titanium,ST}'),
+  ('Ford', 'Focus',            '{ficus}',                                   null, 2019, '{manual,automatic}', '{nafta,diesel}', '{LX,CLX,Ambiente,Trend,Trend Plus,Edge,Ghia,Sport,S,SE,SE Plus,Titanium,ST}'),
   ('Ford', 'Ka',               '{ka+,ka plus}',                        null, 2021, '{manual}',           '{nafta}',        '{Image,Tattoo,Action,Fly,Fly Plus,Fly Viral,Viral,Pulse,Top Pulse,S,SE,SEL,Freestyle}'),
   ('Ford', 'EcoSport',         '{eco sport}',                          2003, 2022, '{manual,automatic}', '{nafta,diesel}', '{XL,XLS,XLT,XLT Plus,S,SE,Freestyle,Titanium,Storm}'),
   ('Ford', 'Ranger',           '{}',                                   null, null, '{manual,automatic}', '{diesel,nafta}', '{XL,XLS,XLT,Limited,FX4,Black,Raptor,Platinum}'),
   ('Ford', 'Territory',        '{}',                                   2020, null, '{automatic}',        '{nafta}',        '{Trend,SEL,Titanium}'),
-  ('Ford', 'Maverick',         '{}',                                   2022, null, '{automatic}',        '{nafta,hibrido}', '{XLT,Lariat,Lariat FX4,Tremor}'),
+  ('Ford', 'Maverick',         '{maverik}',                                   2022, null, '{automatic}',        '{nafta,hibrido}', '{XLT,Lariat,Lariat FX4,Tremor}'),
   -- Chevrolet
   ('Chevrolet', 'Onix',        '{onix joy}',                           2013, null, '{manual,automatic}', '{nafta}',        '{Joy,LS,LT,LTZ,Activ,Effect,Premier,Premier II,RS}'),
   ('Chevrolet', 'Onix Plus',   '{onixplus}',                           2020, null, '{manual,automatic}', '{nafta}',        '{Joy,LS,LT,LTZ,Premier,Premier II,Midnight}'),
@@ -180,7 +180,7 @@ with models (make, model, aliases, year_from, year_to, transmissions, fuels, tri
   ('Peugeot', '207',           '{207 compact}',                        2008, 2016, '{manual}',           '{nafta,diesel}', '{XR,Active,XS,Allure,XT,Premium,Feline,Quiksilver,GTi}'),
   ('Peugeot', '206',           '{}',                                   1999, 2013, '{manual}',           '{nafta,diesel}', '{XR,X-Line,Generation,XS,Allure,XT,Premium,Quiksilver,S16,RC}'),
   ('Peugeot', '2008',          '{}',                                   2015, null, '{manual,automatic}', '{nafta}',        '{Active,Allure,Allure Pack,In Concert,Feline,Sport,GT}'),
-  ('Peugeot', '308',           '{}',                                   2012, 2021, '{manual,automatic}', '{nafta,diesel}', '{Active,Allure,Allure Plus,Allure NAV,Feline,Sport,GT,GTi}'),
+  ('Peugeot', '308',           '{308hdi}',                                   2012, 2021, '{manual,automatic}', '{nafta,diesel}', '{Active,Allure,Allure Plus,Allure NAV,Feline,Sport,GT,GTi}'),
   ('Peugeot', '408',           '{}',                                   2011, 2021, '{manual,automatic}', '{nafta,diesel}', '{Active,Allure,Allure Plus,Allure NAV,Feline,Sport}'),
   ('Peugeot', '3008',          '{}',                                   null, null, '{automatic}',        '{nafta,diesel}', '{Premium,Premium Plus,Allure,Allure Plus,Feline,GT Line,GT,GT Pack}'),
   ('Peugeot', 'Partner',       '{partner patagónica,partner patagonica}', null, null, '{manual}',        '{nafta,diesel}', '{Origin,Confort,Presence,Patagónica,VTC Plus,Maxi,Tepee}'),
@@ -226,7 +226,7 @@ with models (make, model, aliases, year_from, year_to, transmissions, fuels, tri
   -- Audi
   ('Audi', 'A1',               '{}',                                   null, null, '{manual,automatic}', '{nafta}',        '{Attraction,Ambition,Sport,S Line,Advanced,S1}'),
   ('Audi', 'A3',               '{a3 sportback,a3 sedan}',              null, null, '{manual,automatic}', '{nafta}',        '{Attraction,Ambition,S Line,Advanced,S3,RS3}'),
-  ('Audi', 'A4',               '{}',                                   null, null, '{manual,automatic}', '{nafta}',        '{Attraction,Ambition,Sport,S Line,Advanced,Allroad,S4,RS4}'),
+  ('Audi', 'A4',               '{allroad}',                                   null, null, '{manual,automatic}', '{nafta}',        '{Attraction,Ambition,Sport,S Line,Advanced,Allroad,S4,RS4}'),
   ('Audi', 'Q2',               '{}',                                   null, null, '{automatic}',        '{nafta}',        '{Design,Sport,S Line,Advanced}'),
   ('Audi', 'Q3',               '{}',                                   null, null, '{automatic}',        '{nafta}',        '{Attraction,Ambition,S Line,Advanced,Advanced Plus,RS Q3}'),
   ('Audi', 'Q5',               '{}',                                   null, null, '{automatic}',        '{nafta,diesel}', '{Attraction,Ambition,S Line,Advanced,SQ5}'),
@@ -401,7 +401,7 @@ with models (make, model, aliases, year_from, year_to, transmissions, fuels, tri
   ('Kia', 'K2500', '{k 2500,k-2500}', 2003, null, '{manual}', '{diesel}', '{}'),
   ('Kia', 'K3', '{k3 cross,k 3}', 2024, null, '{automatic}', '{nafta}', '{LX,EX,SX,GT Line}'),
   ('Audi', 'A5', '{a5 sportback}', 2008, null, '{automatic}', '{nafta}', '{Attraction,Ambition,S Line,Advanced,S5,RS5}'),
-  ('Audi', 'A6', '{}', 2003, null, '{automatic}', '{nafta,diesel}', '{Ambition,S Line,Advanced,S6,RS6}'),
+  ('Audi', 'A6', '{a6 allroad}', 2003, null, '{automatic}', '{nafta,diesel}', '{Ambition,S Line,Advanced,Allroad,S6,RS6}'),
   ('Audi', 'A7', '{}', 2011, null, '{automatic}', '{nafta}', '{S Line,S7,RS7}'),
   ('Audi', 'A8', '{}', 2003, null, '{automatic}', '{nafta}', '{S8}'),
   ('Audi', 'Q7', '{}', 2006, null, '{automatic}', '{nafta,diesel}', '{Ambition,S Line,Advanced,SQ7}'),
@@ -606,7 +606,12 @@ with models (make, model, aliases, year_from, year_to, transmissions, fuels, tri
   ('Ford', 'Escort', '{ford escort}', null, null, '{manual,automatic}', '{nafta,diesel}', '{}'),
   ('Volvo', 'V60', '{volvo v60}', 2011, null, '{automatic}', '{nafta,diesel,hibrido}', '{}'),
   ('Audi', 'S4', '{audi s4}', null, null, '{manual,automatic}', '{nafta}', '{}'),
-  ('Nissan', 'D21', '{nissan d21}', null, null, '{manual}', '{nafta,diesel}', '{}')
+  ('Nissan', 'D21', '{nissan d21}', null, null, '{manual}', '{nafta,diesel}', '{}'),
+  ('Fiat', 'Tipo', '{fiat tipo}', 2017, 2020, '{automatic}', '{nafta}', '{Pop,Easy}'),
+  ('Toyota', '4Runner', '{4 runner,4-runner}', null, null, '{manual,automatic}', '{nafta,diesel}', '{}'),
+  ('Chevrolet', 'LUV', '{chevrolet luv}', null, null, '{manual}', '{diesel,nafta}', '{}'),
+  ('Haval', 'H7', '{haval h7}', 2026, null, '{automatic}', '{nafta,hibrido}', '{}'),
+  ('Tesla', 'Model 3', '{model3}', 2017, null, '{automatic}', '{electrico}', '{RWD,Long Range}')
 )
 insert into public.vehicle_catalog (make, model, trim, aliases, year_from, year_to, transmissions, fuels)
 select make, model, null, aliases::text[], year_from, year_to, transmissions::text[], fuels::text[]
@@ -1079,6 +1084,11 @@ update public.vehicle_catalog c set body_types = v.body_types::text[]
     ('Ford', 'Escort', '{hatchback,sedan,rural}'),
     ('Volvo', 'V60', '{rural}'),
     ('Audi', 'S4', '{sedan}'),
-    ('Nissan', 'D21', '{pickup}')
+    ('Nissan', 'D21', '{pickup}'),
+    ('Fiat', 'Tipo', '{sedan}'),
+    ('Toyota', '4Runner', '{suv}'),
+    ('Chevrolet', 'LUV', '{pickup}'),
+    ('Haval', 'H7', '{suv}'),
+    ('Tesla', 'Model 3', '{sedan}')
   ) as v (make, model, body_types)
  where lower(c.make) = lower(v.make) and lower(c.model) = lower(v.model);

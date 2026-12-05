@@ -28,7 +28,7 @@ _POST = re.compile(r"^/(?:(?P<account>[\w.]+)/)?(?P<kind>p|reel)/(?P<code>[\w-]+
 _BRANDS = re.compile(r"\b(?:alfa romeo|audi|bmw|byd|changan|chery|chevrolet|citroen|dodge|"
                      r"ds|fiat|ford|geely|genesis|haval|honda|hyundai|isuzu|jac|jeep|kia|land rover|"
                      r"lexus|lifan|mercedes(?: benz)?|mini|mitsubishi|nissan|peugeot|porsche|"
-                     r"ram|renault|seat|smart|subaru|suzuki|toyota|volkswagen|volvo|vw)\b")
+                     r"ram|renault|seat|smart|subaru|suzuki|tesla|toyota|volkswagen|volvo|vw)\b")
 _WALL_TEXT = ("log in to see", "login to see", "inicia sesion para ver", "iniciar sesion para ver",
               "please wait a few minutes", "espera unos minutos", "confirm you're human",
               "confirma que eres humano", "regístrate en instagram para estar siempre al día")

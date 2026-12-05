@@ -120,7 +120,7 @@ def test_smoke(case: dict):
 # the two sides of llm_jobs.output can't drift apart silently.
 WEB_EXAMPLE_TEXTS = [
     "Fiesta Titanium o Polo Highline, 2017 en adelante, hasta 12 mil dólares",
-    "Tesla Model 3 2021",
+    "Rivian R1T 2021",
     "Solo Highline: Vento 2.0 TSI 2015 a 2017, en Córdoba a 50 km",
 ]
 
