@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
 import { type FinderAnswer, findModels } from "@/app/elegir/actions";
@@ -45,8 +45,6 @@ const watchReduced = (cb: () => void) => {
 };
 /** How long a tapped answer shows as chosen before the next question slides in. */
 const PICKED_MS = 170;
-/** The «Buscar este» panel opens in this time (CSS below says the same). */
-const OPEN_MS = 260;
 
 const HEADING = "type-heading text-[1.6rem] leading-tight outline-none md:text-3xl";
 
@@ -146,9 +144,6 @@ export function ModelFinder({ fxRate }: { fxRate: number | null }) {
   const [gearbox, setGearbox] = useState<Gearbox | null>(null);
   const [priorities, setPriorities] = useState<Priority[]>([]);
   const [result, setResult] = useState<FinderAnswer | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  // A panel stays mounted after its first opening, so it can also close with the animation.
-  const [mounted, setMounted] = useState<string[]>([]);
   const [pending, start] = useTransition();
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const reduced = useSyncExternalStore(watchReduced, () => window.matchMedia(REDUCED).matches, () => false);
@@ -156,7 +151,6 @@ export function ModelFinder({ fxRate }: { fxRate: number | null }) {
   const top = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const advancing = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const panels = useRef<Map<string, HTMLDivElement>>(new Map());
   const headingId = useId();
   const resultsId = useId();
 
@@ -225,24 +219,12 @@ export function ModelFinder({ fxRate }: { fxRate: number | null }) {
 
   function startOver() {
     setResult(null);
-    setOpen(null);
-    setMounted([]);
     setDirection("back");
     setStep(0);
   }
 
+  // «Buscar este» goes straight to the search's review (signed out, the email pop-up comes first).
   function searchThis(p: Pick, rank: number) {
-    const key = `${p.make} ${p.model}`;
-    setOpen((current) => (current === key ? null : key));
-    if (open === key) return;
-    setMounted((m) => (m.includes(key) ? m : [...m, key]));
-    // Once open, the search box comes into view if it fell below the fold.
-    setTimeout(() => {
-      const panel = panels.current.get(key);
-      if (!panel) return;
-      const { bottom } = panel.getBoundingClientRect();
-      if (bottom > window.innerHeight) panel.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
-    }, reduced ? 0 : OPEN_MS);
     rememberFinderPick(p.make, p.model);
     logFinderEvent("model_finder_search_clicked", { make: p.make, model: p.model, rank, year_from: p.yearFrom });
   }
@@ -264,15 +246,12 @@ export function ModelFinder({ fxRate }: { fxRate: number | null }) {
               <ol className="space-y-3">
                 {result.picks.map((p, i) => {
                   const key = `${p.make} ${p.model}`;
-                  const isOpen = open === key;
-                  const panelId = `${resultsId}-${i}`;
                   return (
                     <li
                       key={key}
                       data-testid="model-finder-pick"
                       className={cn(
-                        "rounded-lg border bg-card p-4 transition-[border-color,box-shadow] duration-200 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-300 motion-safe:ease-out motion-safe:fill-mode-both",
-                        isOpen && "border-foreground shadow-[0_0_0_1px_var(--foreground)]",
+                        "rounded-lg border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-300 motion-safe:ease-out motion-safe:fill-mode-both",
                       )}
                       style={{ animationDelay: `${80 + i * 70}ms` }}
                     >
@@ -281,40 +260,15 @@ export function ModelFinder({ fxRate }: { fxRate: number | null }) {
                         {years(p)} · piden unos <span className="type-figure text-foreground">USD {AR.format(p.priceUsd)}</span>
                       </p>
                       <p className="mt-2 text-[15px] leading-snug">{p.reason}.</p>
-                      <Button
-                        type="button"
-                        className="mt-3 h-12 w-full gap-2 text-[16px] active:scale-[0.985] motion-reduce:active:scale-100 sm:w-auto sm:px-5"
-                        variant={isOpen ? "outline" : "default"}
-                        aria-expanded={isOpen}
-                        aria-controls={panelId}
-                        onClick={() => searchThis(p, i + 1)}
-                        data-testid="model-finder-search"
-                      >
-                        {isOpen ? "Cerrar" : "Buscar este"}
-                        <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", isOpen && "rotate-180")} />
-                      </Button>
-                      <div
-                        id={panelId}
-                        className={cn(
-                          "grid transition-[grid-template-rows,opacity] duration-[260ms] ease-out motion-reduce:transition-none",
-                          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-                        )}
-                        inert={!isOpen}
-                      >
-                        <div
-                          className="min-h-0 overflow-hidden"
-                          ref={(el) => {
-                            if (el) panels.current.set(key, el);
-                            else panels.current.delete(key);
-                          }}
-                        >
-                          {mounted.includes(key) ? (
-                            <div className="mt-1">
-                              <LandingSearch initialText={p.prompt} />
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
+                      <LandingSearch
+                        initialText={p.prompt}
+                        onStart={() => searchThis(p, i + 1)}
+                        cta={{
+                          label: "Buscar este",
+                          testId: "model-finder-search",
+                          className: "h-12 w-full gap-2 text-[16px] active:scale-[0.985] motion-reduce:active:scale-100 sm:w-auto sm:px-5",
+                        }}
+                      />
                     </li>
                   );
                 })}
