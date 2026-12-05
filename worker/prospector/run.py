@@ -81,11 +81,13 @@ def known_index(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def candidates(conn, prospects: list[Prospect], *, known: dict[str, dict[str, Any]], zone_map, now: datetime
-               ) -> tuple[list[Candidate], list[dict[str, Any]]]:
+def candidates(conn, prospects: list[Prospect], *, known: dict[str, dict[str, Any]], zone_map, now: datetime,
+               hooks: bool = True) -> tuple[list[Candidate], list[dict[str, Any]]]:
+    """hooks=False skips the market cars (validation messages only talk about their own car)."""
     models = {(r["make"], r["model"]) for p in prospects for r in p.listings if r.get("make") and r.get("model")}
-    log(f"buscando ganchos de {len(models)} modelos (últimas {F.HOOK_HOURS} h)")
-    pool = db.hook_pool(conn, models, F.HOOK_HOURS)
+    if hooks:
+        log(f"buscando ganchos de {len(models)} modelos (últimas {F.HOOK_HOURS} h)")
+    pool = db.hook_pool(conn, models, F.HOOK_HOURS) if hooks else []
     out = []
     for p in prospects:
         prior = next((known[k] for k in p.keys if k in known), None)
@@ -307,7 +309,7 @@ def _run(args) -> int:
         target = args.new if args.validacion else max(0, args.new - pending)
         log(f"{pending} primeros mensajes siguen listos sin enviar: hoy se escriben {target}")
 
-    ranked, pool = candidates(conn, prospects, known=known, zone_map=zone_map, now=now)
+    ranked, pool = candidates(conn, prospects, known=known, zone_map=zone_map, now=now, hooks=not args.validacion)
     cache_path = STATE_DIR / "telefonos.json"
     cache = _load_json(cache_path, {})
     call = claude.run

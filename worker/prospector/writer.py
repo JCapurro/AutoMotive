@@ -86,21 +86,27 @@ Respondé solo con el JSON del esquema."""
 
 VALIDATION_WRITER = """
 
-MODO VALIDACIÓN (Juan, 01/12/2026: «un mensaje que sea para validar el producto»). Manda sobre las reglas de arriba donde choquen:
+MODO VALIDACIÓN (Juan, 01/12/2026: «un mensaje que sea para validar el producto»; forma nueva aprobada el 05/12/2026, después de que una agencia contestó «No entiendo este mensaje»). Manda sobre las reglas de arriba donde choquen:
 - Solo se escribe con "auto_de_su_stock": las dos variantes son de ese tipo. Sin "auto_de_su_stock" no hay mensaje.
 - No se ofrece nada: ni prueba, ni "15 días", ni "gratis", ni "se los dejo andando". No se vende.
-- 4 párrafos: (a) el saludo y Juan se presenta y dice qué es Ese Auto, igual que arriba; (b) su auto contra los parecidos, con las mismas reglas de "auto_de_su_stock"; (c) una frase que diga que Juan está armando esto con agencias y quiere saber si les sirve de verdad; (d) la pregunta, exactamente "¿Les serviría verlo de todo su stock?" (Juan, 01/12/2026), o "¿Te serviría verlo de todo tu stock?" si el saludo es a una persona por su nombre.
-- Ejemplo de la forma (los números son de muestra, usá los de los hechos): "Hola, ¿cómo andan? Soy Juan, de Ese Auto, una página que mira todo el día los avisos de Mercado Libre, Facebook y otros portales.
+- Palabras de todos los días: NO uses "mediana", "la mitad pide", "declaran detalles", "algo pendiente" ni porcentajes. Del auto van solo: el auto y su precio ("auto", "precio_publicado"), cuántos parecidos hay ("parecidos_publicados") y que la mayoría pide entre los dos precios de "la_mitad_pide_entre". Nada de dónde queda su precio: el rango ya lo muestra, y decirlo suena a que está caro o barato.
+- 4 párrafos:
+  (a) el saludo, y Juan se presenta (siempre con «Soy Juan», en las dos variantes: «Me llamo Juan» no pasa el control) como quien armó Ese Auto y dice qué es: una página que junta los avisos de autos de Mercado Libre, Facebook y otros sitios;
+  (b) cómo llegó a ellos: mirando los avisos encontró su agencia y su auto ("auto" de "auto_de_su_stock") con su precio, y después cuántos parecidos hay publicados y entre qué precios pide la mayoría;
+  (c) qué hace por ellos: que pueden ver eso para cada auto de su stock sin buscar a mano, y que la página les avisa si aparece uno parecido más barato; y que Juan lo está armando con agencias y quiere saber si sirve de verdad;
+  (d) la pregunta, exactamente "¿Les serviría verlo de todos sus autos?", o "¿Te serviría verlo de todos tus autos?" si el saludo es a una persona por su nombre (y entonces todo el mensaje en voseo singular: "tu agencia", "tu Golf", "podés").
+- Decir que los encontró mirando los avisos está bien (es cómo llegó a ellos, no cómo consiguió el número).
+- Ejemplo de la forma, aprobado por Juan el 05/12/2026 (los números son de muestra, usá los de los hechos): "Hola, ¿cómo andan? Soy Juan, armé Ese Auto, una página que junta los avisos de autos de Mercado Libre, Facebook y otros sitios.
 
-Miré su Gol Trend 2016 de $14.500.000: hay 23 parecidos publicados y la mitad pide entre $13.200.000 y $15.100.000. De esos, 4 declaran detalles; sin ellos, su precio queda 4 % arriba de la mediana.
+Mirando los avisos encontré su agencia y su Golf Comfortline 2018 de US$ 16.500. Hay 66 parecidos publicados, y la mayoría pide entre US$ 14.400 y US$ 16.500.
 
-Lo estoy armando con agencias y quiero saber si sirve de verdad.
+Eso lo pueden ver para cada auto de su stock, sin buscar a mano, y la página les avisa si aparece uno parecido más barato. Lo estoy armando con agencias y quiero saber si sirve de verdad.
 
-¿Les serviría verlo de todo su stock?\""""
+¿Les serviría verlo de todos sus autos?\""""
 
 VALIDATION_REVIEWER = """
 
-MODO VALIDACIÓN (Juan, 01/12/2026). Manda sobre las reglas de arriba donde choquen: el mensaje NO ofrece nada (ofrecer prueba, "15 días", "gratis" o "se los dejo andando" es error) y no tiene que decir que eligen la zona, que llega un mail ni que pueden cargar sus autos. Tiene que: presentarse y decir qué es Ese Auto; traer su auto contra los parecidos con las mismas reglas de "auto_de_su_stock"; decir que Juan lo está armando con agencias y quiere saber si les sirve; y terminar con la pregunta «¿Les serviría verlo de todo su stock?» (o «¿Te serviría verlo de todo tu stock?» si el saludo es a una persona por su nombre). Sin "auto_de_su_stock" en los hechos: descartar."""
+MODO VALIDACIÓN (Juan, 01/12/2026; forma nueva del 05/12/2026). Manda sobre las reglas de arriba donde choquen: el mensaje NO ofrece nada (ofrecer prueba, "15 días", "gratis" o "se los dejo andando" es error) y no tiene que decir que eligen la zona ni que llega un mail. Tiene que, en 4 párrafos: presentarse como quien armó Ese Auto y decir qué es (una página que junta los avisos de autos); contar que mirando los avisos encontró su agencia y su auto, con su precio, cuántos parecidos hay y entre qué precios pide la mayoría (los números exactos de "auto", "precio_publicado", "parecidos_publicados" y "la_mitad_pide_entre"); decir que pueden ver eso para cada auto sin buscar a mano y que les avisa si aparece uno parecido más barato, y que Juan lo está armando con agencias y quiere saber si sirve; y terminar con «¿Les serviría verlo de todos sus autos?» (o «¿Te serviría verlo de todos tus autos?» si el saludo es a una persona por su nombre). Es error usar "mediana", "la mitad pide", "declaran detalles", "algo pendiente", un porcentaje o decir dónde queda su precio (arriba, abajo, en línea): una agencia contestó «No entiendo este mensaje» por esas palabras. Decir que los encontró mirando los avisos NO es decir cómo consiguió el número: está bien. Sin "auto_de_su_stock" en los hechos: descartar."""
 
 MODE = "venta"   # run.py sets "validacion"
 
@@ -198,9 +204,27 @@ def _facts_for_model(facts: dict[str, Any]) -> dict[str, Any]:
     return strip(facts)
 
 
+# Validation messages say the car, its price, how many look-alikes and the range: our own words confused an
+# agency («No entiendo este mensaje», 05/12/2026), so they are stopped before the reviewer sees them.
+_VALIDATION_JARGON = (
+    (re.compile(r"mediana", re.I), "usa «mediana»"),
+    (re.compile(r"\d\s?%"), "tiene un porcentaje"),
+    (re.compile(r"declara|pendiente", re.I), "habla de los que declaran detalles"),
+    (re.compile(r"la mitad", re.I), "dice «la mitad» en vez de «la mayoría»"),
+    (re.compile(r"15 d[ií]as|gratis|andando|prueba", re.I), "ofrece algo"),
+)
+
+
+def validation_problems(text: str) -> list[str]:
+    return [problem for pattern, problem in _VALIDATION_JARGON if pattern.search(text or "")]
+
+
 def _checked(job: Job) -> None:
     for v in job.variants:
-        v["problemas_automaticos"] = rules.check(v.get("texto", ""), job.facts, hook_type=v.get("tipo_gancho"))
+        problems = rules.check(v.get("texto", ""), job.facts, hook_type=v.get("tipo_gancho"))
+        if MODE == "validacion":
+            problems += validation_problems(v.get("texto", ""))
+        v["problemas_automaticos"] = problems
 
 
 def draft(jobs: list[Job], *, examples: list[dict[str, Any]], call: Callable[[claude.Call], dict],
