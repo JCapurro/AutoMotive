@@ -2,8 +2,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { renderStatic } from "@/lib/test-utils/render";
 
 vi.mock("@/lib/price-lookup-server", () => ({ priceLookupOn: vi.fn(async () => false) }));
 vi.mock("server-only", () => ({}));
@@ -341,7 +342,7 @@ describe("/guias/<marca>/<modelo>", () => {
 
   it("renders the notice, the sections, the questions, the FAQ and the prefilled CTA, without prices or internal fields", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [ROW], error: null }).client);
-    const html = renderToStaticMarkup(await GuidePage(params("toyota", "corolla")));
+    const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     expect(html).toContain(GUIDE_COPY.notice);
     expect(html).toContain("Toyota Corolla usado: guía orientativa para revisarlo");
     for (const name of [
@@ -365,7 +366,7 @@ describe("/guias/<marca>/<modelo>", () => {
 
   it("puts «En resumen» and a «Crear mi búsqueda» link before the sections, and the FAQ, Article and breadcrumb JSON-LD", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [ROW], error: null }).client);
-    const html = renderToStaticMarkup(await GuidePage(params("toyota", "corolla")));
+    const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     const summary = html.indexOf('data-testid="guide-summary"');
     const top = html.indexOf('data-testid="guide-cta-top"');
     const sections = html.indexOf("¿Qué fallas conocidas tiene el Toyota Corolla?</h2>");
@@ -403,7 +404,7 @@ describe("/guias/<marca>/<modelo>", () => {
 
   it("an unchecked source never reaches the page", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [{ ...ROW, sources: [{ title: "Foro dudoso", url: "https://foro.test", kind: "foro", verified: false }] }], error: null }).client);
-    const html = renderToStaticMarkup(await GuidePage(params("toyota", "corolla")));
+    const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     expect(html).not.toContain("Foro dudoso");
   });
 
@@ -419,7 +420,7 @@ describe("/guias/<marca>/<modelo>", () => {
   it("«Última actualización» is the content's date, not the last publish", async () => {
     // Republished on 20/12 without touching the text of 05/11: updated_at is not even read.
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [{ ...ROW, updated_at: "2026-12-20T12:00:00Z" }], error: null }).client);
-    const html = renderToStaticMarkup(await GuidePage(params("toyota", "corolla")));
+    const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     expect(html).toContain("Última actualización: 5 de noviembre de 2026");
     expect(html).not.toContain("diciembre");
   });
@@ -435,13 +436,13 @@ describe("/guias and the sitemap", () => {
 
   it("the index lists the published models by make, and says so when there are none", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [{ make: "Toyota", model: "Corolla", slug_make: "toyota", slug_model: "corolla", content_updated_at: ROW.content_updated_at }], error: null }).client);
-    const html = renderToStaticMarkup(await GuidesIndex());
+    const html = await renderStatic(await GuidesIndex());
     expect(html).toContain('href="/guias/toyota/corolla"');
     const ld = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1]) as { "@type": string; mainEntity: { itemListElement: { url: string }[] } };
     expect(ld["@type"]).toBe("CollectionPage");
     expect(ld.mainEntity.itemListElement.map((i) => i.url)).toEqual([expect.stringMatching(/\/guias\/toyota\/corolla$/)]);
     vi.mocked(createPublicClient).mockReturnValue(client({ data: null, error: { code: "PGRST205", message: "x" } }).client);
-    expect(renderToStaticMarkup(await GuidesIndex())).toContain(GUIDE_COPY.indexEmpty);
+    expect(await renderStatic(await GuidesIndex())).toContain(GUIDE_COPY.indexEmpty);
   });
 
   it("the sitemap adds /guias and each published model; without the table or on an error it keeps the static entries", async () => {
@@ -515,7 +516,7 @@ describe("a model with several generations", () => {
 
   it("renders a nav to each generation, one h2 per chapter with an h3 per generation, and the CTA with every year", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: rows, error: null }).client);
-    const html = renderToStaticMarkup(await GuidePage(params("toyota", "corolla")));
+    const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     expect(html).toContain('aria-label="Generaciones"');
     for (const anchor of ["guia", "generacion-e170", "generacion-e210"]) {
       expect(html).toContain(`href="#${anchor}"`);
@@ -545,7 +546,7 @@ describe("a model with several generations", () => {
 
   it("one guide without a label is the whole page, without the generations nav", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [WHOLE], error: null }).client);
-    const html = renderToStaticMarkup(await GuidePage(params("toyota", "corolla")));
+    const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     expect(html).not.toContain('aria-label="Generaciones"');
     expect(html).toMatch(/<h2 id="fallas-titulo"[^>]*>¿Qué fallas conocidas tiene el Toyota Corolla\?<\/h2>/);
     expect(html).not.toMatch(/<h3[^>]*>Todo el modelo/);
