@@ -154,6 +154,9 @@ export const PriceCheckConfigInput = z.object({ enabled: z.boolean(), share: z.b
 /** «¿Está bien de precio?», fase 2: app_config.price_lookup (lib/price-lookup.ts). */
 export const PRICE_LOOKUP_CONFIG_MESSAGE = "price_lookup necesita enabled (true/false); per_ip_hour, per_day y ml_per_day (enteros de 0 a 100000) son opcionales.";
 export const PriceLookupConfigInput = z.object({ enabled: z.boolean(), per_ip_hour: z.number().int().min(0).max(100000).optional(), per_day: z.number().int().min(0).max(100000).optional(), ml_per_day: z.number().int().min(0).max(100000).optional() }).strict();
+/** Asistente /elegir: app_config.model_finder (lib/model-finder.ts). */
+export const MODEL_FINDER_CONFIG_MESSAGE = "model_finder necesita enabled (true/false); min_supply (entero de 1 a 1000) y events_per_minute (entero de 0 a 10000) son opcionales.";
+export const ModelFinderConfigInput = z.object({ enabled: z.boolean(), min_supply: z.number().int().min(1).max(1000).optional(), events_per_minute: z.number().int().min(0).max(10000).optional() }).strict();
 /** Portada: app_config.landing_hero, the new hero's switch and the share of visitors who see it (lib/landing-hero.ts). */
 export const LANDING_HERO_CONFIG_MESSAGE = "landing_hero necesita enabled (true/false), share (entero de 0 a 100) y events_per_minute (entero de 0 a 10000).";
 export const LandingHeroConfigInput = z.object({ enabled: z.boolean(), share: z.number().int().min(0).max(100), events_per_minute: z.number().int().min(0).max(10000) }).passthrough();
@@ -536,6 +539,7 @@ export function validateConfigChange(key: string, value: unknown, current: unkno
   if (key === "price_why" && !PriceWhyConfigInput.safeParse(value).success) return PRICE_WHY_CONFIG_MESSAGE;
   if (key === "price_check" && !PriceCheckConfigInput.safeParse(value).success) return PRICE_CHECK_CONFIG_MESSAGE;
   if (key === "price_lookup" && !PriceLookupConfigInput.safeParse(value).success) return PRICE_LOOKUP_CONFIG_MESSAGE;
+  if (key === "model_finder" && !ModelFinderConfigInput.safeParse(value).success) return MODEL_FINDER_CONFIG_MESSAGE;
   if (key === "guide_prices" && !GuidePricesConfigInput.safeParse(value).success) return GUIDE_PRICES_CONFIG_MESSAGE;
   if (key === "dealer_program" && !DealerProgramConfigInput.safeParse(value).success) return DEALER_PROGRAM_CONFIG_MESSAGE;
   // PAR-01: every block with source and as_of, valid ranges and scales (lib/cost-estimator.ts, the parser's own rules).
@@ -667,6 +671,9 @@ export function configFieldLabel(key: string, path: string): string {
   }
   if (key === "price_lookup") {
     return ({ enabled: "/precio: pegar un link o cargar un auto a mano", per_ip_hour: "Consultas por IP y hora", per_day: "Consultas por día, entre todos", ml_per_day: "Avisos de Mercado Libre leídos a pedido por día" } as Record<string, string>)[path] ?? path;
+  }
+  if (key === "model_finder") {
+    return ({ enabled: "Asistente «¿No sabés qué modelo?» (/elegir) y sus entradas", min_supply: "Avisos a la venta mínimos de un modelo y año para recomendarlo", events_per_minute: "Tope de eventos del asistente por minuto" } as Record<string, string>)[path] ?? path;
   }
   if (key === "guide_prices") {
     return ({ enabled: "Precios publicados en las guías", min_n: "Avisos mínimos de un año para mostrarlo", min_years: "Años mínimos para mostrar la tabla" } as Record<string, string>)[path] ?? path;

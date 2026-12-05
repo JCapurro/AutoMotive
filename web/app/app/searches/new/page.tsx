@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 
 import { AssistedSearch } from "@/components/app/assisted-search";
 import { SearchForm } from "@/components/app/search-form";
@@ -9,6 +10,7 @@ import type { SearchLimit } from "@/lib/assisted";
 import { isEmailOnly, requireUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
 import { track } from "@/lib/events";
+import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { type PlanLimits, freeResultQuota, locationCap, planPrice, searchCapacity } from "@/lib/pro";
 import type { SearchValues } from "@/lib/search-form";
 import { searchIntentPrompt } from "@/lib/search-intent";
@@ -82,6 +84,11 @@ export default async function NewSearchPage({ searchParams }: PageProps<"/app/se
       <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Nueva búsqueda</h1>
         <p className="text-sm text-muted-foreground">Decinos qué auto estás buscando. Ese Auto monitorea por vos.</p>
+        {cfg.modelFinder?.enabled === true ? (
+          <p className="text-sm">
+            <Link href={MODEL_FINDER_PATH} className="font-medium underline underline-offset-3" data-testid="model-finder-entry">{MODEL_FINDER_COPY.entry}</Link>
+          </p>
+        ) : null}
       </div>
       {emailOnly && user.email ? <p className="rounded-lg bg-muted px-4 py-3 text-sm [overflow-wrap:anywhere]">
         Te vamos a avisar a <b>{user.email}</b>. Si no ves nuestros emails, buscalos en Spam o Promociones.
@@ -107,6 +114,7 @@ export default async function NewSearchPage({ searchParams }: PageProps<"/app/se
             sellerFilter={sellerFilter}
             lockedPro={lockedPro}
             trialFull={trialFull}
+            finderLink={cfg.modelFinder?.enabled === true}
           />
         </TabsContent>
         <TabsContent value="assisted" forceMount className="pt-3 data-[state=inactive]:hidden">

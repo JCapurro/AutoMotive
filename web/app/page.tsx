@@ -7,6 +7,7 @@ import { PublicPlans } from "@/components/public-plans";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
+import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { currentUser } from "@/lib/auth";
 import { money } from "@/lib/format";
 import { webConfig } from "@/lib/config";
@@ -57,6 +58,17 @@ const BENEFITS = [
   { title: "Llegá temprano.", text: "Recibí la alerta cuando aparece." },
 ];
 
+/** /elegir, while app_config.model_finder is on: for who doesn't know the model yet. */
+function FinderEntry() {
+  return (
+    <p className="mt-4 text-[15px]">
+      <Link href={MODEL_FINDER_PATH} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" data-testid="model-finder-entry">
+        {MODEL_FINDER_COPY.entry}
+      </Link>
+    </p>
+  );
+}
+
 const WRAP = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10";
 
 export default async function Landing({ searchParams }: PageProps<"/">) {
@@ -101,6 +113,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                   Revisamos las publicaciones por vos y te escribimos cuando aparece uno a buen precio.
                 </p>
                 <LandingSearch signedIn={Boolean(user)} hero={counted} quick={{ models: heroModels(feed) }} />
+                {cfg.modelFinder?.enabled === true ? <FinderEntry /> : null}
               </div>
               {feed && feed.rows.length >= 3 ? <LandingFeedList feed={feed} /> : <Example />}
             </div>
@@ -116,6 +129,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                   <p>Ese Auto monitorea las publicaciones y te avisa cuando aparece uno que vale la pena mirar.</p>
                 </div>
                 <LandingSearch signedIn={Boolean(user)} hero={counted} />
+                {cfg.modelFinder?.enabled === true ? <FinderEntry /> : null}
               </div>
               <Example />
             </div>

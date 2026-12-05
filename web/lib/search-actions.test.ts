@@ -18,11 +18,20 @@ const state = vi.hoisted(() => ({
   rpc: [] as [string, Record<string, unknown> | undefined][],
   tables: [] as string[],
   track: vi.fn(),
+  /** The «Buscar este» cookie of /elegir, if any. */
+  finderCookie: undefined as string | undefined,
+  deletedCookies: [] as string[],
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (name === "ea_model_finder" && state.finderCookie ? { name, value: state.finderCookie } : undefined),
+    delete: (name: string) => { state.deletedCookies.push(name); },
+  }),
+}));
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn().mockResolvedValue({ id: "account" }) }));
 vi.mock("@/lib/events", () => ({ track: state.track }));
 vi.mock("@/lib/meta-pixel-server", () => ({ queuePixel: vi.fn() }));
@@ -78,6 +87,8 @@ beforeEach(() => {
   state.updated = null;
   state.rpc = [];
   state.tables = [];
+  state.finderCookie = undefined;
+  state.deletedCookies = [];
   state.track.mockClear();
 });
 
@@ -360,5 +371,22 @@ describe("color filter", () => {
     await previewSearch({ ...GOL, colors: ["rojo"] });
     const [, args] = state.rpc.find(([name]) => name === "preview_search")!;
     expect(args?.p_filters).toMatchObject({ colors: ["rojo"] });
+  });
+});
+
+describe("saveSearch: a search from /elegir («Buscar este»)", () => {
+  it("records model_finder_search_created with the model, once, and drops the cookie", async () => {
+    state.catalog = { make: "Chevrolet", model: "Corsa", body_types: ["hatchback"] };
+    state.finderCookie = encodeURIComponent("Chevrolet|Corsa");
+    await saveSearch(null, CORSA);
+    expect(state.track).toHaveBeenCalledWith(expect.anything(), "account", "model_finder_search_created", expect.objectContaining({ make: "Chevrolet", model: "Corsa", plan: "pass" }));
+    expect(state.deletedCookies).toEqual(["ea_model_finder"]);
+  });
+
+  it("records nothing of the sort without the cookie", async () => {
+    state.catalog = { make: "Chevrolet", model: "Corsa", body_types: ["hatchback"] };
+    await saveSearch(null, CORSA);
+    expect(state.track).toHaveBeenCalledWith(expect.anything(), "account", "search_created", expect.anything());
+    expect(state.track).not.toHaveBeenCalledWith(expect.anything(), "account", "model_finder_search_created", expect.anything());
   });
 });

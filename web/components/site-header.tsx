@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import { priceLookupOn } from "@/lib/price-lookup-server";
 import { cn } from "@/lib/utils";
 
-export async function SiteHeader({ signedIn, page }: { signedIn: boolean; page: "home" | "planes" | "guias" | "precio" }) {
+export async function SiteHeader({ signedIn, page }: { signedIn: boolean; page: "home" | "planes" | "guias" | "precio" | "elegir" }) {
   // /precio answers 404 while it is off: no link to it then.
   const priceLookup = await priceLookupOn();
   return (

@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import type { Catalog } from "@/lib/catalog";
 import { ANY_COLOR, BODY_TYPE, BODY_TYPE_CODES, type BodyType, COLOR, type ColorCode, FREQUENCY, FUEL, MARGIN, MIN_LEVEL_OPTIONS, PRO_LOCKED, SELLER, SELLER_FORM_HINT, SELLER_STRICT, TRANSMISSION, isBodyType } from "@/lib/copy";
 import { number } from "@/lib/format";
@@ -269,6 +270,7 @@ export function SearchForm({
   lockedPro = {},
   trialFull = null,
   onBusyChange,
+  finderLink = false,
 }: {
   catalog: Catalog;
   sources: Source[];
@@ -276,6 +278,8 @@ export function SearchForm({
   profileId: number | null;
   /** Several forms on one page (modo asistido) need distinct element ids. */
   idPrefix?: string;
+  /** app_config.model_finder on: «¿No sabés qué modelo? Te ayudo» under the model, to /elegir. */
+  finderLink?: boolean;
   /** What the assisted parse couldn't settle, shown above the fields. */
   notes?: string[];
   origin?: Omit<SaveOrigin, "edited">;
@@ -594,7 +598,12 @@ export function SearchForm({
                 ))}
               </NativeSelect>
             </Field>
-            <Field id={fid("model")} label="Modelo" error={fieldError("model")}>
+            <Field id={fid("model")} label="Modelo" error={fieldError("model")}
+              after={finderLink && !d.model ? (
+                <Link href={MODEL_FINDER_PATH} className="inline-flex min-h-8 items-center text-sm font-medium underline underline-offset-3" data-testid="model-finder-entry">
+                  {MODEL_FINDER_COPY.entry}
+                </Link>
+              ) : null}>
               <NativeSelect
                 id={fid("model")}
                 value={d.model}
@@ -1085,6 +1094,7 @@ function Field({
   label,
   hint,
   error,
+  after,
   className,
   children,
 }: {
@@ -1092,6 +1102,8 @@ function Field({
   label: string;
   hint?: string;
   error?: React.ReactNode;
+  /** Under the field, after its error. */
+  after?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -1103,6 +1115,7 @@ function Field({
       </Label>
       {children}
       {error}
+      {after}
     </div>
   );
 }
