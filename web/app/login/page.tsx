@@ -7,10 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { localMailbox } from "@/lib/env";
 import { isInAppBrowser } from "@/lib/in-app-browser";
 import { safeNext } from "@/lib/navigation";
+import { sharePreview } from "@/lib/share-preview";
 
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Ingresar" };
+export const metadata: Metadata = { title: "Ingresar", ...sharePreview({ title: "Ingresar", path: "/login" }) };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;

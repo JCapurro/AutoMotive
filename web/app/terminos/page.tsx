@@ -5,8 +5,9 @@ import { Contact, LegalPage } from "@/components/legal-page";
 import { contactEmail } from "@/lib/env";
 import { webConfig } from "@/lib/config";
 import { modelLessText, type PlanCaps, planPrice, resultsText } from "@/lib/pro";
+import { sharePreview } from "@/lib/share-preview";
 
-export const metadata: Metadata = { title: "Términos de uso" };
+export const metadata: Metadata = { title: "Términos de uso", ...sharePreview({ title: "Términos de uso", path: "/terminos" }) };
 export const dynamic = "force-dynamic";
 
 // F7, punto 7. A first version for the pilot: have it reviewed before a

@@ -8,8 +8,9 @@ import { DEALER_CONTACT_PRIVACY_LINE } from "@/lib/dealer-contact";
 import { channelOn } from "@/lib/dealer-program";
 import { contactEmail } from "@/lib/env";
 import { SELL_INTENT_PRIVACY_LINE } from "@/lib/sell-intent";
+import { sharePreview } from "@/lib/share-preview";
 
-export const metadata: Metadata = { title: "Política de privacidad" };
+export const metadata: Metadata = { title: "Política de privacidad", ...sharePreview({ title: "Política de privacidad", path: "/privacidad" }) };
 // PAR-05, Prueba B: one line depends on app_config.sell_intent.agencies_contact.
 export const dynamic = "force-dynamic";
 
