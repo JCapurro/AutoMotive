@@ -7,9 +7,16 @@ import { currentUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
 import { isPassOffer } from "@/lib/pro";
 
+const TITLE = "Planes";
+const DESCRIPTION = "Compará la prueba gratis, Particular, Pro y Custom con precio a convenir. Elegí cómo buscar con Ese Auto.";
+
 export const metadata: Metadata = {
-  title: "Planes",
-  description: "Compará la prueba gratis, Particular, Pro y Custom con precio a convenir. Elegí cómo buscar con Ese Auto.",
+  title: TITLE,
+  description: DESCRIPTION,
+  // Without its own openGraph a shared link shows the site's title. A page's own
+  // openGraph drops the layout's picture, so the site's one is named again.
+  openGraph: { type: "website", locale: "es_AR", siteName: "eseauto.com.ar", title: TITLE, description: DESCRIPTION, url: "/planes", images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default async function PlanesPage({ searchParams }: PageProps<"/planes">) {
