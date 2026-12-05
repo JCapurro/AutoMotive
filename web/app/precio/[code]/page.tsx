@@ -9,7 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { webConfig } from "@/lib/config";
 import { ageLine, km, money, vehicle } from "@/lib/format";
 import { publishedIsPartial } from "@/lib/price";
-import { PRICE_CHECK_COPY, priceCheckPrompt, priceCheckSummary, pricePoints, publicPriceGap } from "@/lib/price-check";
+import { PRICE_CHECK_COPY, PRICE_CHECK_PATH, priceCheckPrompt, priceCheckSummary, pricePoints, publicPriceGap } from "@/lib/price-check";
 import { priceCheckData } from "@/lib/price-check-server";
 
 // The switch, the listing's state and its price change at any time: never cached.
@@ -22,11 +22,16 @@ export async function generateMetadata({ params }: PageProps<"/precio/[code]">):
   const data = await priceCheckData(code);
   if (!data) return { title: "No encontramos este auto", robots: { index: false, follow: false } };
   const cfg = await webConfig();
-  const name = vehicle(data.listing);
+  const title = `${vehicle(data.listing)}: ${PRICE_CHECK_COPY.eyebrow.toLowerCase()}`;
+  const description = priceCheckSummary(data.listing, data.comparables, cfg.minComparables, cfg.priceCheck.maxGapPct) ?? PRICE_CHECK_COPY.ogLine;
   return {
-    title: `${name}: ${PRICE_CHECK_COPY.eyebrow.toLowerCase()}`,
-    description: priceCheckSummary(data.listing, data.comparables, cfg.minComparables, cfg.priceCheck.maxGapPct) ?? PRICE_CHECK_COPY.ogLine,
+    title,
+    description,
     robots: { index: false, follow: false },
+    // Without its own openGraph the page shows the site's title under the car's
+    // picture when the link is shared. The picture comes from ./opengraph-image.tsx.
+    openGraph: { type: "website", locale: "es_AR", siteName: "eseauto.com.ar", title, description, url: `${PRICE_CHECK_PATH}/${code}` },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

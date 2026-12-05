@@ -16,10 +16,15 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   if (!(await priceLookupOn())) return { title: "No encontramos esta página", robots: { index: false, follow: false } };
+  const title = PRICE_LOOKUP_COPY.title;
+  const description = PRICE_LOOKUP_COPY.metaDescription;
   return {
-    title: PRICE_LOOKUP_COPY.title,
-    description: PRICE_LOOKUP_COPY.metaDescription,
+    title,
+    description,
     alternates: { canonical: PRICE_CHECK_PATH },
+    // A page's own openGraph drops the layout's picture, so the site's one is named again.
+    openGraph: { type: "website", locale: "es_AR", siteName: "eseauto.com.ar", title, description, url: PRICE_CHECK_PATH, images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
