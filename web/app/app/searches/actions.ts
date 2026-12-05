@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { ASSISTED_MAX_CHARS, ASSISTED_MIN_CHARS, ASSISTED_WORKER_STALE_MS, AssistedOutput } from "@/lib/assisted";
@@ -11,6 +12,7 @@ import { track } from "@/lib/events";
 import { thousands } from "@/lib/format";
 import { cleanResultsViewed } from "@/lib/list-position";
 import { marginAccess } from "@/lib/margin-data";
+import { FINDER_COOKIE, parseFinderCookie } from "@/lib/model-finder";
 import { queuePixel } from "@/lib/meta-pixel-server";
 import { type PlanLimits, freeResultQuota, locationCap, locationCapText } from "@/lib/pro";
 import {
@@ -321,6 +323,7 @@ async function recordSearchRequest(
   const plan = (access as { plan?: string } | null)?.plan ?? null;
   if (jobId == null) {
     await track(supabase, userId, "search_created", { plan, mode, models_detected: 1, searches_created: 1, by_body_type: byBodyType });
+    await recordFinderSearch(supabase, userId, plan, mode);
     return;
   }
   const job = String(jobId);
@@ -339,6 +342,25 @@ async function recordSearchRequest(
       ? output.data.drafts.some((d) => isModelLess(d.values) && d.values.body_types.length > 0)
       : null,
   });
+  await recordFinderSearch(supabase, userId, plan, mode);
+}
+
+/**
+ * A search that came from «Buscar este» in /elegir (its cookie, one day):
+ * model_finder_search_created with the model it suggested, once.
+ */
+async function recordFinderSearch(supabase: Client, userId: string, plan: string | null, mode: string): Promise<void> {
+  let pick: { make: string; model: string } | null = null;
+  try {
+    const store = await cookies();
+    pick = parseFinderCookie(store.get(FINDER_COOKIE)?.value);
+    if (pick) store.delete(FINDER_COOKIE);
+  } catch {
+    // Outside a request (or cookies unavailable): the search is saved, the event is lost.
+    return;
+  }
+  if (!pick) return;
+  await track(supabase, userId, "model_finder_search_created", { plan, mode, make: pick.make, model: pick.model });
 }
 
 /** The review of an assisted request ended (models saved, discarded or none fit the plan). */

@@ -3,6 +3,8 @@ import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/env";
 import { guidePath, makePath, METHOD_PATH } from "@/lib/guides";
 import { publishedGuideIndex } from "@/lib/guides-data";
+import { MODEL_FINDER_PATH } from "@/lib/model-finder";
+import { modelFinderOn } from "@/lib/model-finder-server";
 import { PRICE_CHECK_PATH } from "@/lib/price-check";
 import { priceLookupOn } from "@/lib/price-lookup-server";
 
@@ -22,6 +24,15 @@ function latest(dates: string[]): string | undefined {
   return [...dates].sort().at(-1);
 }
 
+/** The model finder (/elegir), only while it is on. */
+async function modelFinderEntry(): Promise<MetadataRoute.Sitemap> {
+  try {
+    return (await modelFinderOn()) ? [{ url: `${siteUrl}${MODEL_FINDER_PATH}`, changeFrequency: "monthly", priority: 0.6 }] : [];
+  } catch {
+    return [];
+  }
+}
+
 /** «¿Está bien de precio?» (/precio), only while it is on. */
 async function priceLookupEntry(): Promise<MetadataRoute.Sitemap> {
   try {
@@ -33,7 +44,7 @@ async function priceLookupEntry(): Promise<MetadataRoute.Sitemap> {
 
 /** F7, punto 11: the landing and the pages anyone can read; PAR-04: /guias and each published guide. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const lookup = await priceLookupEntry();
+  const lookup = [...(await priceLookupEntry()), ...(await modelFinderEntry())];
   let guides: Awaited<ReturnType<typeof publishedGuideIndex>> = [];
   try {
     guides = await publishedGuideIndex();

@@ -7,6 +7,7 @@ import { type DealerSellersConfig, parseDealerSellers } from "@/lib/dealer-buyin
 import { type DealerProgram, parseDealerProgram } from "@/lib/dealer-program";
 import { type InMomentSwitches, inMomentSwitches } from "@/lib/in-moment-offer";
 import { type LandingHeroConfig, landingHeroConfig } from "@/lib/landing-hero";
+import { type ModelFinderConfig, modelFinderConfig } from "@/lib/model-finder";
 import { type PriceCheckConfig, priceCheckConfig } from "@/lib/price-check";
 import { type PriceLookupConfig, priceLookupConfig } from "@/lib/price-lookup";
 import { type PriceWhySwitches, priceWhySwitches } from "@/lib/price-why";
@@ -56,6 +57,8 @@ export type WebConfig = {
   priceCheck: PriceCheckConfig;
   /** app_config.price_lookup (docs/PLAN_ESTA_BIEN_DE_PRECIO.md, fase 2): /precio takes a link or a car by hand, off without the row or when app_config couldn't be read. */
   priceLookup: PriceLookupConfig;
+  /** app_config.model_finder (docs/superpowers/specs/2026-12-05-asistente-elegir-modelo-design.md): /elegir and its entrances, off without the row or when app_config couldn't be read. */
+  modelFinder: ModelFinderConfig;
   /** app_config.dealer_program, fase 3: «Vendedores» (sellers_enabled, off without it) and the dealers' daily cap of requests. */
   dealerSellers: DealerSellersConfig;
 };
@@ -93,7 +96,7 @@ export const webConfig = cache(async (): Promise<WebConfig> => {
   const { data, error } = await createAdminClient()
     .from("app_config")
     .select("key, value")
-    .in("key", ["comparables", "watchlist_stale_days", "pro_offer", "commercial_pilot", "plan_limits", "alerts_max_per_user_day", "email_only_signup", "risk", "cost_estimator", "sell_intent", "zone_notice", "trial_reserve", "landing_hero", "dealer_program", "in_moment_offer", "price_why", "price_check", "price_lookup"]);
+    .in("key", ["comparables", "watchlist_stale_days", "pro_offer", "commercial_pilot", "plan_limits", "alerts_max_per_user_day", "email_only_signup", "risk", "cost_estimator", "sell_intent", "zone_notice", "trial_reserve", "landing_hero", "dealer_program", "in_moment_offer", "price_why", "price_check", "price_lookup", "model_finder"]);
   const values = Object.fromEntries((data ?? []).map((row) => [row.key, row.value]));
   const comparables = (values.comparables ?? {}) as { min_n?: number; year_tol?: number; km_tol_pct?: number; max_age_days?: number };
   return {
@@ -121,5 +124,6 @@ export const webConfig = cache(async (): Promise<WebConfig> => {
     priceWhy: priceWhySwitches(error ? null : values.price_why),
     priceCheck: priceCheckConfig(error ? null : values.price_check),
     priceLookup: priceLookupConfig(error ? null : values.price_lookup),
+    modelFinder: modelFinderConfig(error ? null : values.model_finder),
   };
 });
