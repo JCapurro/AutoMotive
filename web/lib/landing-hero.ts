@@ -30,12 +30,16 @@ export function heroBucket(value: string | undefined | null): number | null {
 }
 
 /**
- * Which hero a visit gets. The new one only with the switch on, for a visitor
- * with a bucket under the share; a signed-in user, a visitor without a bucket
- * (tracking refused, a prefetch) or an unreadable config get today's.
+ * Which hero a visit gets. With the switch on and a share of 100 the new one is
+ * everyone's. Under 100 the two are being compared: the new one only for an
+ * anonymous visitor with a bucket under the share; a signed-in user or a visitor
+ * without a bucket (tracking refused, a prefetch) get the old one, as does
+ * everyone with the switch off or an unreadable config.
  */
 export function heroVariant(cfg: LandingHeroConfig | null, bucket: string | undefined | null, signedIn: boolean): HeroVariant {
-  if (!cfg?.enabled || signedIn) return "a";
+  if (!cfg?.enabled) return "a";
+  if (cfg.share >= 100) return "b";
+  if (signedIn) return "a";
   const n = heroBucket(bucket);
   return n !== null && n < cfg.share ? "b" : "a";
 }

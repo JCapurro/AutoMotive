@@ -24,7 +24,7 @@ describe("the hero test's switch and split", () => {
     expect(heroBucket(undefined)).toBeNull();
   });
 
-  it("shows the new hero only with the switch on, to anonymous visitors under the share", () => {
+  it("compares the two under 100: the new one only to anonymous visitors under the share", () => {
     const on = { enabled: true, share: 50 };
     expect(heroVariant(on, "49", false)).toBe("b");
     expect(heroVariant(on, "50", false)).toBe("a");
@@ -32,8 +32,14 @@ describe("the hero test's switch and split", () => {
     expect(heroVariant(on, undefined, false)).toBe("a");
     expect(heroVariant({ enabled: false, share: 100 }, "10", false)).toBe("a");
     expect(heroVariant(null, "10", false)).toBe("a");
-    expect(heroVariant({ enabled: true, share: 100 }, "99", false)).toBe("b");
     expect(heroVariant({ enabled: true, share: 0 }, "0", false)).toBe("a");
+  });
+
+  it("shows the new hero to everyone at 100, signed in or without a bucket", () => {
+    const all = { enabled: true, share: 100 };
+    expect(heroVariant(all, "99", false)).toBe("b");
+    expect(heroVariant(all, "99", true)).toBe("b");
+    expect(heroVariant(all, undefined, false)).toBe("b");
   });
 });
 
