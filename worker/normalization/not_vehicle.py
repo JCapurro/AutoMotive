@@ -132,6 +132,21 @@ _PARTS = (
     r"marcos? (?:de |del )?(?:climatiz|estereo|radio|espejo|optica|faro|puerta|tablero|parrilla|palanca"
     r"|cromado|consola)\w*",
 )
+# Still active as cars on 2026-12-04, many at a made-up USD price that skewed
+# the comparables («Brazo cardanico ... Ford Fiesta 1996» at USD 82.000).
+_PARTS += (
+    r"brazos?", r"engranajes?", r"plafon\w*", r"retens?", r"retenes", r"filtros?", r"cachas?", r"carburador\w*",
+    r"defensas?", r"block", r"semi ?ejes?", r"tren (?:delantero|trasero)", r"discos? (?:delanter|traser)\w*",
+    rf"movimientos? {_MAKE}",
+    # Not «Turbo Peugeot 208 GT 2021» (equipment, below) nor «BOMBA Gol Trend».
+    r"turbo (?:de|para|nuevo|original|actuador|diesel)",
+    r"bombas? (?:agua|aceite|direccion|depresora|pedal|clutch|lava|modulo|doble|electro\w*)",
+    # Ford sells an Escape: only with the words of an exhaust, or another make.
+    r"escapes?[ -](?:silen\w*|completo|corto|cano\w*|original|hks)",
+    rf"escapes? (?!ford\b){_MAKE}",
+    r"motor (?:semi ?armado|con 04|k4m|k7m|maxion)",
+    rf"caja (?:manual|carga) (?:de )?{_MAKE}",
+)
 # Words a part's title may open with before the part («Vendo frente de...»,
 # «Kit faros auxiliares», «Juego de llantas», «Base Moldura», and Facebook's
 # «Sold · » on a listing that sold).
@@ -150,7 +165,7 @@ _EQUIPMENT = (
     r"cajas?", r"techo solar", r"llantas?", r"ruedas?", r"cubiertas?", r"neumaticos?", r"estereos?",
     r"e?sterios?", r"stereos?", r"pantallas?", r"displays?", r"radios?(?! (?:taxi|llamada|remis))",
     r"alarmas?", r"airbags?", r"accesorios?", r"asesorios?", r"luces", r"leds?", r"insignias?",
-    r"campanas?",
+    r"campanas?", r"turbo",
     # «Motor» and then a model or an engine code, no make: «Motor gol trend
     # 1.6», «Motor CFZ Gol/Suran/Fox». Not what a car's title says of its own
     # engine («Motor impecable, Gol Trend», «Motor: 1.4 Litros Turbo», a real

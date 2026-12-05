@@ -803,7 +803,8 @@ DOUBTFUL = [
     ("2027 Volkswagen Polo", 285_000, "Volkswagen", "Polo"),
 ]
 PARTS_BY_TITLE_SINCE_1107 = {"Torpedo y centro de volante Chevrolet tracker sin detalles",
-                             "4 Llantas Ford 16 pulgadas"}
+                             "4 Llantas Ford 16 pulgadas",
+                             "TURBO COMPRSOR FORD"}
 WIDE_CATALOG = CATALOG + [CatalogModel(make="Chevrolet", model="Onix", body_types=("hatchback",)),
                           CatalogModel(make="Chevrolet", model="Tracker", body_types=("suv",)),
                           CatalogModel(make="Volkswagen", model="Polo", body_types=("hatchback",))]
