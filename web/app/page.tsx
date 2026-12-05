@@ -100,7 +100,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                 <p className="max-w-[42ch] text-[16.5px] leading-snug text-muted-foreground md:text-[19px]">
                   Revisamos las publicaciones por vos y te escribimos cuando aparece uno a buen precio.
                 </p>
-                <LandingSearch signedIn={false} hero={counted} quick={{ models: heroModels(feed) }} />
+                <LandingSearch signedIn={Boolean(user)} hero={counted} quick={{ models: heroModels(feed) }} />
               </div>
               {feed && feed.rows.length >= 3 ? <LandingFeedList feed={feed} /> : <Example />}
             </div>
