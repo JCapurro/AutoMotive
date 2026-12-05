@@ -804,3 +804,19 @@ def test_writer_checks_each_variant_with_its_type():
     writer._checked(job)
     assert job.variants[0]["problemas_automaticos"] == []
     assert any("un solo auto" in p for p in job.variants[1]["problemas_automaticos"])
+
+
+
+def test_validation_mode_stops_our_own_words():
+    approved = ("Hola, ¿cómo andan? Soy Juan, armé Ese Auto, una página que junta los avisos de autos de Mercado "
+                "Libre, Facebook y otros sitios.\n\nMirando los avisos encontré su agencia y su Golf Comfortline 2018 "
+                "de US$ 16.500. Hay 66 parecidos publicados, y la mayoría pide entre US$ 14.400 y US$ 16.500.\n\n"
+                "Eso lo pueden ver para cada auto de su stock, sin buscar a mano, y la página les avisa si aparece uno "
+                "parecido más barato. Lo estoy armando con agencias y quiero saber si sirve de verdad.\n\n"
+                "¿Les serviría verlo de todos sus autos?")
+    assert writer.validation_problems(approved) == []
+    old = ("Miré su Golf 2018 de US$ 16.500: hay 66 parecidos y la mitad pide entre US$ 14.400 y US$ 16.500. "
+           "Sin los 2 que declaran detalles o algo pendiente, su precio queda 6 % arriba de la mediana.")
+    assert writer.validation_problems(old) == ["usa «mediana»", "tiene un porcentaje",
+                                               "habla de los que declaran detalles", "dice «la mitad» en vez de «la mayoría»"]
+    assert writer.validation_problems("¿Se los dejo andando gratis 15 días?") == ["ofrece algo"]
