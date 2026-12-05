@@ -187,3 +187,25 @@ class InventoryTargetTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_usadossantafe_reads_the_mini_cards_without_a_flight_record():
+    html = """
+    <div class="AvisoCardMini-module__x__cardDestacado" id="aviso-261112-1326-32LF6">
+      <img src="/_next/image?url=https%3A%2F%2Fexample.test%2Ffoto.webp%3Falt%3Dmedia&amp;w=1600&amp;q=75">
+      <div class="AvisoCardMini-module__x__content">
+        <h3 class="AvisoCardMini-module__x__titulo">Renault<!-- --> <!-- -->Logan</h3>
+        <h3 class="AvisoCardMini-module__x__version">1.6</h3>
+        <span class="AvisoCardMini-module__x__infoItem"> 2013</span>
+        <span class="AvisoCardMini-module__x__infoItem"> 230.000 Km</span>
+        <div class="AvisoCardMini-module__x__precio"><span>US$ 10.500</span></div>
+        <div class="AvisoCardMini-module__x__ubicacion">
+          <span class="AvisoCardMini-module__x__ubicacionTexto">Santo Tomé, SF</span></div>
+      </div>
+    </div>
+    <div id="aviso-261112-1326-SOLD1"><span>VENDIDO</span></div>
+    """
+    [item] = SantaFe.parse_search(html)
+    assert (item.listing_id, item.titulo, item.anio, item.km) == ("261112-1326-32LF6", "Renault Logan 1.6", 2013, 230000)
+    assert (item.precio, item.moneda, item.ubicacion) == (10500, "USD", "Santo Tomé, SF")
+    assert item.imagenes == ["https://example.test/foto.webp?alt=media"]

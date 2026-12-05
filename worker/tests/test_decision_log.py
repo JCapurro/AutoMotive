@@ -166,6 +166,8 @@ async def notify(candidates, rows, *, audiences=None, hidden=(), existing=(), se
                         sent_today=AsyncMock(return_value=dict(sent or {})),
                         alert_caps=AsyncMock(return_value=dict(caps or {})), insert_decisions=insert_decisions), \
             patch.object(service, "_min_n", AsyncMock(return_value=5)), \
+            patch.object(service, "load_noise", AsyncMock(return_value=service.listing_noise(None))), \
+            patch.object(service, "_price_why_email", AsyncMock(return_value=False)), \
             patch.object(service, "flag_order", AsyncMock(return_value=service.config.DEFAULT_FLAG_ORDER)), \
             patch.object(service, "_guides", AsyncMock(return_value=({}, 0))), \
             patch.object(service, "load_rules", AsyncMock(return_value=Rules())), \

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Awaitable, Callable, Iterator
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import httpx
 
@@ -53,6 +53,17 @@ def _records(doc) -> list[dict]:
             if record.get("id") and record.get("tipo") and record.get("marca"):
                 records[str(record["id"])] = record
     return list(records.values())
+
+
+def _card_image(card, base: str) -> str | None:
+    image = card.select_one("img[src]")
+    if not image:
+        return None
+    src = image["src"]
+    # The mini cards serve photos through the site's resizer: keep the original.
+    if urlparse(src).path == "/_next/image":
+        return next(iter(parse_qs(urlparse(src).query).get("url", [])), None) or urljoin(base, src)
+    return urljoin(base, src)
 
 
 class UsadosSantaFeScraper(PublicCatalogScraper):
@@ -132,21 +143,26 @@ class UsadosSantaFeScraper(PublicCatalogScraper):
             lid = card["id"][6:]
             if lid in seen or lid in excluded or re.search(r"\bvendido\b", text_of(card) or "", re.I):
                 continue
-            title = text_of(card.select_one("h2"))
+            # Mini cards (2026-12): h3 title and version. Older cards: h2 and h3.
+            mini = card.select_one("h3[class$='__titulo']")
+            title = text_of(mini or card.select_one("h2"))
+            version = text_of(card.select_one("h3[class$='__version']" if mini else "h3"))
             if not title:
                 raise RuntimeError("usadossantafe: incomplete rendered card")
             specs = [text_of(el) or "" for el in card.select("[class*='infoItem']")]
-            amount, currency = price(text_of(card.select_one("[class*='precionum']")))
-            image = card.select_one("img[src]")
+            amount, currency = price(text_of(card.select_one(
+                "[class$='__precio']" if mini else "[class*='precionum']")))
+            image = _card_image(card, cls.BASE)
             seen[lid] = cls.annotate_partial_price(Listing(source=cls.name, listing_id=lid,
-                titulo=title + (" " + v if (v := text_of(card.select_one("h3"))) else ""),
+                titulo=title + (" " + version if version else ""),
                 url=cls.BASE + "/aviso/" + lid, precio=amount, moneda=currency,
                 anio=next((int(v) for v in specs if re.fullmatch(r"(?:19|20)\d{2}", v)), None),
                 km=next((to_int(v) for v in specs if re.search(r"\bkm\b", v, re.I)), None),
                 combustible=next((v for v in specs if re.search(r"nafta|diesel|diésel|gnc|híbr|eléct", v, re.I)), None),
                 transmision=next((v for v in specs if re.search(r"manual|autom", v, re.I)), None),
-                ubicacion=text_of(card.select_one("[class*='titulo2']")),
-                imagenes=[image["src"]] if image else []))
+                ubicacion=text_of(card.select_one(
+                    "[class$='__ubicacion']" if mini else "[class*='titulo2']")),
+                imagenes=[image] if image else []))
         return list(seen.values())
 
     @staticmethod

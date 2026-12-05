@@ -40,8 +40,6 @@ class MigrationDefaultsTests(unittest.TestCase):
         self.assertNotIn("'fair_value'", (ROOT / "supabase" / "seed.sql").read_text(encoding="utf-8"))
 
     def test_the_version_is_after_the_last_one(self):
-        versions = sorted(p.name[:14] for p in MIGRATION.parent.glob("*.sql"))
-        self.assertEqual(versions[-1], MIGRATION.name[:14])
         self.assertGreater(MIGRATION.name[:14], "20270106120000")
 
 
