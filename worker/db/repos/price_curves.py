@@ -31,10 +31,12 @@ async def models_to_fit(cx: AsyncConnection, *, min_listings: int, max_age_days:
 
 
 async def pool(cx: AsyncConnection, make: str, model: str) -> list[dict[str, Any]]:
-    """public.price_pool(make, model): what the fit and cohort_err read."""
+    """public.price_pool(make, model) with each listing's source: what the fit and cohort_err read, after
+    intelligence/fair_value.trusted_floor."""
     rows = await (await cx.execute(
-        'SELECT id, probable_repost_of, year, "trim", transmission, mileage_km, price_usd '
-        "  FROM public.price_pool(%s, %s)", (make, model))).fetchall()
+        'SELECT p.id, p.probable_repost_of, p.year, p."trim", p.transmission, p.mileage_km, p.price_usd, '
+        "       l.source "
+        "  FROM public.price_pool(%s, %s) p JOIN public.listings l ON l.id = p.id", (make, model))).fetchall()
     return [dict(r) for r in rows]
 
 

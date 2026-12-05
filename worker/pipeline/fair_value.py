@@ -86,7 +86,7 @@ def fit_model(rows: list[dict[str, Any]], params: Mapping[str, Any], *, make: st
               comparables: Mapping[str, Any], partial_pct: float, was_enabled: bool,
               fitted_at: datetime) -> tuple[fv.Curve | None, fv.Gate]:
     """Fit and gate one model (CPU only: run it in a thread)."""
-    obs = fv.observations(rows)
+    obs = fv.observations(fv.trusted_floor(rows, comparables))
     curve = fv.fit(obs, params, make=make, model=model)
     gate = fv.evaluate(curve, obs, params, comparables=comparables, partial_pct=partial_pct,
                        was_enabled=was_enabled)
@@ -131,7 +131,8 @@ async def fit_all(*, trigger: str, dry_run: bool = False, only: tuple[str, str] 
     run_id: int | None = None
     try:
         cfg = await IntelligenceConfig.load()
-        comparables = dict(cfg.comparables)
+        # As stored: the floor's keys (confirm_sources, trusted_floor) are comparables()'s own.
+        comparables = {**(await db.get_config("comparables", {}) or {}), **cfg.comparables}
         partial_pct = float(cfg.curve("guards")["partial_pct"])
         fitted_at = datetime.now(timezone.utc)
         async with db.connection() as cx:
