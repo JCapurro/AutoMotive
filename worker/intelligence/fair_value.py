@@ -141,6 +141,38 @@ def observations(rows: Iterable[Mapping[str, Any]]) -> list[Obs]:
     return out
 
 
+def trusted_floor(rows: Iterable[Mapping[str, Any]], comparables: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
+    """The pool rows the fit may read: comparables()'s trusted floor (migration 20270131120000) per year.
+
+    Down payments published as the price are most of some model-years; the year's median then lands on them
+    and the price trim drops the real prices (Peugeot 208 2022 at USD 4.816, 2026-12-02). A row below
+    trusted_floor.ratio × the median of the confirm_sources rows of its year ±year_tol is left out. Without
+    the key, or with fewer than trusted_floor.min_n trusted rows in that window, the row stays."""
+    rows = list(rows)
+    cfg = comparables if isinstance(comparables, Mapping) else {}
+    rule, sources = cfg.get("trusted_floor"), cfg.get("confirm_sources")
+    if not isinstance(rule, Mapping) or not isinstance(sources, list):
+        return rows
+    ratio, min_n = _num(rule.get("ratio")), _num(rule.get("min_n"))
+    if ratio is None or not 0 < ratio < 1:
+        return rows
+    min_n = 10 if min_n is None else max(min_n, 1)
+    tol = _int(cfg.get("year_tol"))
+    tol = 1 if tol is None else tol
+    trusted: dict[int, list[float]] = {}
+    for r in rows:
+        year, price = _int(r.get("year")), _num(r.get("price_usd"))
+        if year is not None and price is not None and price > 0 and r.get("source") in sources:
+            trusted.setdefault(year, []).append(price)
+    floors: dict[int, float] = {}
+    for year in {_int(r.get("year")) for r in rows} - {None}:
+        window = [p for y in range(year - tol, year + tol + 1) for p in trusted.get(y, ())]
+        if len(window) >= min_n:
+            floors[year] = ratio * median(window)
+    return [r for r in rows
+            if (price := _num(r.get("price_usd"))) is None or price >= floors.get(_int(r.get("year")), 0.0)]
+
+
 @dataclass(frozen=True)
 class Curve:
     make: str
@@ -584,4 +616,4 @@ def shadow(listing: Mapping[str, Any], profile: Mapping[str, Any], result: Match
 
 
 __all__ = ["CURVE", "CURVE_NOVERSION", "Curve", "FV_VERSION", "FairValue", "Gate", "Obs", "budget", "enabled_by", "evaluate",
-           "fair_value", "fit", "median", "observations", "percentile", "rule_h", "sample_of", "shadow", "slope"]
+           "fair_value", "fit", "median", "observations", "percentile", "rule_h", "sample_of", "shadow", "slope", "trusted_floor"]
