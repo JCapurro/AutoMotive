@@ -7,8 +7,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { webConfig } from "@/lib/config";
 import { SELL_INTENT, type SellIntentAnswer, sellIntentAnswer, sellIntentEmailId } from "@/lib/sell-intent";
 import { currentAnswer, resolveViewer } from "@/lib/sell-intent-server";
+import { sharePreview } from "@/lib/share-preview";
 
-export const metadata: Metadata = { title: "Tu auto actual", robots: { index: false } };
+export const metadata: Metadata = { title: "Tu auto actual", robots: { index: false }, ...sharePreview({ title: "Tu auto actual", path: "/vender-mi-auto" }) };
 export const dynamic = "force-dynamic";
 
 /**

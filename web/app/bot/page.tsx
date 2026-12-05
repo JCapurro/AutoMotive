@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 
 import { LegalPage } from "@/components/legal-page";
+import { sharePreview } from "@/lib/share-preview";
 import { DIRECTORY_PATH } from "@/lib/web-bot-auth";
 
-export const metadata: Metadata = {
-  title: "EseAutoBot",
-  description: "El robot de Ese Auto: qué lee, cómo se identifica y cómo pedir que no lea tu sitio.",
-};
+const TITLE = "EseAutoBot";
+const DESCRIPTION = "El robot de Ese Auto: qué lee, cómo se identifica y cómo pedir que no lea tu sitio.";
+
+export const metadata: Metadata = { title: TITLE, description: DESCRIPTION, ...sharePreview({ title: TITLE, description: DESCRIPTION, path: "/bot" }) };
 
 // Keep these in sync with worker/web_bot_auth.py (USER_AGENT) and the VPS.
 const USER_AGENT = "EseAutoBot/1.0 (+https://eseauto.com.ar/bot)";
