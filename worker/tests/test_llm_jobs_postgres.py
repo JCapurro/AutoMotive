@@ -82,16 +82,16 @@ class QueueTests(LlmJobsCase):
         self.assertEqual(models, ["Fiesta", "Polo"])
 
     async def test_models_the_catalog_lacks_are_counted(self):
-        tesla = await self.enqueue("Tesla Model 3 2021")
-        await self.enqueue("Tesla Model 3 2021")
+        rivian = await self.enqueue("Rivian R1T 2021")
+        await self.enqueue("Rivian R1T 2021")
         await self.enqueue(FIESTA_TEXT)
 
         self.assertEqual(await llm_jobs.drain(replay_provider()), 3)
 
         async with db.connection() as cx:
             rows = await (await cx.execute("SELECT * FROM catalog_misses")).fetchall()
-        self.assertEqual([(r["said"], r["make"], r["count"]) for r in rows], [("tesla model 3", None, 2)])
-        self.assertEqual(rows[0]["last_llm_job_id"], tesla + 1)
+        self.assertEqual([(r["said"], r["make"], r["count"]) for r in rows], [("rivian r1t", None, 2)])
+        self.assertEqual(rows[0]["last_llm_job_id"], rivian + 1)
         self.assertLessEqual(rows[0]["first_seen_at"], rows[0]["last_seen_at"])
 
     async def test_a_known_make_with_an_unknown_model_keeps_the_make(self):

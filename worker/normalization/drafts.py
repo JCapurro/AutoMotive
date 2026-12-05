@@ -244,8 +244,8 @@ def _body_types(entry: CatalogModel | None, make: str, d: SearchDraft, notes: li
     """The body types the draft can carry to the form (see the module docstring)."""
     said = _ordered(c for c in d.body_types if c in BODY_TYPE_LABELS)
     if entry is None:
-        # A vehicle the catalog doesn't know: the user picks one, and "Tesla
-        # Model 3 sedán" must not become any sedán.
+        # A vehicle the catalog doesn't know: the user picks one, and "Rivian
+        # R1T pickup" must not become any pickup.
         unknown = (d.model or "").strip() or ((d.make or "").strip() and not make)
         return [] if unknown else said
     wanted = list(said)

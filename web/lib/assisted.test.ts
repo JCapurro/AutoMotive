@@ -47,7 +47,7 @@ describe("llm_jobs.output (sección 8.4)", () => {
 });
 
 describe("draft → structured form", () => {
-  const [fiesta, , tesla, vento] = AssistedOutput.parse(WORKER_OUTPUT).drafts;
+  const [fiesta, , rivian, vento] = AssistedOutput.parse(WORKER_OUTPUT).drafts;
 
   it("fills the vehicle and keeps the user's defaults for the rest", () => {
     const { values, notes } = draftToValues(fiesta, BASE);
@@ -78,10 +78,10 @@ describe("draft → structured form", () => {
   });
 
   it("an unresolved vehicle arrives blank, with the worker's note", () => {
-    const { values, notes } = draftToValues(tesla, BASE);
+    const { values, notes } = draftToValues(rivian, BASE);
     expect([values.make, values.model]).toEqual(["", ""]);
     expect(values.year_min).toBe(2020);
-    expect(notes[0]).toContain("Tesla Model 3");
+    expect(notes[0]).toContain("Rivian R1T");
   });
 
   it("an unknown zone keeps the default place and says so", () => {

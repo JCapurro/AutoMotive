@@ -47,11 +47,11 @@ def test_trim_inside_the_model_field():
 
 
 def test_unknown_model_leaves_the_vehicle_for_the_user():
-    out = norm(make="Tesla", model="Model 3", year_min=2021)
+    out = norm(make="Rivian", model="R1T", year_min=2021)
     assert not out["resolved"]
     assert (out["values"]["make"], out["values"]["model"]) == ("", "")
     assert out["values"]["year_min"] == 2021
-    assert "Tesla Model 3" in out["notes"][0]
+    assert "Rivian R1T" in out["notes"][0]
 
 
 def test_known_make_unknown_model_keeps_the_make():
@@ -67,11 +67,11 @@ def test_the_arrizo_resolves_with_its_versions():
 
 
 def test_catalog_misses_are_what_did_not_resolve():
-    drafts = [draft(make="Chery", model="Omoda 5"), draft(make="Tesla", model="Model 3"),
+    drafts = [draft(make="Chery", model="Omoda 5"), draft(make="Rivian", model="R1T"),
               draft(make="Ford", model="Fiesta"), draft(make="Chevrolet"), draft(make="Lada"),
               draft(make="Chery", model="Chery Omoda 5"), draft(model="SUV"), draft(make="Chery", model="Omoda 5")]
     assert catalog_misses(seed_catalog(), drafts) == [
-        ("chery omoda 5", "Chery"), ("tesla model 3", None), ("lada", None)]
+        ("chery omoda 5", "Chery"), ("rivian r1t", None), ("lada", None)]
 
 
 def test_catalog_misses_skip_trait_words():
@@ -259,7 +259,7 @@ def test_submodels_name_their_body_type():
 
 
 def test_an_unknown_vehicle_does_not_become_a_search_by_body_type():
-    for kw in ({"make": "Tesla", "model": "Model 3"}, {"make": "Tesla"}):
+    for kw in ({"make": "Rivian", "model": "R1T"}, {"make": "Rivian"}):
         values = norm(body_types=["sedan"], price_max=40000, currency="USD", **kw)["values"]
         assert (values["make"], values["model"], values["body_types"]) == ("", "", [])
     # A known make without a model keeps them: the user still picks the model.
@@ -282,7 +282,7 @@ def test_grouping_with_body_types():
     suv_and_pickup = group(draft(**suv), draft(**{**suv, "body_types": ["pickup"]}))
     assert [v["body_types"] for v in suv_and_pickup] == [["suv"], ["pickup"]]
     # Unresolved drafts without body types are still never grouped.
-    assert len(group(draft(make="Tesla", model="Model 3"), draft(make="Tesla", model="Model 3"))) == 2
+    assert len(group(draft(make="Rivian", model="R1T"), draft(make="Rivian", model="R1T"))) == 2
 
 
 def test_body_types_reach_the_matching():
@@ -398,8 +398,8 @@ def test_a_trait_word_as_the_model_does_not_take_the_body_type():
     out = norm(model="gasolero", body_types=["suv"], price_max=20000, currency="USD")
     assert (out["values"]["model"], out["values"]["body_types"]) == ("", ["suv"])
     assert not any("No encontramos" in n for n in out["notes"])
-    # A vehicle the catalog doesn't know still does not become any sedán.
-    assert norm(make="Tesla", model="Model 3", body_types=["sedan"])["values"]["body_types"] == []
+    # A vehicle the catalog doesn't know still does not become any pickup.
+    assert norm(make="Rivian", model="R1T", body_types=["pickup"])["values"]["body_types"] == []
 
 
 def test_the_schema_offers_timing_and_old_recordings_stay_valid():

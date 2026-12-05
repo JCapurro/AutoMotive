@@ -61,7 +61,7 @@ class AlertRepoTests(PostgresTestCase):
         ids = await db.create_alert(user_id=TG_USER, chat_id=TG_USER, name="VW Gol/Fox",
                                     filters={"marcas": ["vw"], "modelos": ["gol trend", "Fox"]})
         again = await db.create_alert(user_id=TG_USER, chat_id=TG_USER, name="x",
-                                      filters={"marcas": ["Tesla"], "modelos": ["Model 3"]})
+                                      filters={"marcas": ["Rivian"], "modelos": ["R1T"]})
 
         alerts = {a["id"]: a for a in await db.list_alerts(user_id=TG_USER)}
         self.assertEqual(len(ids), 2)
@@ -69,7 +69,7 @@ class AlertRepoTests(PostgresTestCase):
                          ["Volkswagen Gol Trend", "Volkswagen Fox"])
         self.assertEqual(alerts[ids[0]]["filters"]["modelos"], ["Gol Trend"])
         # Not in the catalog: kept as typed, so the bot still searches it.
-        self.assertEqual(alerts[again[0]]["filters"]["marcas"], ["Tesla"])
+        self.assertEqual(alerts[again[0]]["filters"]["marcas"], ["Rivian"])
         async with db.connection() as cx:
             users = await (await cx.execute("SELECT count(*) AS n FROM profiles")).fetchone()
         self.assertEqual(users["n"], 1)

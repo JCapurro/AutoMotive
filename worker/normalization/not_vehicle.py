@@ -59,7 +59,7 @@ SOURCES = frozenset({"facebook"})
 # Makes, as a title writes them (accents stripped, lowercase).
 _MAKE = (r"(?:alfa romeo|audi|bmw|byd|changan|chery|chevrolet|chevy|citroen|dodge|ds|fiat|ford|geely|haval"
          r"|honda|hyundai|isuzu|jac|jeep|kia|land rover|lexus|lifan|mercedes(?: benz)?|mini|mitsubishi"
-         r"|nissan|peugeot|porsche|ram|renault|seat|smart|subaru|suzuki|toyota|volkswagen|volks|volvo|vw)")
+         r"|nissan|peugeot|porsche|ram|renault|seat|smart|subaru|suzuki|tesla|toyota|volkswagen|volks|volvo|vw)")
 # A part's name, as the first word(s) of a title (accents stripped, lowercase).
 _PARTS = (
     # «Parqgolpe delantero de Citroën C4».
