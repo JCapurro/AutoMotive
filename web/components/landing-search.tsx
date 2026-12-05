@@ -82,13 +82,18 @@ function useClientSession(skip: boolean): boolean | null {
  * The home passes `hero`, the variant of its hero test (lib/landing-hero.ts),
  * so both are counted the same way, and with variant b also `quick`: the
  * search is then built by tapping (LandingBuilder) instead of typed.
+ *
+ * /elegir passes `cta`: only the button is drawn, with its label, and the
+ * search is `initialText` as it is. Signed in it goes to the search's review;
+ * signed out, the same email pop-up comes first.
  */
-export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onStart, hero, quick }: {
+export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onStart, hero, quick, cta }: {
   signedIn?: boolean;
   initialText?: string;
   onStart?: () => void;
   hero?: HeroVariant;
   quick?: { models: string[] };
+  cta?: { label: string; className?: string; testId?: string };
 }) {
   const clientSignedIn = useClientSession(serverSignedIn !== undefined);
   const signedIn = serverSignedIn ?? Boolean(clientSignedIn);
@@ -188,7 +193,7 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
 
   return (
     <>
-      <form id="landing-search" className="mt-6 space-y-4" onSubmit={(event) => {
+      <form id={cta ? undefined : "landing-search"} className={cta ? "mt-3 space-y-2" : "mt-6 space-y-4"} onSubmit={(event) => {
         event.preventDefault();
         if (pending || !sessionKnown) return;
         onStart?.();
@@ -211,7 +216,7 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
         setOpen(true);
         if (hero) logLandingEvent("landing_dialog_opened", hero);
       }}>
-        {quick ? (
+        {cta ? null : quick ? (
           <LandingBuilder state={builder} onState={(update) => { setBuilder(update); setPromptError(""); }} models={quick.models} disabled={pending}
             invalid={Boolean(promptError)} describedBy={promptError ? promptErrorId : undefined} onStarted={startedOnce} />
         ) : (
@@ -219,7 +224,11 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
             invalid={Boolean(promptError)} describedBy={promptError ? promptErrorId : undefined} />
         )}
         {promptError ? <p id={promptErrorId} role="alert" className="-mt-2 text-sm text-destructive">{promptError}</p> : null}
-        {quick ? (
+        {cta ? (
+          <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className={cta.className} data-testid={cta.testId}>
+            {pending && signedIn ? "Continuando…" : cta.label}
+          </Button>
+        ) : quick ? (
           // Once there is a search the button follows the screen while the form is in view.
           <div className={prompt.trim().length >= ASSISTED_MIN_CHARS
             ? "sticky bottom-0 z-10 -mx-4 bg-[linear-gradient(to_bottom,transparent,var(--background)_10px)] px-4 py-2.5 sm:static sm:mx-0 sm:bg-none sm:p-0"
@@ -236,9 +245,11 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
             <Link href="/planes" className="inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">Ver planes</Link>
           </div>
         )}
-        <p className={quick ? "text-center text-sm text-muted-foreground sm:text-left" : "text-sm text-muted-foreground"}>
-          {signedIn ? "Prueba gratis por 3 días. Sin tarjeta." : "Probá gratis 3 días. Sin tarjeta y sin contraseña: solo tu email."}
-        </p>
+        {cta ? null : (
+          <p className={quick ? "text-center text-sm text-muted-foreground sm:text-left" : "text-sm text-muted-foreground"}>
+            {signedIn ? "Prueba gratis por 3 días. Sin tarjeta." : "Probá gratis 3 días. Sin tarjeta y sin contraseña: solo tu email."}
+          </p>
+        )}
         {/* The cookie notice sits here, in the page, so it never covers the button (components/meta-pixel.tsx). */}
         {quick ? <div id="consent-slot" /> : null}
       </form>
