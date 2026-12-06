@@ -97,13 +97,15 @@ const AUTOSAVE_FAILED = "No pudimos activar tu búsqueda automáticamente. Revis
  * out or finds no vehicle, the empty structured form takes over. With
  * enforced plan limits (`limit`), a request with more models than the plan's
  * room first asks which ones to activate. A single proposal without doubts is
- * saved at once (autosave) and the form below adjusts the saved search.
+ * saved at once (autosave) and the form below adjusts the saved search;
+ * with `reviewFirst` it is shown to confirm like any other.
  */
 export function AssistedSearch({
   catalog,
   sources,
   base,
   initialText = "",
+  reviewFirst = false,
   approximateLocation = null,
   limit = null,
   trialFull = null,
@@ -117,6 +119,8 @@ export function AssistedSearch({
   sources: Source[];
   base: SearchValues;
   initialText?: string;
+  /** /elegir's «Buscar este» (Juan, 06/12): the first proposal is confirmed by the user, never saved alone. */
+  reviewFirst?: boolean;
   approximateLocation?: DetectedLocation | null;
   limit?: SearchLimit | null;
   /** The trial's quota, once used up: no new listing is announced (docs/PRUEBA_HONESTA.md). */
@@ -210,7 +214,7 @@ export function AssistedSearch({
           resolved: draft.resolved,
         }));
         const next = afterParse(drafts.length, limit);
-        const auto = next === "review" && drafts.length === 1
+        const auto = !reviewFirst && next === "review" && drafts.length === 1
           ? autoSaveValues({ drafts: parsed.data.drafts, values: drafts[0].values, notes: drafts[0].notes, catalog, limit, approximateLocation: takeHere() ?? approximateLocation })
           : null;
         if (auto) {
@@ -284,7 +288,7 @@ export function AssistedSearch({
       clearTimeout(deadline);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [waitingJob, supabase, base, limit, modelLessSearch, maxLocations, sellerFilter, catalog, approximateLocation]);
+  }, [waitingJob, supabase, base, limit, modelLessSearch, maxLocations, sellerFilter, catalog, approximateLocation, reviewFirst]);
 
   // Medición (sección 8.4): what each request ended up showing, once per job and screen.
   const shownKey = phase.kind === "review" || phase.kind === "active" || phase.kind === "choose" || phase.kind === "full"

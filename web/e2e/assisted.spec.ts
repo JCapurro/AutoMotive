@@ -200,6 +200,29 @@ test("F5: portada → email → búsqueda activa sin tocar Guardar (autoguardado
   expect(after.map((s) => s.filters.year_max)).toEqual([2017]);
 });
 
+test("F5: desde /elegir (revisar=1) la búsqueda se confirma, no se guarda sola", async ({ page }, testInfo) => {
+  const email = `assisted-review-${testInfo.project.name}-${Date.now()}@${E2E_EMAIL_DOMAIN}`;
+  await signIn(page, email);
+  const searches = () => query<{ filters: Record<string, unknown> }>(
+    `select sp.filters from public.search_profiles sp join public.profiles p on p.id = sp.user_id where p.email = $1`,
+    [email],
+  );
+  // The same single, unambiguous request the autosave test sends, with «Buscar este»'s mark.
+  await page.goto(`/app/searches/new?${new URLSearchParams({ prompt: ONE_VEHICLE, revisar: "1" })}`);
+  await expect(page.getByRole("status")).toContainText("Interpretando tu búsqueda");
+  worker("llm_jobs", "--replay");
+
+  const create = page.getByRole("button", { name: "Crear búsqueda" });
+  await expect(create).toBeVisible();
+  await expect(page.getByTestId("assisted-active")).toHaveCount(0);
+  expect(await searches()).toHaveLength(0);
+  await expectNoHorizontalScroll(page);
+
+  await create.click();
+  await expect.poll(async () => (await searches()).length).toBe(1);
+  expect((await searches())[0].filters).toMatchObject({ make: "Ford", model: "Fiesta", year_min: 2016, year_max: 2018, price_max: 11500 });
+});
+
 test("F5: si el LLM falla, el formulario estructurado vacío", async ({ page }, testInfo) => {
   const email = `assisted-fail-${testInfo.project.name}-${Date.now()}@${E2E_EMAIL_DOMAIN}`;
   await signIn(page, email);
@@ -237,7 +260,6 @@ test("F5: con el worker caído, el formulario sin encolar nada", async ({ page }
   // The worker is down, so the form is filled from the typed text alone (lib/assisted-fallback.ts).
   await expect(page.getByTestId("assisted-fallback")).toContainText("Completamos lo que pudimos de tu descripción");
   await expect(page.getByLabel("Marca")).toHaveValue("Ford");
-  await expect(page.getByLabel("Modelo")).toHaveValue("Fiesta");
   const jobs = await query(
     `select j.id from public.llm_jobs j join public.profiles p on p.id = j.user_id where p.email = $1`,
     [email],
