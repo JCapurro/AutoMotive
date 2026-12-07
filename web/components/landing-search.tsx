@@ -231,16 +231,17 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           </Button>
         ) : quick ? (
           // Once there is a search the button follows the screen while the form is in view.
+          // md:h-11 (here and below): the Button's own md:h-8 would win over the height on a desktop.
           <div className={prompt.trim().length >= ASSISTED_MIN_CHARS
             ? "sticky bottom-0 z-10 -mx-4 bg-[linear-gradient(to_bottom,transparent,var(--background)_10px)] px-4 py-2.5 sm:static sm:mx-0 sm:bg-none sm:p-0"
             : ""}>
-            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-[16.5px] sm:h-11 sm:w-auto sm:px-4.5 sm:text-[15px]">
+            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-[16.5px] sm:h-11 sm:w-auto sm:px-4.5 sm:text-[15px] md:h-11">
               {pending && signedIn ? "Continuando…" : "Crear mi búsqueda"}
             </Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-11 px-4.5 text-[15px]">
+            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-11 px-4.5 text-[15px] md:h-11">
               {pending && signedIn ? "Continuando…" : "Crear mi búsqueda"}
             </Button>
             <Link href="/planes" className="inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">Ver planes</Link>

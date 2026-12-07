@@ -81,6 +81,36 @@ select ok(
   'landing_feed: a model one person searched is not'
 );
 
+-- 3b. The alert of «Cómo funciona» (20270207120000_landing_feed_alert): two of its
+--     match's questions, never the ones every seller gets, nothing of the seller.
+update public.matches
+   set question_origins = '[{"key": "greeting", "origin": "template", "text": "Hola, ¿cómo estás?"},
+                            {"key": "available", "origin": "template", "text": "¿Lo seguís teniendo?"},
+                            {"key": "holder", "origin": "template", "text": "¿Sos titular?"},
+                            {"key": "owners", "origin": "template", "text": "¿Cuántos dueños tuvo?"},
+                            {"key": "vtv", "origin": "template", "text": "¿Tiene VTV vigente?"},
+                            {"key": "crashes", "origin": "template", "text": "¿Tuvo choques o reparaciones importantes?"}]'
+ where listing_id = 990001;
+select is(
+  jsonb_array_length(public.landing_feed() -> 'alert' -> 'questions'),
+  2,
+  'landing_feed: the alert carries two seller questions'
+);
+select ok(
+  not (public.landing_feed() -> 'alert' -> 'questions' ?| array['Hola, ¿cómo estás?', '¿Lo seguís teniendo?', '¿Sos titular?']),
+  'landing_feed: never the questions every seller gets'
+);
+select is(
+  (select array_agg(k order by k) from jsonb_object_keys(public.landing_feed() -> 'alert') k),
+  array['km', 'make', 'median', 'model', 'n', 'questions', 'seen_at', 'source', 'trim', 'usd', 'where', 'year'],
+  'landing_feed: the alert says nothing of the seller and nothing Pro-only'
+);
+select ok(
+  (public.landing_feed() -> 'alert' ->> 'model') is distinct from 'Gol'
+    and (public.landing_feed() -> 'alert' ->> 'where') is distinct from 'Mendoza',
+  'landing_feed: a listing the rows would not show is never the alert'
+);
+
 -- 4. log_landing_event, as a visitor.
 set local role anon;
 select throws_ok($$select public.landing_feed()$$, '42501', null, 'landing_feed: anon is refused');

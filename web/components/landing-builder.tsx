@@ -1,21 +1,32 @@
 "use client";
 
 import { MapPin } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type { LandingHow } from "@/components/landing-events";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ASSISTED_MAX_CHARS } from "@/lib/assisted";
 import {
-  type Builder, blurred, builderPicking, builderText, EMPTY_BUILDER, HERE, HERO_BUDGETS, HERO_ZONES,
-  modelLabel, pickBudget, pickModel, pickOther, pickZone, typed,
+  type Builder, blurred, builderPicking, builderText, type FeedRow, HERE, HERO_BUDGETS, HERO_ZONES,
+  modelLabel, pickBudget, pickModel, pickOther, pickRow, pickZone, typed,
 } from "@/lib/landing-hero";
 import { clearHere, storeHere } from "@/lib/landing-here";
 import { detectDeviceLocation } from "@/lib/search-location";
 
-/** A row of the feed asks for «uno así»: the form takes that model (components/landing-feed.tsx). */
+/** A row of the feed asks for «uno así»: the form takes its model, year and price (components/landing-feed.tsx). */
 export const LANDING_PICK_EVENT = "landing-pick";
+
+type Picked = Pick<FeedRow, "model" | "year" | "usd">;
+
+function picked(detail: unknown): Picked | null {
+  if (detail === null || typeof detail !== "object") return null;
+  const { model, year, usd } = detail as Record<string, unknown>;
+  const whole = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
+  return typeof model === "string" && model.trim() && whole(year) && whole(usd)
+    ? { model: model.trim(), year: year as number, usd: usd as number }
+    : null;
+}
 
 const CHIP =
   "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-[15.5px] font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border disabled:text-muted-foreground aria-pressed:bg-(--mark) aria-pressed:text-[#14213d] aria-pressed:shadow-[inset_0_0_0_1.5px_#14213d]";
@@ -41,7 +52,10 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
   const id = useId();
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState(false);
+  const modelRow = useRef<HTMLUListElement>(null);
   const picking = builderPicking(state);
+  // A row's model that is not among the chips joins them, pressed, so the pick shows.
+  const chips = state.model && !models.includes(state.model) ? [state.model, ...models] : models;
 
   // The coordinates wait for the search only while «Mi ubicación» is the zone.
   useEffect(() => {
@@ -50,11 +64,18 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
 
   useEffect(() => {
     const onPick = (event: Event) => {
-      const model = (event as CustomEvent<string>).detail;
-      if (typeof model !== "string" || !model) return;
+      const row = picked((event as CustomEvent<unknown>).detail);
+      if (!row) return;
       onStarted("row");
-      onState(() => pickModel(EMPTY_BUILDER, model));
+      // The zone already tapped stays; model, year and ceiling are the row's.
+      onState((s) => pickRow(s, row));
       document.getElementById("crear-busqueda")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      // On a phone the row scrolls sideways: bring the pressed chip into sight.
+      requestAnimationFrame(() => {
+        const list = modelRow.current;
+        const chip = list?.querySelector('[aria-pressed="true"]');
+        if (list && chip) list.scrollLeft += chip.getBoundingClientRect().left - list.getBoundingClientRect().left - 16;
+      });
     };
     window.addEventListener(LANDING_PICK_EVENT, onPick);
     return () => window.removeEventListener(LANDING_PICK_EVENT, onPick);
@@ -85,8 +106,8 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
           <Label htmlFor={id} className="inline text-[15px] font-bold">¿Qué auto buscás?</Label>{" "}
           <span id={`${id}-help`} className="text-[13.5px] font-medium text-muted-foreground">Tocá uno, o «Otro» y escribilo.</span>
         </p>
-        <ul aria-label="Modelos más buscados" className={ROW}>
-          {models.map((model) => (
+        <ul ref={modelRow} aria-label="Modelos más buscados" className={ROW}>
+          {chips.map((model) => (
             <li key={model} className="shrink-0">
               <button type="button" className={CHIP} aria-pressed={state.model === model} disabled={disabled}
                 onClick={() => { onStarted("model"); onState((s) => pickModel(s, model)); }}>

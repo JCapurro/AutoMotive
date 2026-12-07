@@ -2,12 +2,15 @@ import { ArrowRight } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
+import { LandingAlert } from "@/components/landing-alert";
 import { LandingFeedList } from "@/components/landing-feed";
 import { LandingSearch } from "@/components/landing-search";
 import { PublicPlans } from "@/components/public-plans";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
+import { activeSourceNames } from "@/lib/active-sources";
+import { sourcesCopy } from "@/lib/home-sources";
 import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { currentUser } from "@/lib/auth";
 import { money } from "@/lib/format";
@@ -15,10 +18,10 @@ import { webConfig } from "@/lib/config";
 import { siteUrl } from "@/lib/env";
 import { jsonLdScript } from "@/lib/guides";
 import { landingFeed } from "@/lib/landing-feed";
-import { HERO_COOKIE, heroBucket, heroModels, heroVariant } from "@/lib/landing-hero";
-import { HOME_FAQ, homeJsonLd } from "@/lib/site-jsonld";
+import { type FeedAlert, HERO_COOKIE, heroBucket, heroModels, heroVariant } from "@/lib/landing-hero";
+import { homeFaq, homeJsonLd } from "@/lib/site-jsonld";
 
-// §50: hero, an example of what we flag, how it works, the four benefits and
+// §50: hero, an example of what we flag, how it works (with a real alert) and
 // the "Crear mi búsqueda" CTA. No chart to decode: a price list read with a
 // highlighter, the way anyone reads a price guide.
 const EXAMPLE = [
@@ -29,35 +32,27 @@ const EXAMPLE = [
   { name: "Ford Focus S 2016", km: "84.007 km", usd: 10258 },
 ];
 
-const STEPS = [
-  {
-    title: "Decinos qué auto buscás.",
-    text: "Marca, modelo, años, presupuesto y zona.",
-    example: <Chips items={["Ford Focus", "2014 a 2017", "hasta 120.000 km", "AMBA"]} label="Ejemplo de búsqueda" />,
-  },
-  {
-    title: "Revisamos las publicaciones por vos.",
-    text: "Seguimos las fuentes disponibles y comparamos cada auto con otros parecidos. La frecuencia depende de cada portal.",
-    example: <Chips items={["MercadoLibre", "Facebook Marketplace", "Kavak", "V6", "Autocosmos"]} label="Fuentes" />,
-  },
-  {
-    title: "Te avisamos cuando aparece uno que vale la pena mirar.",
-    text: "Por email, con el precio comparado y las preguntas para hacerle al vendedor.",
-    example: (
-      <p className="inline-block rounded-md bg-muted px-3.5 py-3 text-[15px] leading-snug">
-        <span className="block text-[13px] text-muted-foreground">Nueva oportunidad</span>
-        <span className="mark">Ford Focus 2.0 Trend 2014, USD 6.949</span>
-      </p>
-    ),
-  },
-];
-
-const BENEFITS = [
-  { title: "No busques todo el día.", text: "Ese Auto monitorea por vos." },
-  { title: "No revises cientos de publicaciones.", text: "Filtramos según lo que realmente buscás." },
-  { title: "Detectá oportunidades.", text: "Comparamos cada publicación contra vehículos similares." },
-  { title: "Llegá temprano.", text: "Recibí la alerta cuando aparece." },
-];
+function steps(sources: string[], alert: FeedAlert | null | undefined) {
+  return [
+    {
+      title: "Decinos qué auto buscás.",
+      text: "Marca, modelo, años, presupuesto y zona.",
+      example: <Chips items={["Ford Focus", "2014 a 2017", "hasta 120.000 km", "AMBA"]} label="Ejemplo de búsqueda" />,
+    },
+    {
+      title: "Revisamos las publicaciones por vos.",
+      text: "Seguimos las fuentes disponibles y comparamos cada auto con otros parecidos. La frecuencia depende de cada portal.",
+      // The sources being read, never a fixed list (lib/home-sources.ts).
+      example: sources.length ? <Chips items={sources} label="Fuentes" /> : null,
+    },
+    {
+      title: "Te avisamos cuando aparece uno que vale la pena mirar.",
+      text: "Por email, con el precio comparado y las preguntas para hacerle al vendedor.",
+      // One car flagged in the last 24 h as its alert arrives; the example, labelled, when there is none.
+      example: <LandingAlert alert={alert} />,
+    },
+  ];
+}
 
 /** /elegir, while app_config.model_finder is on: for who doesn't know the model yet. */
 function FinderEntry() {
@@ -74,6 +69,9 @@ function FinderEntry() {
   );
 }
 
+/** Under 400 px, in place of the hero's sentence: one line, the two differences. */
+const HERO_SHORT_LINE = "Varios portales juntos, precios comparados.";
+
 const WRAP = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10";
 
 export default async function Landing({ searchParams }: PageProps<"/">) {
@@ -85,7 +83,10 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
   const variant = preview ? "b" : heroVariant(cfg.landingHero, bucket, Boolean(user));
   // Counted only while the test runs, and only visitors who were given a bucket.
   const counted = cfg.landingHero?.enabled && !user && heroBucket(bucket) !== null ? variant : undefined;
-  const feed = variant === "b" ? await landingFeed() : null;
+  // Both heroes show a real alert in «Cómo funciona»; only b lists the rows.
+  const [feed, sourceNames] = await Promise.all([landingFeed(), activeSourceNames()]);
+  const sources = sourcesCopy(sourceNames);
+  const faq = homeFaq(sourceNames);
   const number = new Intl.NumberFormat("es-AR");
 
   return (
@@ -93,7 +94,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
       <SiteHeader signedIn={Boolean(user)} page="home" />
 
       <main className="flex-1">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd(siteUrl)) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd(siteUrl, faq)) }} />
         {params.cuenta === "borrada" ? (
           <p role="status" className={`${WRAP} text-sm text-muted-foreground`}>
             Borramos tu cuenta y todos tus datos.
@@ -114,7 +115,10 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <div className="mt-2 grid items-start gap-9 sm:mt-3 md:mt-10 md:grid-cols-2 md:gap-12">
               {/* min-w-0: the chip rows scroll inside the column instead of widening it. */}
               <div id="crear-busqueda" className="min-w-0 scroll-mt-24">
-                {/* Under 400 px the sentence gives its room to the form: the headline already says it. */}
+                {/* Under 400 px one short line instead of the sentence, so the form stays high. */}
+                <p className="text-[14.5px] leading-snug text-muted-foreground min-[400px]:hidden" data-testid="hero-subline-short">
+                  {HERO_SHORT_LINE}
+                </p>
                 <p className="hidden max-w-[42ch] text-[16.5px] leading-snug text-muted-foreground min-[400px]:block md:text-[19px]">
                   Revisamos las publicaciones por vos y te escribimos cuando aparece uno a buen precio.
                 </p>
@@ -145,37 +149,22 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         <section className="border-t py-16">
           <div className={WRAP}>
             <h2 className="type-heading text-[1.75rem] leading-tight md:text-4xl">Cómo funciona</h2>
+            {/* md:grid-rows-[auto_1fr]: a tall example (the alert) leaves the title and its text together. */}
             <ol className="mt-8 border-t-2 border-foreground">
-              {STEPS.map((step, i) => (
+              {steps(sources.chips, feed?.alert).map((step, i) => (
                 <li
                   key={step.title}
-                  className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-4.5 gap-y-1.5 border-b py-5.5 md:grid-cols-[64px_minmax(0,5fr)_minmax(0,4fr)] md:gap-x-7"
+                  className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-4.5 gap-y-1.5 border-b py-5.5 md:grid-cols-[64px_minmax(0,5fr)_minmax(0,4fr)] md:grid-rows-[auto_1fr] md:gap-x-7"
                 >
                   <span aria-hidden className="type-display row-span-3 text-4xl leading-none md:row-span-2 md:text-[44px]">
                     {i + 1}
                   </span>
                   <h3 className="text-xl leading-snug font-bold">{step.title}</h3>
                   <p className="max-w-[52ch] text-muted-foreground">{step.text}</p>
-                  <div className="mt-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0.5">{step.example}</div>
+                  {step.example ? <div className="mt-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0.5">{step.example}</div> : null}
                 </li>
               ))}
             </ol>
-          </div>
-        </section>
-
-        <section className="border-t py-16">
-          <div className={WRAP}>
-            <h2 className="type-heading max-w-[22ch] text-[1.75rem] leading-tight text-balance md:text-4xl">
-              Lo que hacemos mientras hacés otra cosa.
-            </h2>
-            <dl className="mt-8 grid md:grid-cols-2 md:gap-x-12">
-              {BENEFITS.map((b) => (
-                <div key={b.title} className="space-y-1 border-b py-4.5">
-                  <dt className="text-lg font-bold">{b.title}</dt>
-                  <dd className="text-muted-foreground">{b.text}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
         </section>
 
@@ -193,7 +182,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           <div className={WRAP}>
             <h2 id="preguntas" className="type-heading text-[1.75rem] leading-tight md:text-4xl">Preguntas frecuentes</h2>
             <div className="mt-8 grid border-t-2 border-foreground md:grid-cols-2 md:gap-x-12">
-              {HOME_FAQ.map(({ q, a }) => (
+              {faq.map(({ q, a }) => (
                 <div key={q} className="space-y-1.5 border-b py-5">
                   <h3 className="text-lg leading-snug font-bold">{q}</h3>
                   <p className="max-w-[60ch] text-muted-foreground">
@@ -216,7 +205,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <h2 className="type-display max-w-[20ch] text-[1.9rem] leading-[1.05] md:text-[2.8rem]">
               Vos elegís qué auto querés. Ese Auto busca por vos.
             </h2>
-            <Button asChild className="mt-7 h-11 px-4.5 text-[15px]">
+            {/* md:h-11: the Button's own md:h-8 would win over h-11 on a desktop. */}
+            <Button asChild className="mt-7 h-11 px-4.5 text-[15px] md:h-11">
               <a href="#crear-busqueda">Crear mi búsqueda</a>
             </Button>
           </div>

@@ -52,6 +52,7 @@ export type FeedRow = {
   model: string;
   /** «Volkswagen Polo Comfortline 2018». */
   name: string;
+  year: number;
   km: number;
   usd: number;
   median: number;
@@ -61,7 +62,10 @@ export type FeedRow = {
   seenAt: string;
 };
 
-export type LandingFeed = { flagged24h: number; rows: FeedRow[]; models: string[] };
+/** One flagged car as its alert arrives (step 3 of «Cómo funciona»): a row and two of its seller questions. */
+export type FeedAlert = FeedRow & { questions: [string, string] };
+
+export type LandingFeed = { flagged24h: number; rows: FeedRow[]; models: string[]; alert?: FeedAlert | null };
 
 const SOURCE_NAMES: Record<string, string> = {
   mercadolibre: "MercadoLibre",
@@ -86,19 +90,8 @@ export function parseLandingFeed(raw: unknown): LandingFeed {
   const value = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const rows: FeedRow[] = [];
   for (const item of Array.isArray(value.rows) ? value.rows : []) {
-    if (item === null || typeof item !== "object") continue;
-    const r = item as Record<string, unknown>;
-    const make = text(r.make), model = text(r.model), seenAt = text(r.seen_at), source = text(r.source);
-    const year = positive(r.year), km = positive(r.km), usd = positive(r.usd), median = positive(r.median), n = positive(r.n);
-    if (!make || !model || !year || !km || !usd || !median || !n || median <= usd || !Number.isFinite(Date.parse(seenAt))) continue;
-    rows.push({
-      model: `${make} ${model}`,
-      name: [make, model, text(r.trim), String(year)].filter(Boolean).join(" "),
-      km, usd, median, n,
-      where: feedPlace(text(r.where)),
-      source: SOURCE_NAMES[source] ?? (source ? source[0].toUpperCase() + source.slice(1) : ""),
-      seenAt,
-    });
+    const row = feedRow(item);
+    if (row) rows.push(row);
   }
   const models: string[] = [];
   for (const item of Array.isArray(value.models) ? value.models : []) {
@@ -107,7 +100,37 @@ export function parseLandingFeed(raw: unknown): LandingFeed {
     if (make && model && !models.includes(`${make} ${model}`)) models.push(`${make} ${model}`);
   }
   const flagged = Number(value.flagged_24h);
-  return { flagged24h: Number.isFinite(flagged) && flagged > 0 ? Math.floor(flagged) : 0, rows: rows.slice(0, 4), models: models.slice(0, 10) };
+  return {
+    flagged24h: Number.isFinite(flagged) && flagged > 0 ? Math.floor(flagged) : 0,
+    rows: rows.slice(0, 4),
+    models: models.slice(0, 10),
+    alert: feedAlert(value.alert),
+  };
+}
+
+function feedRow(item: unknown): FeedRow | null {
+  if (item === null || typeof item !== "object") return null;
+  const r = item as Record<string, unknown>;
+  const make = text(r.make), model = text(r.model), seenAt = text(r.seen_at), source = text(r.source);
+  const year = positive(r.year), km = positive(r.km), usd = positive(r.usd), median = positive(r.median), n = positive(r.n);
+  if (!make || !model || !year || !km || !usd || !median || !n || median <= usd || !Number.isFinite(Date.parse(seenAt))) return null;
+  return {
+    model: `${make} ${model}`,
+    name: [make, model, text(r.trim), String(year)].filter(Boolean).join(" "),
+    year, km, usd, median, n,
+    where: feedPlace(text(r.where)),
+    source: SOURCE_NAMES[source] ?? (source ? source[0].toUpperCase() + source.slice(1) : ""),
+    seenAt,
+  };
+}
+
+/** The alert, whole or not at all: a printable row with two questions. */
+function feedAlert(item: unknown): FeedAlert | null {
+  const row = feedRow(item);
+  if (!row) return null;
+  const raw = (item as Record<string, unknown>).questions;
+  const questions = (Array.isArray(raw) ? raw : []).map(text).filter(Boolean);
+  return questions.length >= 2 ? { ...row, questions: [questions[0], questions[1]] } : null;
 }
 
 /** «hace 35 min», «hace 3 h»: how long ago a row was first seen. */
@@ -180,6 +203,20 @@ export function builderPrompt(s: Builder): string {
 
 /** Budget and zone can be tapped once a model is chosen or «Otro» is. */
 export const builderPicking = (s: Builder) => Boolean(s.model) || s.other;
+
+/** A row's «Avisame de uno así»: its ceiling is the asking price rounded up to the next USD 500. */
+export function rowCeiling(usd: number): number {
+  return Math.ceil(usd / 500) * 500;
+}
+
+/**
+ * «Avisame de un Polo así»: that model and year, up to the row's price
+ * (rowCeiling), in the zone already chosen. A lone year is read as that year
+ * ±1 (parse_search.md, lib/assisted-fallback.ts).
+ */
+export function pickRow(s: Builder, row: Pick<FeedRow, "model" | "year" | "usd">): Builder {
+  return write({ ...s, model: row.model, other: false, base: `Busco ${row.model} ${row.year}`, budget: rowCeiling(row.usd) });
+}
 
 /** A model chip: a second tap lets go of everything. Budget and zone survive a change of model. */
 export function pickModel(s: Builder, model: string): Builder {
