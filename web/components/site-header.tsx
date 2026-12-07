@@ -19,7 +19,7 @@ export async function SiteHeader({ signedIn, page }: { signedIn: boolean; page: 
   const OFF = "border-transparent text-muted-foreground";
   return (
     <header className="border-b">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-2 items-center gap-x-4 gap-y-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-6 lg:px-10">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-2 items-center gap-x-4 gap-y-1 px-4 py-3 sm:gap-y-3 sm:py-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-6 lg:px-10">
         <Logo className="justify-self-start" />
         <nav aria-label="Navegación principal" className="col-span-2 row-start-2 flex flex-wrap justify-center gap-x-3 sm:gap-x-6 md:col-span-1 md:col-start-2 md:row-start-1">
           {[

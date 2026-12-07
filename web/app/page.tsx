@@ -62,10 +62,10 @@ const BENEFITS = [
 /** /elegir, while app_config.model_finder is on: for who doesn't know the model yet. */
 function FinderEntry() {
   return (
-    <Link href={MODEL_FINDER_PATH} className="group mt-5 flex min-h-14 items-center justify-between gap-3 rounded-[10px] bg-muted px-4 py-3 outline-none transition-colors hover:bg-(--panel-2) focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border" data-testid="model-finder-entry">
+    <Link href={MODEL_FINDER_PATH} className="group mt-3 flex min-h-14 sm:mt-5 items-center justify-between gap-3 rounded-[10px] bg-muted px-4 py-2.5 outline-none sm:py-3 transition-colors hover:bg-(--panel-2) focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border" data-testid="model-finder-entry">
       <span className="min-w-0">
         <span className="block text-[16px] leading-snug font-bold">{MODEL_FINDER_COPY.entryTitle}</span>
-        <span className="block text-[14px] leading-snug text-muted-foreground">{MODEL_FINDER_COPY.entryHint}</span>
+        <span className="hidden text-[14px] leading-snug text-muted-foreground min-[400px]:block">{MODEL_FINDER_COPY.entryHint}</span>
       </span>
       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
         <ArrowRight className="size-4" strokeWidth={2.4} />
@@ -101,17 +101,17 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         ) : null}
 
         {variant === "b" ? (
-          <section className={`${WRAP} pt-5 pb-14 sm:pt-8 md:pt-14`}>
+          <section className={`${WRAP} pt-3 pb-14 sm:pt-8 md:pt-14`}>
             {feed && feed.flagged24h >= 10 ? (
-              <a href={feed.rows.length >= 3 ? "#hoy" : "#crear-busqueda"} className="mb-3 inline-flex min-h-8 items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-2.5 text-[13.5px] font-semibold">
+              <a href={feed.rows.length >= 3 ? "#hoy" : "#crear-busqueda"} className="mb-2 inline-flex min-h-8 sm:mb-3 items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-2.5 text-[13.5px] font-semibold">
                 <span aria-hidden className="size-2 rounded-full bg-emerald-600 motion-safe:animate-pulse" />
                 {number.format(feed.flagged24h)} oportunidades en las últimas 24 h
               </a>
             ) : null}
-            <h1 className="type-display max-w-[27ch] text-[2.15rem] leading-[1.02] text-balance sm:text-[2.4rem] md:text-[4.2rem] lg:text-[4.6rem]">
+            <h1 className="type-display max-w-[27ch] text-[1.9rem] leading-[1.02] text-balance min-[400px]:text-[2.15rem] sm:text-[2.4rem] md:text-[4.2rem] lg:text-[4.6rem]">
               Decinos cuál. Te avisamos cuando aparezca.
             </h1>
-            <div className="mt-3 grid items-start gap-9 md:mt-10 md:grid-cols-2 md:gap-12">
+            <div className="mt-2 grid items-start gap-9 sm:mt-3 md:mt-10 md:grid-cols-2 md:gap-12">
               {/* min-w-0: the chip rows scroll inside the column instead of widening it. */}
               <div id="crear-busqueda" className="min-w-0 scroll-mt-24">
                 <p className="max-w-[42ch] text-[16.5px] leading-snug text-muted-foreground md:text-[19px]">
@@ -125,7 +125,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           </section>
         ) : (
           <section className={`${WRAP} pt-6 pb-14 sm:pt-8 md:pt-16`}>
-            <h1 className="type-display max-w-[27ch] text-[2.15rem] leading-[1.02] text-balance sm:text-[2.4rem] md:text-[4.2rem] lg:text-[4.6rem]">
+            <h1 className="type-display max-w-[27ch] text-[1.9rem] leading-[1.02] text-balance min-[400px]:text-[2.15rem] sm:text-[2.4rem] md:text-[4.2rem] lg:text-[4.6rem]">
               Decinos cuál. Te avisamos cuando aparezca.
             </h1>
             <div className="mt-8 grid items-start gap-10 md:mt-12 md:grid-cols-2 md:gap-12">
