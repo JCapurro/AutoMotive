@@ -64,8 +64,8 @@ export function HeaderTools({ tools, className, activeClassName }: { tools: Head
               onClick={() => setOpen(false)}
               className="block rounded-md px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-border aria-[current=page]:bg-muted"
             >
-              <span className="block text-[15px] leading-snug font-semibold">{tool.label}</span>
-              <span className="block text-[13px] leading-snug text-muted-foreground">{tool.hint}</span>
+              <span className="block text-ui leading-snug font-semibold">{tool.label}</span>
+              <span className="block text-meta leading-snug text-muted-foreground">{tool.hint}</span>
             </Link>
           </li>
         ))}

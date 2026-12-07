@@ -224,7 +224,7 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           <SearchPromptInput value={text} onChange={(value) => { if (value.trim()) startedOnce("typed"); setText(value); setPromptError(""); }} disabled={pending} showExamples={false} compact
             invalid={Boolean(promptError)} describedBy={promptError ? promptErrorId : undefined} />
         )}
-        {promptError ? <p id={promptErrorId} role="alert" className="-mt-2 text-sm text-destructive">{promptError}</p> : null}
+        {promptError ? <p id={promptErrorId} role="alert" className="-mt-2 text-ui text-destructive">{promptError}</p> : null}
         {cta ? (
           <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className={cta.className} data-testid={cta.testId}>
             {pending && signedIn ? "Continuando…" : cta.label}
@@ -232,23 +232,24 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
         ) : quick ? (
           // Once there is a search the button follows the screen while the form is in view.
           // md:h-11 (here and below): the Button's own md:h-8 would win over the height on a desktop.
+          // Sizes on a Button go as text-(length:…): its own cn reads text-ui as a colour (app/globals.css).
           <div className={prompt.trim().length >= ASSISTED_MIN_CHARS
             ? "sticky bottom-0 z-10 -mx-4 bg-[linear-gradient(to_bottom,transparent,var(--background)_10px)] px-4 py-2.5 sm:static sm:mx-0 sm:bg-none sm:p-0"
             : ""}>
-            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-[16.5px] sm:h-11 sm:w-auto sm:px-4.5 sm:text-[15px] md:h-11">
+            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-base sm:h-11 sm:w-auto sm:px-4.5 sm:text-(length:--text-ui) sm:leading-(--text-ui--line-height) md:h-11">
               {pending && signedIn ? "Continuando…" : "Crear mi búsqueda"}
             </Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-11 px-4.5 text-[15px] md:h-11">
+            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height) md:h-11">
               {pending && signedIn ? "Continuando…" : "Crear mi búsqueda"}
             </Button>
-            <Link href="/planes" className="inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">Ver planes</Link>
+            <Link href="/planes" className="inline-flex min-h-11 items-center text-ui font-medium underline underline-offset-4">Ver planes</Link>
           </div>
         )}
         {cta ? null : (
-          <p className={quick ? "text-center text-sm text-muted-foreground sm:text-left" : "text-sm text-muted-foreground"}>
+          <p className={quick ? "text-center text-meta text-muted-foreground sm:text-left" : "text-meta text-muted-foreground"}>
             {signedIn ? "Prueba gratis por 3 días. Sin tarjeta." : "Probá gratis 3 días. Sin tarjeta y sin contraseña: solo tu email."}
           </p>
         )}
@@ -264,10 +265,10 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           }}>
             <DialogHeader>
               <DialogTitle>¿A qué email te avisamos?</DialogTitle>
-              <DialogDescription>Ahí te mandamos las alertas. Con este email creamos tu cuenta, sin contraseña y sin confirmar nada. Después revisás los datos del auto y activás la búsqueda.</DialogDescription>
+              <DialogDescription className="text-(length:--text-ui) leading-(--text-ui--line-height)">Ahí te mandamos las alertas. Con este email creamos tu cuenta, sin contraseña y sin confirmar nada. Después revisás los datos del auto y activás la búsqueda.</DialogDescription>
             </DialogHeader>
             {inApp ? null : <>
-              <Button type="button" variant="outline" className="h-11 w-full text-[15px]" disabled={pending || googlePending}
+              <Button type="button" variant="outline" className="h-11 w-full text-(length:--text-ui) leading-(--text-ui--line-height)" disabled={pending || googlePending}
                 onClick={() => start(() => {
                   const data = new FormData();
                   data.set("next", cta ? reviewFirstHref(searchStartHref(true, prompt)) : searchStartHref(true, prompt));
@@ -276,11 +277,11 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.9-1.75 2.98-4.33 2.98-7.36Z" /><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.07v2.59A10 10 0 0 0 12 22Z" /><path fill="#FBBC05" d="M6.41 13.92a6 6 0 0 1 0-3.84V7.49H3.07a10 10 0 0 0 0 9.02l3.34-2.59Z" /><path fill="#EA4335" d="M12 5.96c1.47 0 2.79.51 3.82 1.51l2.86-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.49l3.34 2.59A6 6 0 0 1 12 5.96Z" /></svg>
                 {googlePending ? "Conectando con Google…" : "Continuar con Google"}
               </Button>
-              {google.error ? <p role="alert" className="text-sm text-destructive">{google.error}</p> : null}
-              <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />o con tu email<span className="h-px flex-1 bg-border" /></div>
+              {google.error ? <p role="alert" className="text-ui text-destructive">{google.error}</p> : null}
+              <div className="flex items-center gap-3 text-meta text-muted-foreground"><span className="h-px flex-1 bg-border" />o con tu email<span className="h-px flex-1 bg-border" /></div>
             </>}
             <div className="space-y-1.5">
-              <Label htmlFor={emailId}>Tu email</Label>
+              <Label htmlFor={emailId} className="text-(length:--text-ui) leading-none">Tu email</Label>
               <Input
                 ref={emailRef}
                 id={emailId}
@@ -300,22 +301,22 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
                 aria-invalid={fieldError === "email" || undefined}
                 aria-describedby={fieldError === "email" ? `${emailId}-error` : undefined}
                 onChange={(event) => { setEmail(event.target.value); setResult(null); }}
-                className="h-11 bg-background text-base"
+                className="h-11 bg-background text-base md:text-base"
               />
               <div aria-live="polite">
-                {suggestion ? <p className="text-sm [overflow-wrap:anywhere]">
+                {suggestion ? <p className="text-ui [overflow-wrap:anywhere]">
                   ¿Quisiste decir{" "}
                   <button type="button" className="font-medium underline underline-offset-4 [overflow-wrap:anywhere]" onClick={() => { setEmail(suggestion); emailRef.current?.focus(); }}>{suggestion}</button>?
                 </p> : null}
               </div>
-              {fieldError === "email" && result?.status === "error" ? <p id={`${emailId}-error`} role="alert" className="text-sm text-destructive">{result.error}</p> : null}
+              {fieldError === "email" && result?.status === "error" ? <p id={`${emailId}-error`} role="alert" className="text-ui text-destructive">{result.error}</p> : null}
               {/* Bots fill every field; people never see this one. */}
               <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
                 <label>Dejar vacío<input tabIndex={-1} autoComplete="off" name="ea_hp_field" value={company} onChange={(event) => setCompany(event.target.value)} /></label>
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor={`${emailId}-phone`}>Tu celular <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+              <Label htmlFor={`${emailId}-phone`} className="text-(length:--text-ui) leading-none">Tu celular <span className="font-normal text-muted-foreground">(opcional)</span></Label>
               <Input
                 id={`${emailId}-phone`}
                 name="phone"
@@ -329,18 +330,18 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
                 aria-invalid={fieldError === "phone" || undefined}
                 aria-describedby={`${emailId}-phone-help`}
                 onChange={(event) => { setPhone(event.target.value); setResult(null); }}
-                className="h-11 bg-background text-base"
+                className="h-11 bg-background text-base md:text-base"
                 data-testid="signup-phone"
               />
               {fieldError === "phone" && result?.status === "error"
-                ? <p id={`${emailId}-phone-help`} role="alert" className="text-sm text-destructive">{result.error}</p>
-                : <p id={`${emailId}-phone-help`} className="text-xs text-muted-foreground">
+                ? <p id={`${emailId}-phone-help`} role="alert" className="text-ui text-destructive">{result.error}</p>
+                : <p id={`${emailId}-phone-help`} className="text-meta text-muted-foreground">
                   Por si hace falta contactarte por tu búsqueda. No se lo pasamos a nadie sin tu permiso.
                 </p>}
             </div>
-            {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
-            <Button type="submit" className="h-11 w-full text-[15px]" disabled={pending}>{pending ? "Un momento…" : "Seguir"}</Button>
-            <p className="text-xs text-muted-foreground">
+            {message ? <p role="alert" className="text-ui text-destructive">{message}</p> : null}
+            <Button type="submit" className="h-11 w-full text-(length:--text-ui) leading-(--text-ui--line-height)" disabled={pending}>{pending ? "Un momento…" : "Seguir"}</Button>
+            <p className="text-meta text-muted-foreground">
               Al seguir aceptás los <Link href="/terminos" className="underline">Términos de uso</Link> y
               la <Link href="/privacidad" className="underline">Política de privacidad</Link>.
             </p>
@@ -352,18 +353,18 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           }}>
             <DialogHeader>
               <DialogTitle>Ya tenés una cuenta</DialogTitle>
-              <DialogDescription className="[overflow-wrap:anywhere]">{email} ya está en Ese Auto. Escribí tu contraseña y seguimos con la búsqueda.</DialogDescription>
+              <DialogDescription className="text-(length:--text-ui) leading-(--text-ui--line-height) [overflow-wrap:anywhere]">{email} ya está en Ese Auto. Escribí tu contraseña y seguimos con la búsqueda.</DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
-              <Label htmlFor={passwordId}>Contraseña</Label>
+              <Label htmlFor={passwordId} className="text-(length:--text-ui) leading-none">Contraseña</Label>
               <Input ref={passwordRef} id={passwordId} name="password" type="password" autoComplete="current-password" required autoFocus value={password} disabled={pending}
                 aria-invalid={fieldError === "password" || undefined} aria-describedby={fieldError === "password" ? `${passwordId}-error` : undefined}
-                onChange={(event) => setPassword(event.target.value)} className="h-11 bg-background text-base" />
-              {fieldError === "password" && result?.status === "error" ? <p id={`${passwordId}-error`} role="alert" className="text-sm text-destructive">{result.error}</p> : null}
+                onChange={(event) => setPassword(event.target.value)} className="h-11 bg-background text-base md:text-base" />
+              {fieldError === "password" && result?.status === "error" ? <p id={`${passwordId}-error`} role="alert" className="text-ui text-destructive">{result.error}</p> : null}
             </div>
-            {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
-            <Button type="submit" className="h-11 w-full text-[15px]" disabled={pending}>{pending ? "Entrando…" : "Entrar y crear la búsqueda"}</Button>
-            <div className="flex flex-col gap-2 text-center text-sm">
+            {message ? <p role="alert" className="text-ui text-destructive">{message}</p> : null}
+            <Button type="submit" className="h-11 w-full text-(length:--text-ui) leading-(--text-ui--line-height)" disabled={pending}>{pending ? "Entrando…" : "Entrar y crear la búsqueda"}</Button>
+            <div className="flex flex-col gap-2 text-center text-ui">
               <button type="button" className="underline underline-offset-4" disabled={pending} onClick={() => run(() => linkForFreeSearch({ prompt, email }))}>
                 No me acuerdo: mandame un código
               </button>
@@ -374,11 +375,11 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           {step === "code" && !sent && result?.status === "existing_email_only" ? <div className="space-y-4">
             <DialogHeader>
               <DialogTitle>No pudimos mandarte el código</DialogTitle>
-              <DialogDescription className="[overflow-wrap:anywhere]">{result.error}</DialogDescription>
+              <DialogDescription className="text-(length:--text-ui) leading-(--text-ui--line-height) [overflow-wrap:anywhere]">{result.error}</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-2">
-              <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setOpen(false)}>Cerrar</Button>
-              <button type="button" className="text-sm underline underline-offset-4" onClick={otherEmail}>Usar otro email</button>
+              <Button type="button" variant="outline" className="h-11 w-full text-(length:--text-ui) leading-(--text-ui--line-height)" onClick={() => setOpen(false)}>Cerrar</Button>
+              <button type="button" className="text-ui underline underline-offset-4" onClick={otherEmail}>Usar otro email</button>
             </div>
           </div> : null}
 
@@ -388,21 +389,21 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           }}>
             <DialogHeader>
               <DialogTitle>Revisá tu email</DialogTitle>
-              <DialogDescription className="[overflow-wrap:anywhere]">
+              <DialogDescription className="text-(length:--text-ui) leading-(--text-ui--line-height) [overflow-wrap:anywhere]">
                 Ya tenés una cuenta con este email. Te mandamos un código a {sent.email}{sent.unconfirmed ? " para confirmarlo y elegir tu contraseña" : ""}: escribilo acá y seguimos con la búsqueda. Si no lo ves, revisá Spam.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
-              <Label htmlFor={codeId}>Código</Label>
+              <Label htmlFor={codeId} className="text-(length:--text-ui) leading-none">Código</Label>
               <Input ref={codeRef} id={codeId} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={9} required placeholder="123456" value={code} disabled={pending}
                 aria-invalid={fieldError === "code" || undefined} aria-describedby={fieldError === "code" ? `${codeId}-error` : undefined}
-                onChange={(event) => setCode(event.target.value)} className="h-11 bg-background text-lg tracking-[0.3em] tabular-nums" />
-              {fieldError === "code" && result?.status === "error" ? <p id={`${codeId}-error`} role="alert" className="text-sm text-destructive">{result.error}</p> : null}
-              <p className="text-xs text-muted-foreground">También podés tocar el botón del email. Sirve el último que te mandamos.</p>
+                onChange={(event) => setCode(event.target.value)} className="h-11 bg-background text-lg tracking-[0.3em] tabular-nums md:text-lg" />
+              {fieldError === "code" && result?.status === "error" ? <p id={`${codeId}-error`} role="alert" className="text-ui text-destructive">{result.error}</p> : null}
+              <p className="text-meta text-muted-foreground">También podés tocar el botón del email. Sirve el último que te mandamos.</p>
             </div>
-            {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
-            <Button type="submit" className="h-11 w-full text-[15px]" disabled={pending}>{pending ? "Entrando…" : "Entrar y crear la búsqueda"}</Button>
-            <div className="flex flex-col gap-2 text-center text-sm">
+            {message ? <p role="alert" className="text-ui text-destructive">{message}</p> : null}
+            <Button type="submit" className="h-11 w-full text-(length:--text-ui) leading-(--text-ui--line-height)" disabled={pending}>{pending ? "Entrando…" : "Entrar y crear la búsqueda"}</Button>
+            <div className="flex flex-col gap-2 text-center text-ui">
               <button type="button" className="underline underline-offset-4" disabled={pending} onClick={() => run(() => linkForFreeSearch({ prompt, email: sent.email }))}>Mandame otro código</button>
               <button type="button" className="underline underline-offset-4" disabled={pending} onClick={otherEmail}>Usar otro email</button>
             </div>

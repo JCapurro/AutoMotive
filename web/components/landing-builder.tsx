@@ -29,7 +29,7 @@ function picked(detail: unknown): Picked | null {
 }
 
 const CHIP =
-  "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-[15.5px] font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border disabled:text-muted-foreground aria-pressed:bg-(--mark) aria-pressed:text-[#14213d] aria-pressed:shadow-[inset_0_0_0_1.5px_#14213d]";
+  "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3.5 text-ui font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border disabled:text-muted-foreground aria-pressed:bg-(--mark) aria-pressed:text-[#14213d] aria-pressed:shadow-[inset_0_0_0_1.5px_#14213d]";
 // A phone scrolls the row sideways, edge to edge; wider screens wrap it.
 const ROW = "-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden";
 const usd = (n: number) => `USD ${new Intl.NumberFormat("es-AR").format(n)}`;
@@ -102,9 +102,10 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
   return (
     <div className="space-y-3.5">
       <div>
-        <p className="text-[15px] font-bold">
-          <Label htmlFor={id} className="inline text-[15px] font-bold">¿Qué auto buscás?</Label>{" "}
-          <span id={`${id}-help`} className="text-[13.5px] font-medium text-muted-foreground">Tocá uno, o «Otro» y escribilo.</span>
+        <p className="text-ui font-bold">
+          {/* Label merges with the default cn, which reads text-ui as a colour (app/globals.css). */}
+          <Label htmlFor={id} className="inline text-(length:--text-ui) font-bold">¿Qué auto buscás?</Label>{" "}
+          <span id={`${id}-help`} className="text-meta font-medium text-muted-foreground">Tocá uno, o «Otro» y escribilo.</span>
         </p>
         <ul ref={modelRow} aria-label="Modelos más buscados" className={ROW}>
           {chips.map((model) => (
@@ -132,7 +133,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
       {picking ? (
         <>
           <div>
-            <p className="text-[15px] font-bold">¿Hasta cuánto? <span className="text-[13.5px] font-medium text-muted-foreground">Opcional.</span></p>
+            <p className="text-ui font-bold">¿Hasta cuánto? <span className="text-meta font-medium text-muted-foreground">Opcional.</span></p>
             <ul aria-label="Presupuesto" className={ROW}>
               {HERO_BUDGETS.map((budget) => (
                 <li key={budget} className="shrink-0">
@@ -144,7 +145,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
             </ul>
           </div>
           <div>
-            <p className="text-[15px] font-bold">¿Dónde? <span className="text-[13.5px] font-medium text-muted-foreground">Opcional.</span></p>
+            <p className="text-ui font-bold">¿Dónde? <span className="text-meta font-medium text-muted-foreground">Opcional.</span></p>
             <ul aria-label="Zona" className={ROW}>
               <li className="shrink-0">
                 <button type="button" className={CHIP} aria-pressed={state.zone === HERE} disabled={disabled || locating} onClick={() => void here()}>
@@ -161,7 +162,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
                 </li>
               ))}
             </ul>
-            {geoError ? <p role="status" className="mt-2 text-sm text-destructive">No pudimos ver tu ubicación. Elegí una zona de la lista.</p> : null}
+            {geoError ? <p role="status" className="mt-2 text-ui text-destructive">No pudimos ver tu ubicación. Elegí una zona de la lista.</p> : null}
           </div>
         </>
       ) : null}
@@ -179,10 +180,10 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
           disabled={disabled}
           aria-invalid={invalid || undefined}
           aria-describedby={[`${id}-help`, picking ? `${id}-more` : null, describedBy].filter(Boolean).join(" ")}
-          className="h-[68px] resize-none bg-background text-base field-sizing-fixed"
+          className="h-[68px] resize-none bg-background text-base field-sizing-fixed md:text-base"
         />
         {picking ? (
-          <p id={`${id}-more`} className="mt-1.5 text-[13px] text-muted-foreground">
+          <p id={`${id}-more`} className="mt-1.5 text-meta text-pretty text-muted-foreground">
             Podés sumar años, kilómetros, versión, color, caja, combustible y si lo querés de particular o de agencia.
           </p>
         ) : null}

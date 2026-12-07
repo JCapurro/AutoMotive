@@ -14,7 +14,7 @@ export async function SiteHeader({ signedIn, page }: { signedIn: boolean; page: 
     ...(priceLookup ? [{ href: "/precio", label: "¿Está bien de precio?", hint: "Pegá el link de un aviso y miralo contra autos parecidos.", current: page === "precio" }] : []),
     ...(modelFinder ? [{ href: MODEL_FINDER_PATH, label: "¿Qué auto me conviene?", hint: "Cinco preguntas y te mostramos cuáles te alcanzan.", current: page === "elegir" }] : []),
   ];
-  const ITEM = "whitespace-nowrap border-b-2 py-2 text-[15px] font-medium transition-colors hover:text-foreground sm:px-1";
+  const ITEM = "whitespace-nowrap border-b-2 py-2 text-ui font-medium transition-colors hover:text-foreground sm:px-1";
   const ON = "border-foreground text-foreground";
   const OFF = "border-transparent text-muted-foreground";
   return (
@@ -40,7 +40,7 @@ export async function SiteHeader({ signedIn, page }: { signedIn: boolean; page: 
           ))}
           {tools.length > 1 ? <HeaderTools tools={tools} className={cn(ITEM, OFF)} activeClassName={ON} /> : null}
         </nav>
-        <Link href={signedIn ? "/app" : "/login"} className="col-start-2 row-start-1 justify-self-end px-1 py-2 text-[15px] font-medium underline-offset-4 hover:underline md:col-start-3">
+        <Link href={signedIn ? "/app" : "/login"} className="col-start-2 row-start-1 justify-self-end px-1 py-2 text-ui font-medium underline-offset-4 hover:underline md:col-start-3">
           {signedIn ? "Ir a la app" : "Ingresar"}
         </Link>
       </div>

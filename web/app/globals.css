@@ -55,6 +55,19 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* The public pages' type scale, by role: meta 13 (car metadata, fine print,
+   hints), ui 15 (controls, chips, lists, secondary text), then Tailwind's own
+   text-base 16 (prose, inputs), text-lg 18 (titles) and text-xl 20 (prices).
+   Static, so the variables exist for text-(length:--text-ui) too: shadcn's
+   components merge classes with the default `cn`, which reads text-ui as a
+   colour; on them use text-(length:--text-ui) leading-(--text-ui--line-height). */
+@theme static {
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: calc(18 / 13);
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.4;
+}
+
 /* "Guía": the printed used-car price guide, read with a highlighter. Navy ink
    on white, cool grey panels, and one yellow that only ever means "marcado"
    (the opportunity, the unread count, the part that matters). */

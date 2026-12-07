@@ -83,6 +83,18 @@ it("keeps Particular and Pro prices tied to the configured offer", () => {
   expect(html).toContain("Continuar en Mercado Pago");
 });
 
+it("on the landing (compact) shows the cards and what a search is, and sends Custom and the fine print to /planes", () => {
+  const html = renderToStaticMarkup(createElement(PublicPlans, { cfg: { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true }, signedIn: false, compact: true }));
+  expect(html).toContain("Probar gratis");
+  expect(html).toContain("Una búsqueda es un modelo, con sus versiones, años, kilómetros, presupuesto y zona.");
+  expect(html).toMatch(/<a [^>]*href="\/planes"[^>]*>Ver condiciones y plan Custom<\/a>/);
+  expect(html).not.toContain('id="plan-custom"');
+  expect(html).not.toContain(CUSTOM_PLAN.href.replaceAll("&", "&amp;"));
+  expect(html).not.toContain("Los avisos que pasan el tope del día van al resumen.");
+  expect(html).not.toContain("Los precios pueden actualizarse.");
+  expect(html).not.toContain("Pagás en Mercado Pago.");
+});
+
 it("describes the same negotiated Custom scope on public and acquisition pages", () => {
   const internal = renderToStaticMarkup(createElement(ProPlans, { offer: DEFAULT_PRO_OFFER, limits: DEFAULT_PLAN_LIMITS, current: null, placement: "plans", recommended: "custom" }));
   const publicHtml = renderToStaticMarkup(createElement(PublicPlans, { cfg: { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: false, commercialPilot: true }, signedIn: false }));
