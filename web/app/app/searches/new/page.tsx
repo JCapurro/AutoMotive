@@ -13,7 +13,7 @@ import { track } from "@/lib/events";
 import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { type PlanLimits, freeResultQuota, locationCap, planPrice, searchCapacity } from "@/lib/pro";
 import type { SearchValues } from "@/lib/search-form";
-import { searchIntentPrompt } from "@/lib/search-intent";
+import { searchIntentPrompt, searchIntentReview } from "@/lib/search-intent";
 import { approximateLocationFromHeaders } from "@/lib/search-location";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +24,10 @@ export const metadata: Metadata = { title: "Nueva búsqueda" };
 export default async function NewSearchPage({ searchParams }: PageProps<"/app/searches/new">) {
   const user = await requireUser();
   const approximateLocation = approximateLocationFromHeaders(await headers());
-  const prompt = searchIntentPrompt((await searchParams).prompt);
+  const params = await searchParams;
+  const prompt = searchIntentPrompt(params.prompt);
+  // From /elegir: the search is shown to confirm, not saved at once.
+  const reviewFirst = searchIntentReview(params.revisar);
   const supabase = await createClient();
   const [{ catalog, sources, defaultFrequency, thresholdAlerts, marginThreshold, modelLessSearch, sellerFilter, lockedPro }, { data: snapshot }, cfg, emailOnly] = await Promise.all([
     loadFormData(supabase),
@@ -123,6 +126,7 @@ export default async function NewSearchPage({ searchParams }: PageProps<"/app/se
             sources={sources}
             base={initial}
             initialText={prompt}
+            reviewFirst={reviewFirst}
             approximateLocation={approximateLocation}
             limit={limit}
             trialFull={trialFull}
