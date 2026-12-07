@@ -194,7 +194,7 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
 
   return (
     <>
-      <form id={cta ? undefined : "landing-search"} className={cta ? "mt-3 space-y-2" : "mt-6 space-y-4"} onSubmit={(event) => {
+      <form id={cta ? undefined : "landing-search"} className={cta ? "mt-3 space-y-2" : "mt-4 space-y-3 sm:mt-6 sm:space-y-4"} onSubmit={(event) => {
         event.preventDefault();
         if (pending || !sessionKnown) return;
         onStart?.();
