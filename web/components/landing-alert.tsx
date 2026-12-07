@@ -26,29 +26,29 @@ const EXAMPLE = {
 export function LandingAlert({ alert, now = new Date() }: { alert: FeedAlert | null | undefined; now?: Date }) {
   if (!alert) {
     return (
-      <figure aria-label="Ejemplo de una alerta" className="max-w-md rounded-md bg-muted px-3.5 py-3 text-[15px] leading-snug" data-testid="home-alert-example">
+      <figure aria-label="Ejemplo de una alerta" className="max-w-md rounded-md bg-muted px-3.5 py-3 text-ui leading-snug" data-testid="home-alert-example">
         <figcaption className="mb-1.5">
-          <span className="rounded-sm bg-background px-1.5 py-0.5 text-[12px] font-bold tracking-wide uppercase">Ejemplo</span>
+          <span className="rounded-sm bg-background px-1.5 py-0.5 text-meta font-bold tracking-wide uppercase">Ejemplo</span>
         </figcaption>
-        <span className="block text-[13px] text-muted-foreground">Nueva oportunidad</span>
-        <span className="mark">{EXAMPLE.name}, {money(EXAMPLE.usd, "USD")}</span>
+        <span className="block text-meta text-muted-foreground">Nueva oportunidad</span>
+        <span className="mark text-lg">{EXAMPLE.name}, {money(EXAMPLE.usd, "USD")}</span>
         <Questions items={EXAMPLE.questions} />
       </figure>
     );
   }
-  const meta = [`${number.format(alert.km)} km`, alert.where, alert.source, feedAgo(alert.seenAt, now)].filter(Boolean).join(" · ");
+  const meta = [`${number.format(alert.km)} km`, alert.where, alert.source, feedAgo(alert.seenAt, now).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ");
   return (
-    <figure aria-label="Una alerta de las últimas 24 h" className="max-w-md rounded-md bg-muted px-3.5 py-3 text-[15px] leading-snug" data-testid="home-alert">
-      <figcaption className="text-[13px] text-muted-foreground">Nueva oportunidad · de las últimas 24 h</figcaption>
-      <p className="mt-1 font-bold"><span className="mark">{alert.name}</span></p>
+    <figure aria-label="Una alerta de las últimas 24 h" className="max-w-md rounded-md bg-muted px-3.5 py-3 text-ui leading-snug" data-testid="home-alert">
+      <figcaption className="text-meta text-muted-foreground">Nueva oportunidad · de las últimas 24 h</figcaption>
+      <p className="mt-1 text-lg font-bold text-balance"><span className="mark">{alert.name}</span></p>
       <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-        <span className="type-figure text-[20px] leading-tight font-bold">{money(alert.usd, "USD")}</span>
-        <span className="text-[13px] text-muted-foreground">mediana {money(alert.median, "USD")}</span>
+        <span className="type-figure text-xl leading-tight font-bold">{money(alert.usd, "USD")}</span>
+        <span className="text-meta text-muted-foreground">mediana {money(alert.median, "USD")}</span>
       </p>
-      <p className="mt-1">
+      <p className="mt-1 text-pretty">
         Pide <b>{money(alert.median - alert.usd, "USD")} menos</b> que la mediana de {number.format(alert.n)} parecidos.
       </p>
-      <p className="mt-1 text-[13px] text-muted-foreground">{meta}</p>
+      <p className="mt-1 text-meta text-muted-foreground">{meta}</p>
       <Questions items={alert.questions} />
     </figure>
   );
@@ -57,8 +57,8 @@ export function LandingAlert({ alert, now = new Date() }: { alert: FeedAlert | n
 function Questions({ items }: { items: readonly string[] }) {
   return (
     <div className="mt-3 border-t border-border pt-2.5">
-      <p className="text-[13.5px] font-bold">{QUESTIONS_TITLE}</p>
-      <ul className="mt-1 list-disc space-y-0.5 pl-4.5 text-[14px] text-muted-foreground">
+      <p className="text-meta font-bold">{QUESTIONS_TITLE}</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4.5 text-ui text-muted-foreground">
         {items.map((q) => <li key={q}>{q}</li>)}
       </ul>
     </div>

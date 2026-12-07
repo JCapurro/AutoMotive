@@ -8,7 +8,9 @@ export function LandingFeedPick({ row, label }: { row: Pick<FeedRow, "model" | "
   return (
     <button
       type="button"
-      className="inline-flex min-h-10 items-center rounded-lg bg-background px-3 text-[14.5px] font-semibold shadow-[inset_0_0_0_1.5px_var(--foreground)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px"
+      // A link's look, a button's job (it fills the form, it goes nowhere). -my-3 with min-h-11: a 44 px
+      // touch target laid out as one line of text, overlapping only the plain text around it.
+      className="-my-3 inline-flex min-h-11 items-center rounded-sm text-left text-ui font-semibold underline decoration-[1.5px] underline-offset-4 outline-none hover:decoration-[2.5px] focus-visible:ring-3 focus-visible:ring-ring/50 active:opacity-70"
       onClick={() => window.dispatchEvent(new CustomEvent(LANDING_PICK_EVENT, { detail: { model: row.model, year: row.year, usd: row.usd } }))}
     >
       {label}

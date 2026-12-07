@@ -9,7 +9,7 @@ export const PLAN_CARD = "flex w-[85%] max-w-[22rem] shrink-0 snap-center flex-c
 
 export function PlanFeatures({ items }: { items: string[] }) {
   return (
-    <ul className="mt-5 space-y-3 border-t pt-5 text-sm">
+    <ul className="mt-5 space-y-3 border-t pt-5 text-ui">
       {items.map((item) => (
         <li key={item} className="flex items-start gap-2.5">
           <Check aria-hidden className="mt-0.5 size-4 shrink-0" />

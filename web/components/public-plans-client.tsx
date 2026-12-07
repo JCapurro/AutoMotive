@@ -59,7 +59,7 @@ export function PlanCarousel({ labels, start, children }: { labels: string[]; st
       <div role="group" aria-label="Ir a un plan" className="mb-4 flex gap-6 border-b lg:hidden">
         {labels.map((label, i) => (
           <button key={label} type="button" aria-pressed={i === active} onClick={() => show(i, true)}
-            className={cn("-mb-px border-b-2 px-1 py-2 text-[15px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            className={cn("-mb-px border-b-2 px-1 py-2 text-ui font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
               i === active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {label}
           </button>
@@ -101,29 +101,30 @@ export function PassCard({ name, badge, variants, features, guarantee, initial }
   return (
     <article aria-label={name} className={cn(PLAN_CARD, "border-2 border-foreground p-[19px]")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xl font-bold">{name}</h3>
-        <Badge>{badge}</Badge>
+        <h3 className="text-lg font-bold">{name}</h3>
+        {/* Badge merges with the default cn, which reads text-meta as a colour (app/globals.css). */}
+        <Badge className="text-(length:--text-meta)">{badge}</Badge>
       </div>
       <div role="group" aria-label="Duración del pase" className="mt-4 grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-[3px]">
         {variants.map((v) => (
           <button key={v.plan} type="button" aria-pressed={v.plan === plan} onClick={() => setPlan(v.plan)}
-            className={cn("h-8 rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            className={cn("h-8 rounded-md text-ui font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
               v.plan === plan ? "bg-background text-foreground shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}>
             {v.days} días
           </button>
         ))}
       </div>
-      <div>{each((v) => <p className="mt-4 text-3xl font-bold"><span data-plan-price>{v.price}</span><span className="ml-1.5 text-sm font-medium text-muted-foreground">ARS</span></p>)}</div>
-      <div>{each((v) => <p className="mt-1 text-sm text-muted-foreground">{v.period}</p>)}</div>
-      <div>{each((v) => <p className="mt-4 text-muted-foreground">{v.pitch}</p>)}</div>
+      <div>{each((v) => <p className="mt-4 text-3xl font-bold"><span data-plan-price>{v.price}</span><span className="ml-1.5 text-ui font-medium text-muted-foreground">ARS</span></p>)}</div>
+      <div>{each((v) => <p className="mt-1 text-ui text-muted-foreground">{v.period}</p>)}</div>
+      <div>{each((v) => <p className="mt-4 text-base text-pretty text-muted-foreground">{v.pitch}</p>)}</div>
       <PlanFeatures items={features} />
-      <div className="mt-5 space-y-3 text-sm">
-        {each((v) => <p className="text-muted-foreground">{v.terms}</p>)}
-        <p className="flex items-start gap-2.5 font-medium"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />{guarantee}</p>
+      <div className="mt-5 space-y-3">
+        {each((v) => <p className="text-meta text-pretty text-muted-foreground">{v.terms}</p>)}
+        <p className="flex items-start gap-2.5 text-ui font-medium"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />{guarantee}</p>
       </div>
       <div className="mt-auto pt-6">
         {each((v) => (
-          <Button asChild className="h-auto min-h-10 w-full whitespace-normal py-2 text-center">
+          <Button asChild className="h-auto min-h-10 w-full whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
             <Link href={v.href}>{v.cta}</Link>
           </Button>
         ))}

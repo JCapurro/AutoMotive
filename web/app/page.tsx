@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
@@ -59,8 +59,8 @@ function FinderEntry() {
   return (
     <Link href={MODEL_FINDER_PATH} className="group mt-3 flex min-h-14 sm:mt-5 items-center justify-between gap-3 rounded-[10px] bg-muted px-4 py-2.5 outline-none sm:py-3 transition-colors hover:bg-(--panel-2) focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border" data-testid="model-finder-entry">
       <span className="min-w-0">
-        <span className="block text-[16px] leading-snug font-bold">{MODEL_FINDER_COPY.entryTitle}</span>
-        <span className="hidden text-[14px] leading-snug text-muted-foreground min-[400px]:block">{MODEL_FINDER_COPY.entryHint}</span>
+        <span className="block text-base leading-snug font-bold">{MODEL_FINDER_COPY.entryTitle}</span>
+        <span className="hidden text-ui leading-snug text-muted-foreground min-[400px]:block">{MODEL_FINDER_COPY.entryHint}</span>
       </span>
       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
         <ArrowRight className="size-4" strokeWidth={2.4} />
@@ -96,7 +96,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
       <main className="flex-1">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd(siteUrl, faq)) }} />
         {params.cuenta === "borrada" ? (
-          <p role="status" className={`${WRAP} text-sm text-muted-foreground`}>
+          <p role="status" className={`${WRAP} text-ui text-muted-foreground`}>
             Borramos tu cuenta y todos tus datos.
           </p>
         ) : null}
@@ -104,7 +104,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         {variant === "b" ? (
           <section className={`${WRAP} pt-3 pb-14 sm:pt-8 md:pt-14`}>
             {feed && feed.flagged24h >= 10 ? (
-              <a href={feed.rows.length >= 3 ? "#hoy" : "#crear-busqueda"} className="mb-2 inline-flex min-h-8 sm:mb-3 items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-2.5 text-[13.5px] font-semibold">
+              <a href={feed.rows.length >= 3 ? "#hoy" : "#crear-busqueda"} className="mb-2 inline-flex min-h-8 sm:mb-3 items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-2.5 text-meta font-semibold">
                 <span aria-hidden className="size-2 rounded-full bg-emerald-600 motion-safe:animate-pulse" />
                 {number.format(feed.flagged24h)} oportunidades en las últimas 24 h
               </a>
@@ -115,11 +115,12 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <div className="mt-2 grid items-start gap-9 sm:mt-3 md:mt-10 md:grid-cols-2 md:gap-12">
               {/* min-w-0: the chip rows scroll inside the column instead of widening it. */}
               <div id="crear-busqueda" className="min-w-0 scroll-mt-24">
-                {/* Under 400 px one short line instead of the sentence, so the form stays high. */}
-                <p className="text-[14.5px] leading-snug text-muted-foreground min-[400px]:hidden" data-testid="hero-subline-short">
+                {/* Under 400 px one short line instead of the sentence, so the form stays high.
+                    94 % wide (Archivo's width axis, as the chips): at 15 px it must still fit 320 px on one line. */}
+                <p className="text-ui leading-snug text-muted-foreground [font-stretch:94%] min-[400px]:hidden" data-testid="hero-subline-short">
                   {HERO_SHORT_LINE}
                 </p>
-                <p className="hidden max-w-[42ch] text-[16.5px] leading-snug text-muted-foreground min-[400px]:block md:text-[19px]">
+                <p className="hidden max-w-[42ch] text-base leading-snug text-pretty text-muted-foreground min-[400px]:block md:text-lg">
                   Revisamos las publicaciones por vos y te escribimos cuando aparece uno a buen precio.
                 </p>
                 <LandingSearch signedIn={Boolean(user)} hero={counted} quick={{ models: heroModels(feed) }} />
@@ -135,7 +136,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             </h1>
             <div className="mt-8 grid items-start gap-10 md:mt-12 md:grid-cols-2 md:gap-12">
               <div id="crear-busqueda" className="scroll-mt-24">
-                <div className="hidden max-w-[42ch] space-y-2 text-[19px] leading-snug text-muted-foreground min-[400px]:block">
+                <div className="hidden max-w-[42ch] space-y-2 text-base leading-snug text-pretty text-muted-foreground min-[400px]:block md:text-lg">
                   <p>Ese Auto monitorea las publicaciones y te avisa cuando aparece uno que vale la pena mirar.</p>
                 </div>
                 <LandingSearch signedIn={Boolean(user)} hero={counted} />
@@ -148,7 +149,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
 
         <section className="border-t py-16">
           <div className={WRAP}>
-            <h2 className="type-heading text-[1.75rem] leading-tight md:text-4xl">Cómo funciona</h2>
+            <h2 className="type-heading text-[1.75rem] leading-tight text-balance md:text-4xl">Cómo funciona</h2>
             {/* md:grid-rows-[auto_1fr]: a tall example (the alert) leaves the title and its text together. */}
             <ol className="mt-8 border-t-2 border-foreground">
               {steps(sources.chips, feed?.alert).map((step, i) => (
@@ -159,33 +160,43 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                   <span aria-hidden className="type-display row-span-3 text-4xl leading-none md:row-span-2 md:text-[44px]">
                     {i + 1}
                   </span>
-                  <h3 className="text-xl leading-snug font-bold">{step.title}</h3>
-                  <p className="max-w-[52ch] text-muted-foreground">{step.text}</p>
+                  <h3 className="text-lg leading-snug font-bold text-balance">{step.title}</h3>
+                  <p className="max-w-[52ch] text-base text-pretty text-muted-foreground">{step.text}</p>
                   {step.example ? <div className="mt-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0.5">{step.example}</div> : null}
                 </li>
               ))}
             </ol>
+            {/* md:h-11: the Button's own md:h-8 would win over h-11 on a desktop. The ui size goes as
+                text-(length:…): the Button's own cn reads text-ui as a colour (app/globals.css). */}
+            <Button asChild className="mt-8 h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height) md:h-11">
+              <a href="#crear-busqueda">Crear mi búsqueda</a>
+            </Button>
           </div>
         </section>
 
         <section id="planes" className="border-t py-16">
           <div className={WRAP}>
-            <h2 className="type-heading text-[1.75rem] leading-tight md:text-4xl">Un plan para tu forma de buscar</h2>
-            <p className="mt-3 max-w-3xl text-muted-foreground">Probá gratis por 3 días y elegí cuántas búsquedas querés seguir.</p>
+            <h2 className="type-heading text-[1.75rem] leading-tight text-balance md:text-4xl">Un plan para tu forma de buscar</h2>
+            <p className="mt-3 max-w-3xl text-base text-pretty text-muted-foreground">Probá gratis por 3 días y elegí cuántas búsquedas querés seguir.</p>
             <div className="mt-8">
-              <PublicPlans cfg={cfg} signedIn={Boolean(user)} />
+              <PublicPlans cfg={cfg} signedIn={Boolean(user)} compact />
             </div>
           </div>
         </section>
 
         <section aria-labelledby="preguntas" data-testid="home-faq" className="border-t py-16">
           <div className={WRAP}>
-            <h2 id="preguntas" className="type-heading text-[1.75rem] leading-tight md:text-4xl">Preguntas frecuentes</h2>
-            <div className="mt-8 grid border-t-2 border-foreground md:grid-cols-2 md:gap-x-12">
+            <h2 id="preguntas" className="type-heading text-[1.75rem] leading-tight text-balance md:text-4xl">Preguntas frecuentes</h2>
+            {/* Closed by default; the answers stay in the HTML (and in the JSON-LD above). items-start: a
+                row's open answer doesn't stretch its closed neighbour. */}
+            <div className="mt-8 grid items-start border-t-2 border-foreground md:grid-cols-2 md:gap-x-12">
               {faq.map(({ q, a }) => (
-                <div key={q} className="space-y-1.5 border-b py-5">
-                  <h3 className="text-lg leading-snug font-bold">{q}</h3>
-                  <p className="max-w-[60ch] text-muted-foreground">
+                <details key={q} className="group border-b">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                    <h3 className="text-lg leading-snug font-bold text-balance">{q}</h3>
+                    <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" strokeWidth={2.4} />
+                  </summary>
+                  <p className="max-w-[60ch] pb-5 text-base text-pretty text-muted-foreground">
                     {a}
                     {q.includes("revisa") ? (
                       <>
@@ -194,23 +205,12 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                       </>
                     ) : null}
                   </p>
-                </div>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="border-t pt-18 pb-22">
-          <div className={WRAP}>
-            <h2 className="type-display max-w-[20ch] text-[1.9rem] leading-[1.05] md:text-[2.8rem]">
-              Vos elegís qué auto querés. Ese Auto busca por vos.
-            </h2>
-            {/* md:h-11: the Button's own md:h-8 would win over h-11 on a desktop. */}
-            <Button asChild className="mt-7 h-11 px-4.5 text-[15px] md:h-11">
-              <a href="#crear-busqueda">Crear mi búsqueda</a>
-            </Button>
-          </div>
-        </section>
       </main>
 
       <SiteFooter />
@@ -224,8 +224,8 @@ function Example() {
   return (
     <figure aria-label="Ejemplo de una oportunidad" className="rounded-[10px] bg-muted px-4 pt-5 pb-4.5 sm:px-6.5">
       <figcaption>
-        <span className="block text-[17px] font-bold">Ejemplo: Ford Focus con caja manual en el AMBA</span>
-        <span className="mt-0.5 block text-sm text-muted-foreground">Publicados en una semana, del más barato al más caro.</span>
+        <span className="block text-lg leading-snug font-bold text-balance">Ejemplo: Ford Focus con caja manual en el AMBA</span>
+        <span className="mt-0.5 block text-ui text-muted-foreground">Publicados en una semana, del más barato al más caro.</span>
       </figcaption>
       <ol className="mt-3">
         {EXAMPLE.map((row, i) => (
@@ -237,18 +237,18 @@ function Example() {
                 : "-mx-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t px-2.5 py-2.5"
             }
           >
-            <span className="min-w-0 leading-tight font-semibold">
+            <span className="min-w-0 text-lg leading-tight font-semibold">
               {row.name}
-              <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground">{row.km}</span>
+              <span className="mt-0.5 block text-meta font-normal text-muted-foreground">{row.km}</span>
             </span>
-            <span className="type-figure text-right text-[17px] leading-tight font-bold">
+            <span className="type-figure text-right text-xl leading-tight font-bold">
               {money(row.usd, "USD")}
-              {i === 0 ? <span className="block text-xs font-medium [font-stretch:100%]">Alta oportunidad</span> : null}
+              {i === 0 ? <span className="block text-meta font-medium [font-stretch:100%]">Alta oportunidad</span> : null}
             </span>
           </li>
         ))}
       </ol>
-      <p className="mt-3 border-t pt-3 text-[15px] leading-snug">
+      <p className="mt-3 border-t pt-3 text-ui leading-snug text-pretty">
         Te avisamos del primero: <b>pide {money(second.usd - first.usd, "USD")} menos</b> que el que le sigue.
       </p>
     </figure>
@@ -259,7 +259,7 @@ function Chips({ items, label }: { items: string[]; label: string }) {
   return (
     <ul aria-label={label} className="flex flex-wrap gap-1.5">
       {items.map((item) => (
-        <li key={item} className="rounded bg-muted px-2.5 py-1 text-sm [font-stretch:92%]">
+        <li key={item} className="rounded bg-muted px-2.5 py-1 text-ui [font-stretch:92%]">
           {item}
         </li>
       ))}

@@ -30,8 +30,10 @@ type PublicPlan = {
  * current offer and every limit comes from app_config.plan_limits, as the
  * backend applies it. `pass` picks the duration Particular opens on: 30 days
  * unless a link asks for another (/planes?plan=pass_7, the «Pase 7» ad).
+ * `compact` (the landing): the cards and what a search is, then a link to
+ * /planes for Custom and the fine print.
  */
-export function PublicPlans({ cfg, signedIn, pass = "pass_30" }: { cfg: PricingConfig; signedIn: boolean; pass?: PassOffer }) {
+export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false }: { cfg: PricingConfig; signedIn: boolean; pass?: PassOffer; compact?: boolean }) {
   // The trial needs only an email: signed out, it starts at the landing's form.
   const start = signedIn ? "/app/searches/new" : "/#crear-busqueda";
   const destination = (plan: string) => signedIn ? `/app/pro?plan=${plan}` : `/login?next=${encodeURIComponent(`/app/pro?plan=${plan}`)}`;
@@ -87,37 +89,48 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30" }: { cfg: PricingC
         <PlanCard plan={proPlan} />
       </PlanCarousel>
 
-      <section aria-labelledby="plan-custom" className="mt-5 grid gap-5 rounded-lg bg-muted p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,14rem)] lg:items-center">
-        <div>
-          <h3 id="plan-custom" className="text-xl font-bold">{CUSTOM_PLAN.name}</h3>
-          <p className="mt-1"><span className="font-bold">{CUSTOM_PLAN.price}</span> <span className="text-sm text-muted-foreground">· {CUSTOM_PLAN.period}</span></p>
-          <p className="mt-2 text-sm text-muted-foreground">{CUSTOM_PLAN.pitch}</p>
-        </div>
-        <ul className="grid gap-2.5 text-sm sm:grid-cols-2">
-          {CUSTOM_PLAN.features.map((item) => (
-            <li key={item} className="flex items-start gap-2.5"><Check aria-hidden className="mt-0.5 size-4 shrink-0" /><span>{item}</span></li>
-          ))}
-        </ul>
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">{CUSTOM_PLAN.terms}</p>
-          <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center">
-            <a href={CUSTOM_PLAN.href} target="_blank" rel="noopener noreferrer">{CUSTOM_PLAN.cta}</a>
-          </Button>
-        </div>
-      </section>
+      {compact ? null : (
+        <section aria-labelledby="plan-custom" className="mt-5 grid gap-5 rounded-lg bg-muted p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,14rem)] lg:items-center">
+          <div>
+            <h3 id="plan-custom" className="text-lg font-bold">{CUSTOM_PLAN.name}</h3>
+            <p className="mt-1"><span className="font-bold">{CUSTOM_PLAN.price}</span> <span className="text-ui text-muted-foreground">· {CUSTOM_PLAN.period}</span></p>
+            <p className="mt-2 text-ui text-pretty text-muted-foreground">{CUSTOM_PLAN.pitch}</p>
+          </div>
+          <ul className="grid gap-2.5 text-ui sm:grid-cols-2">
+            {CUSTOM_PLAN.features.map((item) => (
+              <li key={item} className="flex items-start gap-2.5"><Check aria-hidden className="mt-0.5 size-4 shrink-0" /><span>{item}</span></li>
+            ))}
+          </ul>
+          <div className="space-y-3">
+            <p className="text-meta text-pretty text-muted-foreground">{CUSTOM_PLAN.terms}</p>
+            <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
+              <a href={CUSTOM_PLAN.href} target="_blank" rel="noopener noreferrer">{CUSTOM_PLAN.cta}</a>
+            </Button>
+          </div>
+        </section>
+      )}
 
-      <div className="mt-8 max-w-3xl space-y-2 border-t pt-6 text-sm text-muted-foreground">
+      {/* *:max-w-[68ch]: each paragraph keeps its own measure, in its own size. */}
+      <div className="mt-8 max-w-3xl space-y-2 border-t pt-6 text-meta text-pretty text-muted-foreground *:max-w-[68ch]">
         <p className="text-base text-foreground">Una búsqueda es un modelo, con sus versiones, años, kilómetros, presupuesto y zona. Si querés seguir varios modelos, cada uno cuenta como una búsqueda.{modelLessText(cfg.planLimits) ? ` ${modelLessText(cfg.planLimits)}` : ""}</p>
-        <p>Todos los planes incluyen comparación con autos similares, explicación del precio y señales para revisar antes de contactar al vendedor. Los avisos que pasan el tope del día van al resumen. Las bajas de precio de tus favoritos se avisan de inmediato mientras el acceso siga vigente. La frecuencia de revisión depende de cada portal.</p>
-        {/* Only Pro by Mercado Pago subscription renews by itself: automatic payments, or a pilot link. */}
-        <p>{cfg.automaticPayments || cfg.commercialPilot
-          ? "Los precios pueden actualizarse. Si tu plan se renueva solo, te avisamos por mail 30 días antes de un cambio de precio."
-          : "Los precios pueden actualizarse. Ningún plan se renueva ni se cobra solo."}</p>
-        <p>{cfg.automaticPayments
-          ? "Pagás en Mercado Pago. Activamos el acceso cuando se aprueba el pago."
-          : cfg.commercialPilot
-            ? "Las altas y la confirmación de pagos se coordinan con la administración."
-            : "Las altas pagas están en lista de espera."}</p>
+        {compact ? (
+          <p className="text-ui">
+            <Link href="/planes" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">Ver condiciones y plan Custom</Link>
+          </p>
+        ) : (
+          <>
+            <p>Todos los planes incluyen comparación con autos similares, explicación del precio y señales para revisar antes de contactar al vendedor. Los avisos que pasan el tope del día van al resumen. Las bajas de precio de tus favoritos se avisan de inmediato mientras el acceso siga vigente. La frecuencia de revisión depende de cada portal.</p>
+            {/* Only Pro by Mercado Pago subscription renews by itself: automatic payments, or a pilot link. */}
+            <p>{cfg.automaticPayments || cfg.commercialPilot
+              ? "Los precios pueden actualizarse. Si tu plan se renueva solo, te avisamos por mail 30 días antes de un cambio de precio."
+              : "Los precios pueden actualizarse. Ningún plan se renueva ni se cobra solo."}</p>
+            <p>{cfg.automaticPayments
+              ? "Pagás en Mercado Pago. Activamos el acceso cuando se aprueba el pago."
+              : cfg.commercialPilot
+                ? "Las altas y la confirmación de pagos se coordinan con la administración."
+                : "Las altas pagas están en lista de espera."}</p>
+          </>
+        )}
       </div>
     </>
   );
@@ -127,16 +140,16 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30" }: { cfg: PricingC
 function PlanCard({ plan }: { plan: PublicPlan }) {
   return (
     <article aria-label={plan.name} className={cn(PLAN_CARD, plan.id === "trial" && "bg-muted/40")}>
-      <h3 className="text-xl font-bold">{plan.name}</h3>
+      <h3 className="text-lg font-bold">{plan.name}</h3>
       <div aria-hidden />
       <p className="mt-4 text-3xl font-bold"><span data-plan-price>{plan.price}</span>
-        {plan.currency ? <span className="ml-1.5 text-sm font-medium text-muted-foreground">{plan.currency}</span> : null}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{plan.period}</p>
-      <p className="mt-4 text-muted-foreground">{plan.pitch}</p>
+        {plan.currency ? <span className="ml-1.5 text-ui font-medium text-muted-foreground">{plan.currency}</span> : null}</p>
+      <p className="mt-1 text-ui text-muted-foreground">{plan.period}</p>
+      <p className="mt-4 text-base text-pretty text-muted-foreground">{plan.pitch}</p>
       <PlanFeatures items={plan.features} />
-      <p className="mt-5 text-sm text-muted-foreground">{plan.terms}</p>
+      <p className="mt-5 text-meta text-pretty text-muted-foreground">{plan.terms}</p>
       <div className="mt-auto pt-6">
-        <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center">
+        <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
           <Link href={plan.href}>{plan.cta}</Link>
         </Button>
       </div>
