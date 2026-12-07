@@ -24,7 +24,8 @@ export function LandingFeedList({ feed, now = new Date() }: { feed: LandingFeed;
             </span>
             <span className="type-figure row-span-2 text-right text-[17px] leading-tight font-bold">
               {money(row.usd, "USD")}
-              <span className="block text-xs font-medium text-muted-foreground line-through [font-stretch:100%]">{money(row.median, "USD")}</span>
+              {/* The comparison, not a former price: named, never struck through. */}
+              <span className="block text-xs font-medium text-muted-foreground [font-stretch:100%]">mediana {money(row.median, "USD")}</span>
             </span>
             <span className="text-[13px] text-muted-foreground">
               {[`${number.format(row.km)} km`, row.where, row.source, feedAgo(row.seenAt, now)].filter(Boolean).join(" · ")}
@@ -33,7 +34,7 @@ export function LandingFeedList({ feed, now = new Date() }: { feed: LandingFeed;
               Pide <b>{money(row.median - row.usd, "USD")} menos</b> que la mediana de {number.format(row.n)} parecidos.
             </span>
             <span className="col-span-2 mt-2">
-              <LandingFeedPick model={row.model} label={`Avisame de un ${modelLabel(row.model)} así`} />
+              <LandingFeedPick row={row} label={`Avisame de un ${modelLabel(row.model)} así`} />
             </span>
           </li>
         ))}

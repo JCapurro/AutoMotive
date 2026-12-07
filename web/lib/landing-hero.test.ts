@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   blurred, type Builder, builderPicking, builderPrompt, builderText, EMPTY_BUILDER, feedAgo, feedPlace, HERE, HERO_MODELS, heroBucket, heroModels,
-  heroVariant, landingHeroConfig, modelLabel, NATIONWIDE, parseLandingFeed, pickBudget, pickModel, pickOther, pickZone, typed,
+  heroVariant, landingHeroConfig, modelLabel, NATIONWIDE, parseLandingFeed, pickBudget, pickModel, pickOther, pickRow, pickZone, rowCeiling, typed,
 } from "./landing-hero";
 import { clearHere, storeHere, takeHere } from "./landing-here";
 
@@ -54,15 +54,29 @@ describe("what the hero shows", () => {
     });
     expect(feed.flagged24h).toBe(56);
     expect(feed.rows).toEqual([
-      { model: "Volkswagen Polo", name: "Volkswagen Polo Comfortline 2018", km: 86000, usd: 11457, median: 12881, n: 18, where: "Buenos Aires", source: "Kavak", seenAt: "2026-11-14T13:20:07Z" },
-      { model: "Volkswagen Polo", name: "Volkswagen Polo 2018", km: 86000, usd: 11457, median: 12881, n: 18, where: "Malvinas Argentinas", source: "Usadossantafe", seenAt: "2026-11-14T13:20:07Z" },
+      { model: "Volkswagen Polo", name: "Volkswagen Polo Comfortline 2018", year: 2018, km: 86000, usd: 11457, median: 12881, n: 18, where: "Buenos Aires", source: "Kavak", seenAt: "2026-11-14T13:20:07Z" },
+      { model: "Volkswagen Polo", name: "Volkswagen Polo 2018", year: 2018, km: 86000, usd: 11457, median: 12881, n: 18, where: "Malvinas Argentinas", source: "Usadossantafe", seenAt: "2026-11-14T13:20:07Z" },
     ]);
     expect(feed.models).toEqual(["Volkswagen Golf"]);
+    expect(feed.alert).toBeNull();
+  });
+
+  it("takes the alert whole, with its first two questions, or not at all", () => {
+    const questions = ["¿Cuántos dueños tuvo?", " ¿Tiene VTV vigente? ", "¿Tuvo choques o reparaciones importantes?"];
+    const feed = parseLandingFeed({ flagged_24h: 9, rows: [], models: [], alert: { ...row, questions } });
+    expect(feed.alert).toEqual({
+      model: "Volkswagen Polo", name: "Volkswagen Polo Comfortline 2018", year: 2018, km: 86000, usd: 11457, median: 12881, n: 18,
+      where: "Buenos Aires", source: "Kavak", seenAt: "2026-11-14T13:20:07Z",
+      questions: ["¿Cuántos dueños tuvo?", "¿Tiene VTV vigente?"],
+    });
+    expect(parseLandingFeed({ alert: { ...row, questions: ["¿Cuántos dueños tuvo?", "  ", 3] } }).alert).toBeNull();
+    expect(parseLandingFeed({ alert: { ...row, median: 9000, questions } }).alert).toBeNull();
+    expect(parseLandingFeed({ alert: null }).alert).toBeNull();
   });
 
   it("survives anything that is not the function's answer", () => {
-    expect(parseLandingFeed(null)).toEqual({ flagged24h: 0, rows: [], models: [] });
-    expect(parseLandingFeed({ flagged_24h: "x", rows: "no", models: 3 })).toEqual({ flagged24h: 0, rows: [], models: [] });
+    expect(parseLandingFeed(null)).toEqual({ flagged24h: 0, rows: [], models: [], alert: null });
+    expect(parseLandingFeed({ flagged_24h: "x", rows: "no", models: 3, alert: "no" })).toEqual({ flagged24h: 0, rows: [], models: [], alert: null });
   });
 
   it("uses its own models once there are six, the fixed list until then", () => {
@@ -157,6 +171,23 @@ describe("the search built by tapping", () => {
     expect(builderText(s)).toBe("Busco Toyota Corolla hasta USD 12.000 cerca de mi ubicación");
     expect(builderPrompt(s)).toBe("Busco Toyota Corolla hasta USD 12.000");
     expect(builderPrompt(pickZone(pickModel(EMPTY_BUILDER, "Toyota Corolla"), HERE))).toBe("Busco Toyota Corolla");
+  });
+
+  it("«Avisame de uno así»: the row's model and year, up to its price rounded up to USD 500, in the zone already chosen", () => {
+    expect(rowCeiling(11457)).toBe(11500);
+    expect(rowCeiling(11500)).toBe(11500);
+    expect(rowCeiling(11501)).toBe(12000);
+    const row = { model: "Volkswagen Polo", year: 2018, usd: 11457 };
+    expect(builderText(pickRow(EMPTY_BUILDER, row))).toBe("Busco Volkswagen Polo 2018 hasta USD 11.500");
+    // The zone stays; the budget tapped before is the row's now.
+    const s = pickRow(pickZone(pickBudget(pickModel(EMPTY_BUILDER, "Ford Focus"), 7000), "Córdoba"), row);
+    expect(s).toMatchObject({ model: "Volkswagen Polo", other: false, budget: 11500, zone: "Córdoba" });
+    expect(builderPrompt(s)).toBe("Busco Volkswagen Polo 2018 hasta USD 11.500 en Córdoba");
+    expect(builderPicking(s)).toBe(true);
+    // From «Otro» too, and «Mi ubicación» stays out of what is read.
+    expect(builderPrompt(pickRow(pickZone(pickOther(EMPTY_BUILDER), HERE), row))).toBe("Busco Volkswagen Polo 2018 hasta USD 11.500");
+    // The model's chip lets go of it all on a second tap, as always.
+    expect(pickModel(s, "Volkswagen Polo")).toEqual(EMPTY_BUILDER);
   });
 
   it("is nothing until there is a car", () => {

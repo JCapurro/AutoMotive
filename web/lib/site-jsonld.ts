@@ -5,20 +5,31 @@
  * renders it into <script type="application/ld+json">.
  */
 import { SITE_NAME } from "@/lib/guides";
+import { sourcesCopy } from "@/lib/home-sources";
+
+export type FaqItem = { q: string; a: string };
 
 /**
  * The landing's «Preguntas frecuentes», shown as they stand and repeated in
  * the FAQPage. Only what the landing already says elsewhere: no prices (they
- * live in the plans), no promise about a particular car.
+ * live in the plans), no promise about a particular car. Where the cars come
+ * from is the sources being read (lib/home-sources.ts); without them, none
+ * is named.
  */
-export const HOME_FAQ: { q: string; a: string }[] = [
+export function homeFaq(sources: string[] | null): FaqItem[] {
+  return HOME_FAQ.map((item) => (item.q === SOURCES_Q ? { q: item.q, a: sourcesCopy(sources).answer } : item));
+}
+
+const SOURCES_Q = "¿De dónde salen los autos?";
+
+const HOME_FAQ: FaqItem[] = [
   {
     q: "¿Qué es Ese Auto?",
     a: "Un servicio argentino para quien busca un auto usado. Nos decís qué auto querés (marca, modelo, años, presupuesto y zona) y te avisamos cuando aparece publicado uno que coincide.",
   },
   {
-    q: "¿De dónde salen los autos?",
-    a: "De las publicaciones de MercadoLibre, Facebook Marketplace, Kavak, V6 y Autocosmos. Cada cuánto revisamos cada portal depende del portal.",
+    q: SOURCES_Q,
+    a: "",
   },
   {
     q: "¿Cómo me avisan?",
@@ -38,7 +49,7 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   },
 ];
 
-export function homeJsonLd(site: string): Record<string, unknown> {
+export function homeJsonLd(site: string, faq: FaqItem[] = homeFaq(null)): Record<string, unknown> {
   const org = { "@type": "Organization", "@id": `${site}/#organization`, name: SITE_NAME, url: `${site}/`, logo: `${site}/icon.svg`, areaServed: { "@type": "Country", name: "Argentina" } };
   return {
     "@context": "https://schema.org",
@@ -58,7 +69,7 @@ export function homeJsonLd(site: string): Record<string, unknown> {
         "@type": "FAQPage",
         url: `${site}/`,
         inLanguage: "es-AR",
-        mainEntity: HOME_FAQ.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+        mainEntity: faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
       },
     ],
   };

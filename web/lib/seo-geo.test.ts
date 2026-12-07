@@ -19,7 +19,7 @@ import { GET as indexNowKeyFile } from "@/app/indexnow.txt/route";
 import { copyProblem, faqJsonLd, makePath, METHOD_PATH, relatedGuides, sectionQuestion, toPublicGuide, type PublicGuideRow } from "@/lib/guides";
 import { INDEXNOW_KEY, indexNowBody, indexNowEnabled } from "@/lib/indexnow";
 import { llmsTxt } from "@/lib/llms";
-import { HOME_FAQ, homeJsonLd } from "@/lib/site-jsonld";
+import { homeFaq, homeJsonLd } from "@/lib/site-jsonld";
 import { createPublicClient } from "@/lib/supabase/public";
 
 const BODY = {
@@ -127,15 +127,22 @@ describe("/guias/como-las-hacemos", () => {
 
 describe("the landing's structured data", () => {
   it("Organization, WebSite, Service and the FAQPage of the questions the landing shows", () => {
-    const ld = homeJsonLd("https://www.eseauto.com.ar") as { "@graph": Record<string, unknown>[] };
+    const shown = homeFaq(["MercadoLibre", "Kavak", "Rosario Garage"]);
+    const ld = homeJsonLd("https://www.eseauto.com.ar", shown) as { "@graph": Record<string, unknown>[] };
     expect(ld["@graph"].map((n) => n["@type"])).toEqual(["Organization", "WebSite", "Service", "FAQPage"]);
     const faq = ld["@graph"][3] as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
-    expect(faq.mainEntity.map((q) => q.name)).toEqual(HOME_FAQ.map((q) => q.q));
-    expect(faq.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(HOME_FAQ.map((q) => q.a));
+    expect(faq.mainEntity.map((q) => q.name)).toEqual(shown.map((q) => q.q));
+    expect(faq.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(shown.map((q) => q.a));
+  });
+
+  it("says where the cars come from with the sources being read", () => {
+    const answer = (names: string[] | null) => homeFaq(names).find((q) => q.q === "¿De dónde salen los autos?")?.a;
+    expect(answer(["MercadoLibre", "Kavak", "Rosario Garage"])).toBe("De las publicaciones de MercadoLibre, Kavak y Rosario Garage. Cada cuánto revisamos cada portal depende del portal.");
+    expect(answer(null)).not.toMatch(/MercadoLibre|Kavak/);
   });
 
   it("names no price and promises nothing", () => {
-    for (const { q, a } of HOME_FAQ) {
+    for (const { q, a } of [...homeFaq(null), ...homeFaq(["MercadoLibre", "Kavak", "V6", "Facebook Marketplace", "Autocosmos", "A", "B", "C"])]) {
       expect(`${q} ${a}`).not.toMatch(/\$|USD|\d+\.\d{3}/);
       expect(copyProblem(a), a).toBeNull();
     }
