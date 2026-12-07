@@ -241,9 +241,8 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Loading effects only: keep every existing element and its dimensions. */
-[data-slot="skeleton"],
-svg.lucide-loader-circle.animate-spin {
+/* Skeleton shimmer only. Spinners (Loader2) keep their own spin: a shimmering block reads as a broken square. */
+[data-slot="skeleton"] {
   --loading-base: var(--muted);
   --loading-peak: var(--panel-2);
   animation: none;
@@ -253,17 +252,8 @@ svg.lucide-loader-circle.animate-spin {
   background-position: 150% 0;
   background-repeat: no-repeat;
 }
-svg.lucide-loader-circle.animate-spin {
-  --loading-base: color-mix(in srgb, currentColor 20%, transparent);
-  --loading-peak: color-mix(in srgb, currentColor 50%, transparent);
-  border-radius: 0.25rem;
-}
-svg.lucide-loader-circle.animate-spin > * {
-  visibility: hidden;
-}
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot="skeleton"],
-  svg.lucide-loader-circle.animate-spin {
+  [data-slot="skeleton"] {
     animation: loading-tone 2.6s ease-in-out infinite, loading-sweep 2.6s ease-in-out infinite;
   }
 }
