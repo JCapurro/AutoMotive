@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
@@ -61,11 +62,15 @@ const BENEFITS = [
 /** /elegir, while app_config.model_finder is on: for who doesn't know the model yet. */
 function FinderEntry() {
   return (
-    <p className="mt-4 text-[15px]">
-      <Link href={MODEL_FINDER_PATH} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" data-testid="model-finder-entry">
-        {MODEL_FINDER_COPY.entry}
-      </Link>
-    </p>
+    <Link href={MODEL_FINDER_PATH} className="group mt-5 flex min-h-14 items-center justify-between gap-3 rounded-[10px] bg-muted px-4 py-3 outline-none transition-colors hover:bg-(--panel-2) focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border" data-testid="model-finder-entry">
+      <span className="min-w-0">
+        <span className="block text-[16px] leading-snug font-bold">{MODEL_FINDER_COPY.entryTitle}</span>
+        <span className="block text-[14px] leading-snug text-muted-foreground">{MODEL_FINDER_COPY.entryHint}</span>
+      </span>
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
+        <ArrowRight className="size-4" strokeWidth={2.4} />
+      </span>
+    </Link>
   );
 }
 

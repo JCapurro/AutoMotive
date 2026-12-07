@@ -16,6 +16,9 @@ export const MODEL_FINDER_COPY = {
   metaDescription: "Cinco preguntas: presupuesto, uso, cuántos viajan, caja y lo que más te importa. Te mostramos los modelos que te alcanzan y te avisamos cuando aparece uno a buen precio.",
   /** The links from the home and the search form. */
   entry: "¿No sabés qué modelo? Te ayudo",
+  /** The home's card under the search (Juan, 07/12). */
+  entryTitle: "¿No sabés qué modelo?",
+  entryHint: "Cinco preguntas y te mostramos cuáles te alcanzan.",
 };
 
 export type ModelFinderConfig = {
