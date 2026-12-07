@@ -114,7 +114,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <div className="mt-2 grid items-start gap-9 sm:mt-3 md:mt-10 md:grid-cols-2 md:gap-12">
               {/* min-w-0: the chip rows scroll inside the column instead of widening it. */}
               <div id="crear-busqueda" className="min-w-0 scroll-mt-24">
-                <p className="max-w-[42ch] text-[16.5px] leading-snug text-muted-foreground md:text-[19px]">
+                {/* Under 400 px the sentence gives its room to the form: the headline already says it. */}
+                <p className="hidden max-w-[42ch] text-[16.5px] leading-snug text-muted-foreground min-[400px]:block md:text-[19px]">
                   Revisamos las publicaciones por vos y te escribimos cuando aparece uno a buen precio.
                 </p>
                 <LandingSearch signedIn={Boolean(user)} hero={counted} quick={{ models: heroModels(feed) }} />
@@ -130,7 +131,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             </h1>
             <div className="mt-8 grid items-start gap-10 md:mt-12 md:grid-cols-2 md:gap-12">
               <div id="crear-busqueda" className="scroll-mt-24">
-                <div className="max-w-[42ch] space-y-2 text-[19px] leading-snug text-muted-foreground">
+                <div className="hidden max-w-[42ch] space-y-2 text-[19px] leading-snug text-muted-foreground min-[400px]:block">
                   <p>Ese Auto monitorea las publicaciones y te avisa cuando aparece uno que vale la pena mirar.</p>
                 </div>
                 <LandingSearch signedIn={Boolean(user)} hero={counted} />
