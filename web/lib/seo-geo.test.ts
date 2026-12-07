@@ -4,6 +4,7 @@ import { renderStatic } from "@/lib/test-utils/render";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/price-lookup-server", () => ({ priceLookupOn: vi.fn(async () => false) }));
+vi.mock("@/lib/model-finder-server", () => ({ modelFinderOn: vi.fn(async () => false) }));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: vi.fn() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
