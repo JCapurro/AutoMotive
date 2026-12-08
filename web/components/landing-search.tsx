@@ -253,8 +253,6 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
             {signedIn ? "Prueba gratis por 3 días. Sin tarjeta." : "Probá gratis 3 días. Sin tarjeta y sin contraseña: solo tu email."}
           </p>
         )}
-        {/* The cookie notice sits here, in the page, so it never covers the button (components/meta-pixel.tsx). */}
-        {quick ? <div id="consent-slot" /> : null}
       </form>
 
       {signedIn ? null : <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
