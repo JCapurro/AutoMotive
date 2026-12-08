@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import re
-from urllib.parse import parse_qs, urljoin, urlparse
+import time
+from urllib.parse import parse_qs, parse_qsl, urlencode, urljoin, urlparse
 
 from ._http import HEADERS, Page, dedupe, multiline_text, slim_html, soup, text_of, to_int
 from ._regional import PublicCatalogScraper, matches_vehicle, price
@@ -104,10 +105,22 @@ class AutocityScraper(PublicCatalogScraper):
     def parse_search(cls, html: str) -> list[Listing]:
         return cls._catalog(html)[0]
 
+    @staticmethod
+    def _fresh(url: str, token: str) -> str:
+        # The site's page cache can keep serving an old copy of the bare
+        # catalog URLs while later pages are current (213 vs 230 results).
+        # One query token for the whole crawl asks every page for the same,
+        # current inventory.
+        parts = urlparse(url)
+        query = [(k, v) for k, v in parse_qsl(parts.query) if k != "eseauto"] + [("eseauto", token)]
+        return parts._replace(query=urlencode(query)).geturl()
+
     async def search(self, filters: dict) -> list[Listing]:
         url, seen_urls, seen_ids, result, expected = self.CATALOG, set(), set(), {}, None
         vehicle_urls = {}
+        token = str(int(time.time()))
         for page_number in range(self.MAX_PAGES):
+            url = self._fresh(url, token)
             if url in seen_urls:
                 raise RuntimeError("autocity: repeated pagination URL")
             seen_urls.add(url)

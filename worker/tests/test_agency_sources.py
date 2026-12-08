@@ -318,6 +318,22 @@ class AgencyTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([v.listing_id for v in items], ['2'])
         self.assertEqual(len(calls), 2)
 
+    async def test_autocity_reads_every_page_past_a_stale_cache_of_bare_urls(self):
+        # 2026-12-08: bare /catalogo/usados/ URLs served an old cached count
+        # (213) while later pages were current (230), so every crawl failed
+        # with "inventory changed during pagination".
+        calls = []
+        def handler(request):
+            calls.append(request.url)
+            second = '/page/2/' in request.url.path
+            if not request.url.params.get('eseauto'):
+                return httpx.Response(200, text=autocity_page(['1', '2'], 2))
+            return httpx.Response(200, text=autocity_page(['3'] if second else ['1', '2'], 3,
+                   following=None if second else Autocity.CATALOG + 'page/2/'))
+        items = await Autocity(transport=httpx.MockTransport(handler)).search({})
+        self.assertEqual(sorted(v.listing_id for v in items), ['1', '2', '3'])
+        self.assertEqual(len({url.params['eseauto'] for url in calls}), 1)
+
     async def test_autocity_repetition_missing_page_and_limit_fail(self):
         pages = [autocity_page(['1', '2'], 3, following=Autocity.CATALOG + 'page/2/'),
                  autocity_page(['1'], 3)]
