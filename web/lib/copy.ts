@@ -372,7 +372,9 @@ export const CONTACT_TEMPLATE_ERROR: Record<ContactTemplateError, string> = {
 };
 
 const MARKER = /\{(auto|preguntas)\}/g;
-const URL_LIKE = /https?:\/\/|(?<![\p{L}\p{N}_-])www\.|(?<![\p{L}\p{N}_-])wa\.me(?![\p{L}\p{N}_])|@|(?<![\p{L}\p{N}_-])[\p{L}\p{N}_-]+\.(?:com|net|org|ar|io|me|app|co|ly|info|link|site|online|store|shop)(?![\p{L}\p{N}_])/u;
+// No lookbehind: Safari before 16.4 rejects the whole file with one. `(?:^|[^…])`
+// takes the character before instead, the same answer for .test (lib/browser-compat.test.ts).
+export const URL_LIKE = /https?:\/\/|(?:^|[^\p{L}\p{N}_-])www\.|(?:^|[^\p{L}\p{N}_-])wa\.me(?![\p{L}\p{N}_])|@|(?:^|[^\p{L}\p{N}_-])[\p{L}\p{N}_-]+\.(?:com|net|org|ar|io|me|app|co|ly|info|link|site|online|store|shop)(?![\p{L}\p{N}_])/u;
 // \p{Nd}, not \d: any decimal digit (fullwidth, Arabic-Indic...), as Python's \d reads it.
 const PHONE_LIKE = /\+?\p{Nd}(?:[\s.\-()/]*\p{Nd}){6,}/u;
 

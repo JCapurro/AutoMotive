@@ -53,6 +53,19 @@ Fiesta de prueba; después de crear una búsqueda, `python -m tools.rematch`
 (desde `worker/`) hace el backfill y `python -m tools.simulate_alert <listing_id>`
 simula la llegada de una publicación (solo al inbox web).
 
+## Navegadores soportados
+
+El `browserslist` de `package.json` fija el piso: Safari/iOS 15.4, Chrome y Edge 92,
+Firefox 90. Sin él, Next 16 compila para Safari 16.4+ y Chrome 111+: en un iPhone
+con iOS 15 la página se ve pero ningún botón responde, porque un solo chunk que el
+navegador no puede parsear alcanza para que React no arranque.
+
+- `npm run build` termina con `npm run check:browsers`, que parsea cada chunk del
+  cliente y falla si encuentra sintaxis que ese piso no entiende. Así Vercel no
+  publica un deploy roto.
+- Las regex con lookbehind (`(?<!…)`, `(?<=…)`) no se pueden compilar a nada
+  compatible: no se usan en código que llega al navegador (`lib/browser-compat.test.ts`).
+
 ## Tests
 
 ```powershell

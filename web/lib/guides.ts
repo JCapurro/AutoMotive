@@ -231,10 +231,19 @@ export function publishProblem(v: Pick<GuideValues, "body" | "questions" | "sour
 /** worker/intelligence/copy.py RISK_FORBIDDEN: no promise, no accusation, no «agencia» (stems). */
 export const GUIDE_RISK_FORBIDDEN = ["robad", "estafa", "fraude", "verificado por ese auto", "certificad", "garantiz", "agencia", "revendedor"];
 
-const MONEY_WORDS = String.raw`(?:\$|(?<![a-z])(?:u\$s|u\$d|usd|us\$|ars|pesos?|dolares?|lucas|palos))`;
-const NUMBER = String.raw`\d[\d.,]*(?:\s*(?:mil|millones?|k))?`;
+// The worker's _MONEY says «a money word not right after a letter» with a lookbehind,
+// which Safari before 16.4 can't even parse (lib/browser-compat.test.ts). The same
+// rule without one: before the amount, the word starts the text or follows a
+// non-letter; after it, a number ends in a digit, '.' or ',' (no letter), and
+// after «mil», «millones» or «k» the word needs a space.
+const WORDS = String.raw`(?:u\$s|u\$d|usd|us\$|ars|pesos?|dolares?|lucas|palos)`;
+const SCALE = String.raw`\s*(?:mil|millones?|k)`;
+const NUMBER = String.raw`\d[\d.,]*(?:${SCALE})?`;
 // «$ 300.000», «USD 1.500», «300 mil pesos», «1500 dólares», «$300k». On folded text (worker _MONEY).
-const MONEY = new RegExp(`${MONEY_WORDS}\\s*${NUMBER}|${NUMBER}\\s*${MONEY_WORDS}(?![a-z])`);
+export const MONEY = new RegExp(
+  String.raw`(?:\$|(?:^|[^a-z])${WORDS})\s*${NUMBER}` +
+    String.raw`|\d[\d.,]*(?:(?:${SCALE})?\s*\$|(?:${SCALE}\s+|\s*)${WORDS})(?![a-z])`,
+);
 
 export function hasMoney(value: string): boolean {
   return MONEY.test(foldText(value));
