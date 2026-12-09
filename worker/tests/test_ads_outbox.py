@@ -54,3 +54,31 @@ def test_startup_warns_when_the_secret_is_missing():
            "OPENAI_API_KEY": "k", "GEOCODING_ENABLED": True}
     assert any("ADS_DRAIN_SECRET" in w for w in startup_warnings(env))
     assert not any("ADS_DRAIN_SECRET" in w for w in startup_warnings({**env, "ADS_DRAIN_SECRET": SECRET}))
+
+
+def test_rows_due_reads_the_dict_row_of_the_pool(monkeypatch):
+    import contextlib
+
+    import pipeline.ads_outbox as outbox
+
+    class Cursor:
+        def __init__(self, row):
+            self.row = row
+
+        async def fetchone(self):
+            return self.row
+
+    class Conn:
+        def __init__(self, row):
+            self.row = row
+
+        async def execute(self, sql):
+            return Cursor(self.row)
+
+    for row, expected in (({"due": True}, True), ({"due": False}, False), (None, False)):
+        @contextlib.asynccontextmanager
+        async def connection(row=row):
+            yield Conn(row)
+
+        monkeypatch.setattr(outbox.db, "connection", connection)
+        assert run(outbox.rows_due()) is expected
