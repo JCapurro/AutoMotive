@@ -22,7 +22,7 @@ export function ProductFeedback({ profileId, onBack }: { profileId: number; onBa
       <p className="font-medium">Gracias por contarnos.</p>
       <p className="text-sm leading-relaxed text-muted-foreground">Recibimos tu comentario. Nos ayuda a mejorar las búsquedas y los planes.</p>
     </div>
-    <Button variant="outline" className="h-10 w-full md:h-10" onClick={onBack}><ArrowLeft aria-hidden /> Volver a los planes</Button>
+    <Button variant="outline" className="h-10 w-full" onClick={onBack}><ArrowLeft aria-hidden /> Volver a los planes</Button>
   </div>;
 
   return <form className="space-y-4 pb-6" onSubmit={(event) => {
@@ -52,7 +52,7 @@ export function ProductFeedback({ profileId, onBack }: { profileId: number; onBa
       </div>
     </div>
     {error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p> : null}
-    <Button type="submit" disabled={pending || message.trim().length < 10} className="h-11 w-full md:h-11"><Send aria-hidden />{pending ? "Enviando…" : "Enviar feedback"}</Button>
-    <Button type="button" variant="ghost" disabled={pending} className="h-10 w-full text-muted-foreground md:h-10" onClick={onBack}><ArrowLeft aria-hidden /> Volver a los planes</Button>
+    <Button type="submit" disabled={pending || message.trim().length < 10} className="h-11 w-full"><Send aria-hidden />{pending ? "Enviando…" : "Enviar feedback"}</Button>
+    <Button type="button" variant="ghost" disabled={pending} className="h-10 w-full text-muted-foreground" onClick={onBack}><ArrowLeft aria-hidden /> Volver a los planes</Button>
   </form>;
 }

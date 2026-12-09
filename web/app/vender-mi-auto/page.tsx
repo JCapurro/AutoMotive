@@ -32,7 +32,7 @@ export default async function SellIntentPage({ searchParams }: PageProps<"/vende
       <Card className="w-full max-w-sm">
         {!viewer ? (
           <CardHeader>
-            <CardTitle className="text-lg">{SELL_INTENT.invalid}</CardTitle>
+            <CardTitle as="h1" className="text-lg">{SELL_INTENT.invalid}</CardTitle>
             <CardDescription>
               {SELL_INTENT.invalidDetail}{" "}
               <Link href="/login?next=/vender-mi-auto" className="underline">
@@ -46,7 +46,7 @@ export default async function SellIntentPage({ searchParams }: PageProps<"/vende
           <SellIntentNotice viewer={viewer} row={row} agenciesContact={config.sellIntent.agenciesContact} />
         ) : (
           <CardHeader>
-            <CardTitle className="text-lg">{SELL_INTENT.noThanks}</CardTitle>
+            <CardTitle as="h1" className="text-lg">{SELL_INTENT.noThanks}</CardTitle>
             <CardDescription>
               {SELL_INTENT.noThanksDetail}{" "}
               <Link href="/app" className="underline">

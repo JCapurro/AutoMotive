@@ -418,10 +418,10 @@ export function AssistedSearch({
     return (
       <div className="space-y-4">
         {/* Short on a phone, so the filters right below it are in sight (Juan 14/11). */}
-        <Card data-testid="assisted-active" className="border-emerald-600/30 max-sm:py-3">
+        <Card data-testid="assisted-active" className="border-ok/30 max-sm:py-3">
           <CardContent className="space-y-2.5 sm:space-y-3">
             <div className="flex items-start gap-2.5 sm:gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600 sm:size-6" aria-hidden />
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok sm:size-6" aria-hidden />
               <div className="space-y-1">
                 <h2 ref={activeTitle} tabIndex={-1} className="text-base font-semibold outline-none">Búsqueda guardada y activa</h2>
                 <p aria-live="polite" className="text-sm">

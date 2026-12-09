@@ -105,7 +105,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           <section className={`${WRAP} pt-3 pb-14 sm:pt-8 md:pt-14`}>
             {feed && feed.flagged24h >= 10 ? (
               <a href={feed.rows.length >= 3 ? "#hoy" : "#crear-busqueda"} className="mb-2 inline-flex min-h-8 sm:mb-3 items-center gap-2 rounded-full bg-muted py-1 pr-3 pl-2.5 text-meta font-semibold">
-                <span aria-hidden className="size-2 rounded-full bg-emerald-600 motion-safe:animate-pulse" />
+                <span aria-hidden className="size-2 rounded-full bg-ok motion-safe:animate-pulse" />
                 {number.format(feed.flagged24h)} oportunidades en las últimas 24 h
               </a>
             ) : null}
@@ -166,9 +166,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                 </li>
               ))}
             </ol>
-            {/* md:h-11: the Button's own md:h-8 would win over h-11 on a desktop. The ui size goes as
-                text-(length:…): the Button's own cn reads text-ui as a colour (app/globals.css). */}
-            <Button asChild className="mt-8 h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height) md:h-11">
+            {/* The ui size goes as text-(length:…): the Button's own cn reads text-ui as a colour (app/globals.css). */}
+            <Button asChild className="mt-8 h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height)">
               <a href="#crear-busqueda">Crear mi búsqueda</a>
             </Button>
           </div>

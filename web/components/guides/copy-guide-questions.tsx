@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 
 import { logGuideEvent } from "@/components/guides/guide-events";
 import { Button } from "@/components/ui/button";
-import { GUIDE_COPY } from "@/lib/guides";
+import { GUIDE_COPY } from "@/lib/guides-copy";
 
 /**
  * «Copiar preguntas»: every question of the page, one per line

@@ -516,7 +516,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
 }
 
 function markFor(level: Level) {
-  return level === "high" ? "mark" : level === "good" ? "mark-under" : level === "low" ? "text-faint" : undefined;
+  return level === "high" ? "mark" : level === "good" ? "mark-under" : level === "low" ? "text-muted-foreground" : undefined;
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -577,7 +577,7 @@ function ScoreInWords({ breakdown }: { breakdown: Record<string, Component | str
           const adds = p.c === 0 ? "nada" : p.c >= 0.9 ? "mucho" : p.c >= 0.5 ? "algo" : "poco";
           return (
             <li key={p.key} className="grid grid-cols-[104px_minmax(0,1fr)] items-baseline gap-3.5 border-b py-3 last:border-b-0">
-              <span className={cn("justify-self-start text-[13px] font-bold whitespace-nowrap", (adds === "poco" || adds === "nada") && "text-faint")}>
+              <span className={cn("justify-self-start text-[13px] font-bold whitespace-nowrap", (adds === "poco" || adds === "nada") && "text-muted-foreground")}>
                 <span className={adds === "mucho" ? "mark" : adds === "algo" ? "mark-under" : undefined}>Suma {adds}</span>
               </span>
               <p>

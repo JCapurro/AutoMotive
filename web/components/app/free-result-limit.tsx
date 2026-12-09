@@ -176,8 +176,8 @@ export function FreeResultLimit({ limit, profileId, opportunities = 0, ...checko
           <div className="px-5 pb-4 sm:px-8">{feedback ? <ProductFeedback profileId={profileId} onBack={() => setFeedback(false)} /> : <FreeResultPlans {...checkout} onSelect={selectPlan} />}</div>
         </div>
         {!feedback ? <div className="flex shrink-0 flex-col border-t px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:border-t-0 sm:px-8 sm:pt-0 sm:pb-5">
-          <DialogClose asChild><Button variant="ghost" className="h-10 w-full text-muted-foreground md:h-10">Seguir viendo mis resultados</Button></DialogClose>
-          <Button variant="link" className="h-9 gap-2 text-xs text-muted-foreground md:h-9" onClick={() => setFeedback(true)}><MessageSquare className="size-3.5" aria-hidden /> Enviar feedback</Button>
+          <DialogClose asChild><Button variant="ghost" className="h-10 w-full text-muted-foreground">Seguir viendo mis resultados</Button></DialogClose>
+          <Button variant="link" className="h-9 gap-2 text-xs text-muted-foreground" onClick={() => setFeedback(true)}><MessageSquare className="size-3.5" aria-hidden /> Enviar feedback</Button>
         </div> : null}
       </DialogContent>
     </Dialog>

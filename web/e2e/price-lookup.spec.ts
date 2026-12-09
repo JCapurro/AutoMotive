@@ -31,9 +31,11 @@ async function setSwitches(lookup: Record<string, unknown> = {}, check: Record<s
 async function capture(page: Page, name: string, target?: Locator) {
   const dir = process.env.E2E_CAPTURE_DIR;
   if (!dir || test.info().project.name !== "mobile") return;
-  // The consent banner would cover the page.
+  // The consent banner would cover the page. On a phone it waits for a scroll (a later
+  // one would bring it up over the screenshot): call it up now and close it.
+  await page.evaluate(() => window.dispatchEvent(new Event("scroll")));
   const reject = page.getByRole("button", { name: "Rechazar" });
-  if (await reject.isVisible().catch(() => false)) await reject.click();
+  if (await reject.waitFor({ timeout: 1000 }).then(() => true, () => false)) await reject.click();
   const file = path.join(dir, `${name}.png`);
   if (target) await target.screenshot({ path: file, animations: "disabled" });
   else await page.screenshot({ path: file, fullPage: true, animations: "disabled" });

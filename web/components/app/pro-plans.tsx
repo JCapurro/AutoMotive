@@ -58,7 +58,7 @@ export function ProPlans({ offer, limits, current, placement, pilot = false, rec
               <span className="text-sm text-muted-foreground">
                 {p === "pro_monthly" ? automatic ? "Renovación mensual automática. Podés cancelar desde Ajustes." : "En este piloto: períodos de 30 días con renovación manual. Si pagás con una suscripción de Mercado Pago, la cancelás ahí." : `Sin renovación automática. ${PASS_GUARANTEE}`}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-ok">
                 {joined === p ? <><CheckCircle2 className="size-3.5" aria-hidden /> {pilot ? "Solicitud registrada" : "Estás en la lista"}</> : null}
               </span>
             </label>
@@ -79,7 +79,7 @@ export function ProPlans({ offer, limits, current, placement, pilot = false, rec
           <span />
         </label>
       </fieldset>
-      {joined && !automatic && plan !== "custom" ? <p role="status" data-testid="waitlist-joined" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950 ring-1 ring-emerald-200">
+      {joined && !automatic && plan !== "custom" ? <p role="status" data-testid="waitlist-joined" className="rounded-xl bg-ok/10 p-4 text-sm text-foreground ring-1 ring-ok/25">
         {pilot ? <>Registramos tu solicitud de <strong>{PLAN_COPY[joined].name}</strong>. La administración coordina el pago y activa el período después de verificarlo. Esta solicitud no genera un cobro.</>
           : <>Estás en la lista de espera de <strong>{PLAN_COPY[joined].name}</strong>. Te avisamos cuando abramos las altas; no se genera ningún cobro.</>}
       </p> : null}

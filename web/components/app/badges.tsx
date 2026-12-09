@@ -25,7 +25,7 @@ export function LevelBadge({
       title={`${label} · Opportunity Score ${score}/100`}
       className={cn("inline-flex shrink-0 flex-col items-end gap-1 text-right", className)}
     >
-      <span className={cn("type-figure text-[22px] leading-none", level === "low" && "text-faint")}>
+      <span className={cn("type-figure text-[22px] leading-none", level === "low" && "text-muted-foreground")}>
         <span className={level === "high" ? "mark" : level === "good" ? "mark-under" : undefined}>{score}</span>
         {long ? null : <span className="sr-only"> {label}</span>}
       </span>
@@ -39,7 +39,7 @@ const STATUS_STYLE: Partial<Record<InteractionStatus, string>> = {
   contacted: "bg-panel-2",
   visit_scheduled: "bg-panel-2",
   purchased: "bg-ok text-white",
-  discarded: "px-0 text-faint line-through",
+  discarded: "px-0 text-muted-foreground line-through",
 };
 
 /** The user's state of a listing (§26). "Nuevo" and "Visto" are quiet on purpose. */

@@ -31,7 +31,7 @@ export default async function ProPage({ searchParams }: PageProps<"/app/pro">) {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="space-y-2">
-        <p className="text-sm font-medium text-amber-700">Planes de Ese Auto</p>
+        <p className="text-sm font-medium text-warn">Planes de Ese Auto</p>
         <h1 className="text-2xl font-semibold tracking-tight">Elegí cuánto querés buscar</h1>
         <p className="text-muted-foreground">
           Particular acompaña la compra de tu próximo auto. Pro es para agencias y revendedores que necesitan llegar primero.
@@ -39,7 +39,7 @@ export default async function ProPage({ searchParams }: PageProps<"/app/pro">) {
           {cfg.automaticPayments ? " Particular y Pro se pagan en Mercado Pago; activamos tu acceso al confirmar el pago." : cfg.commercialPilot ? " Coordinamos el pago y verificamos cada alta durante este piloto." : " Particular y Pro todavía están en lista de espera."}
         </p>
       </header>
-      {extending && access?.expires_at ? <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950 ring-1 ring-emerald-200">
+      {extending && access?.expires_at ? <p role="status" className="rounded-xl bg-ok/10 p-4 text-sm text-foreground ring-1 ring-ok/25">
         Tenés Particular hasta el {accessDate(access.expires_at)}. Si lo extendés, los 30 días se suman a tu vencimiento.
       </p> : null}
 
@@ -49,7 +49,7 @@ export default async function ProPage({ searchParams }: PageProps<"/app/pro">) {
       <ul className="grid gap-2 sm:grid-cols-2">
         {PRO_BENEFITS.map((b) => (
           <li key={b} className="flex items-center gap-2 text-sm">
-            <Check className="size-4 shrink-0 text-emerald-600" aria-hidden />
+            <Check className="size-4 shrink-0 text-ok" aria-hidden />
             {b}
           </li>
         ))}

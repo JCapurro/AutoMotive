@@ -14,8 +14,7 @@ import { AMBA, PLACES, type Place } from "@/lib/locations";
 import { inWords } from "@/lib/pro";
 import { type SearchValues, isModelLess } from "@/lib/search-form";
 
-export const ASSISTED_MIN_CHARS = 3;
-export const ASSISTED_MAX_CHARS = 1000;
+export { ASSISTED_EXAMPLES, ASSISTED_MAX_CHARS, ASSISTED_MIN_CHARS } from "@/lib/assisted-limits";
 /** The worker's budget is 60 s (LLM_TIMEOUT_SECONDS); past this the form takes over. */
 export const ASSISTED_DEADLINE_MS = 75_000;
 /** Realtime delivers the result; this poll covers a dropped subscription. */
@@ -25,12 +24,6 @@ export const ASSISTED_POLL_MS = 2_000;
  * older beat means nobody will answer the job, so the form takes over at once.
  */
 export const ASSISTED_WORKER_STALE_MS = 3 * 60_000;
-
-export const ASSISTED_EXAMPLES = [
-  "Busco Fiesta Titanium manual 2016 a 2018 hasta USD 11.500 y menos de 150.000 km",
-  "Fiesta Titanium o Polo Highline, 2017 en adelante, hasta 12 mil dólares",
-  "Hilux SRV diésel automática, particular, hasta 35 millones, en zona norte",
-];
 
 const DraftValues = z.object({
   make: z.string(),

@@ -30,7 +30,7 @@ export default async function HealthPage() {
         <h1 className="type-heading text-3xl">Health de scraping</h1>
         <p className="text-sm text-muted-foreground">Chequeo cada 5 minutos. Recibís un email cuando aparece una falla y cuando se recupera.</p>
       </div>
-      <div className={needsAttention ? "rounded-lg bg-amber-50 p-4 text-amber-950" : "rounded-lg bg-emerald-50 p-4 text-emerald-950"}>
+      <div className={needsAttention ? "rounded-lg bg-warn-soft p-4 text-foreground" : "rounded-lg bg-ok/10 p-4 text-foreground"}>
         <p className="font-semibold">{error ? "No se pudo leer el chequeo" : stale ? "Sin chequeo reciente" : problems ? `${problems} componentes necesitan revisión` : snapshot?.email_pending ? "Aviso por email pendiente" : "La plataforma está funcionando"}</p>
         <p className="mt-1 text-sm">Último chequeo: {snapshot ? when(snapshot.checked_at) : "todavía no se ejecutó"}.</p>
         {stale ? <p className="mt-1 text-sm">El monitor corre en el servidor (VPS). Revisá que el timer automotive-watchdog esté activo.</p> : null}

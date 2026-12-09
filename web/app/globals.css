@@ -3,6 +3,12 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones and short screens, as BANNER_WAITS_MEDIA in lib/meta-pixel.ts: the cookie notice is a slim bar there. */
+@custom-variant short {
+  @media (max-width: 639px), (max-height: 600px) {
+    @slot;
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -88,7 +94,7 @@
   --accent-foreground: #14213d;
   --destructive: #b42318;
   --border: #d8dde6;
-  --input: #d8dde6;
+  --input: #838ca0;
   --ring: #4e5a73;
   --chart-1: #14213d;
   --chart-2: #44557a;

@@ -8,7 +8,18 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { googleAnalyticsId } from "@/lib/google-analytics";
 import { clarityProjectId } from "@/lib/microsoft-clarity";
-import { CONSENT_COOKIE, metaPixelId, pixel, PIXEL_QUEUE_COOKIE, trackingAllowed, untrackedPath, type QueuedPixel } from "@/lib/meta-pixel";
+import {
+  BANNER_WAITS_MEDIA,
+  bannerShown,
+  CONSENT_COOKIE,
+  metaPixelId,
+  pageScrolls,
+  pixel,
+  PIXEL_QUEUE_COOKIE,
+  trackingAllowed,
+  untrackedPath,
+  type QueuedPixel,
+} from "@/lib/meta-pixel";
 import { TWCLID_COOKIE, xPixelId } from "@/lib/x-pixel";
 
 /** "Ver publicación": the web button and the alert redirect both leave the site through these. */
@@ -24,9 +35,20 @@ function readAllowed(): boolean {
   return trackingAllowed(document.cookie);
 }
 
-/** Until the visitor picks, the banner stays up (and tracking runs, see trackingAllowed). */
+/** On a phone: the visitor scrolled, or the page can't scroll. Lasts the visit, client navigations included. */
+let revealed = false;
+
+/** Until the visitor picks, the banner stays up (and tracking runs, see trackingAllowed); on a phone from the first scroll. */
 function readBanner(): boolean {
-  return reopened || !document.cookie.split("; ").some((c) => c.startsWith(`${CONSENT_COOKIE}=`));
+  const shown = bannerShown(document.cookie, { reopened, waits: window.matchMedia(BANNER_WAITS_MEDIA).matches, revealed });
+  // Once drawn it stays until the visitor picks, even if the window changes size.
+  if (shown) revealed = true;
+  return shown;
+}
+
+function reveal() {
+  revealed = true;
+  window.dispatchEvent(new Event(CONSENT_EVENT));
 }
 
 function subscribe(onChange: () => void) {
@@ -88,6 +110,20 @@ export function MetaPixel() {
   const first = useRef(true);
 
   useEffect(() => {
+    if (revealed) return;
+    window.addEventListener("scroll", reveal, { passive: true, once: true });
+    // A page that can't scroll would never show it. Judged a moment after the page
+    // renders, once late content has had time to make it taller.
+    const timer = window.setTimeout(() => {
+      if (!pageScrolls(document.documentElement.scrollHeight, document.documentElement.clientHeight)) reveal();
+    }, 1000);
+    return () => {
+      window.removeEventListener("scroll", reveal);
+      window.clearTimeout(timer);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
     if (!metaPixelId || untrackedPath(pathname)) return;
     if (first.current) first.current = false;
     else pixel("PageView");
@@ -132,24 +168,29 @@ fbq('init','${metaPixelId}');fbq('track','PageView');`}
   );
 }
 
-/** Floats over the bottom of the screen, on every page. */
+/**
+ * Floats over the bottom of the screen, on every page (on a phone, from the
+ * first scroll). On phones and short screens (`short:`, BANNER_WAITS_MEDIA) it
+ * is one slim bar flush with the bottom edge: 44 px buttons and two lines of
+ * text, so it covers as little as it can of the page's main button.
+ */
 function ConsentBanner() {
   return (
     <section
       aria-label="Uso de cookies"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border bg-background px-4 py-2 text-xs shadow-lg"
+      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border bg-background px-4 py-2 text-xs shadow-lg short:inset-x-0 short:bottom-0 short:max-w-none short:flex-nowrap short:gap-x-2 short:rounded-none short:border-x-0 short:border-b-0 short:px-3 short:pt-0.5 short:pb-[max(0.125rem,env(safe-area-inset-bottom))]"
     >
-      <p className="text-muted-foreground">
+      <p className="min-w-0 text-muted-foreground short:text-meta">
         Usamos cookies de medición.{" "}
         <Link href="/privacidad#cookies" className="text-foreground underline underline-offset-2">
           Más info
         </Link>
       </p>
-      <div className="flex gap-2">
-        <Button variant="outline" size="xs" onClick={() => setConsent("denied")}>
+      <div className="flex shrink-0 gap-2 short:gap-1.5">
+        <Button variant="outline" size="xs" className="short:h-11 short:px-2.5 short:text-meta" onClick={() => setConsent("denied")}>
           Rechazar
         </Button>
-        <Button size="xs" onClick={() => setConsent("granted")}>
+        <Button size="xs" className="short:h-11 short:px-2.5 short:text-meta" onClick={() => setConsent("granted")}>
           Aceptar
         </Button>
       </div>

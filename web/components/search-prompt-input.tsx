@@ -4,7 +4,7 @@ import { useId } from "react";
 
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ASSISTED_EXAMPLES, ASSISTED_MAX_CHARS } from "@/lib/assisted";
+import { ASSISTED_EXAMPLES, ASSISTED_MAX_CHARS } from "@/lib/assisted-limits";
 
 export function SearchPromptInput({ value, onChange, disabled = false, showExamples = true, compact = false, invalid = false, describedBy }: {
   value: string;
