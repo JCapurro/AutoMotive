@@ -73,7 +73,7 @@ export function ListingGallery({ images, name }: { images: string[]; name: strin
   }
 
   if (!images.length) return (
-    <div className="mt-6 grid h-40 place-items-center rounded-md bg-muted" aria-label="Sin fotos disponibles">
+    <div role="img" className="mt-6 grid h-40 place-items-center rounded-md bg-muted" aria-label="Sin fotos disponibles">
       <Car className="size-10 text-faint" aria-hidden />
     </div>
   );

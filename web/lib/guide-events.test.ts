@@ -11,7 +11,7 @@ async function load(gaId: string, cookie: string | null) {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_GA4_ID", gaId);
   const gtag = vi.fn();
-  vi.stubGlobal("window", { gtag });
+  vi.stubGlobal("window", { gtag, location: { search: "", hash: "" } });
   if (cookie === null) vi.stubGlobal("document", undefined);
   else vi.stubGlobal("document", { cookie });
   const events = await import("@/components/guides/guide-events");
@@ -29,11 +29,11 @@ afterEach(() => {
 });
 
 describe("guide events", () => {
-  it("logGuideEvent calls log_guide_event with the slugs", async () => {
+  it("logGuideEvent calls log_guide_event with the slugs (with a session cookie, through the client)", async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: null });
-    const { logGuideEvent } = await load("", "");
+    const { logGuideEvent } = await load("", "sb-x-auth-token=base64-e30");
     logGuideEvent("guide_viewed", "toyota", "corolla");
-    expect(mocks.rpc).toHaveBeenCalledWith("log_guide_event", { p_name: "guide_viewed", p_slug_make: "toyota", p_slug_model: "corolla" });
+    await vi.waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("log_guide_event", { p_name: "guide_viewed", p_slug_make: "toyota", p_slug_model: "corolla" }));
   });
 
   it("a base without the RPC (a rejected call) or without Supabase never throws", async () => {
@@ -41,8 +41,9 @@ describe("guide events", () => {
     process.on("unhandledRejection", unhandled);
     try {
       mocks.rpc.mockReturnValue(Promise.reject(new Error("Could not find the function public.log_guide_event")));
-      const { logGuideEvent } = await load("", "");
+      const { logGuideEvent } = await load("", "sb-x-auth-token=base64-e30");
       expect(() => logGuideEvent("guide_cta_clicked", "toyota", "corolla")).not.toThrow();
+      await new Promise((resolve) => setTimeout(resolve, 10));
       mocks.createClient.mockImplementation(() => {
         throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL");
       });

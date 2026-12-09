@@ -13,6 +13,7 @@
 import { z } from "zod";
 
 import { foldText, forbiddenTermsIn } from "@/lib/copy";
+import { GUIDE_COPY, GUIDE_PRICES_COPY } from "@/lib/guides-copy";
 
 export const GUIDE_SECTIONS = ["known_issues", "visit_checklist", "versions_equipment", "maintenance_costs", "generations"] as const;
 export type GuideSection = (typeof GUIDE_SECTIONS)[number];
@@ -52,73 +53,7 @@ export const MAX_QUESTIONS_IN_LISTING = 3;
 /** The public pages' ISR window, in seconds; publishing invalidates at once (revalidatePath). */
 export const GUIDE_REVALIDATE_SECONDS = 3600;
 
-/** Every fixed text of the public pages (lib/guides.test.ts lints it). */
-export const GUIDE_COPY = {
-  badge: "Guía orientativa",
-  notice:
-    "Guía orientativa. Resume información general del modelo; no verifica ningún auto en particular ni reemplaza la revisión de un mecánico de confianza.",
-  questionsTitle: "Preguntas para hacerle al vendedor",
-  copy: "Copiar preguntas",
-  copied: "Copiadas. Pegalas en el chat de la publicación.",
-  copyFailed: "No pudimos copiar. Seleccioná el texto y copialo a mano.",
-  sourcesTitle: "Fuentes",
-  updated: "Última actualización: {date}",
-  appliesTo: "Aplica a: {text}",
-  ctaTitle: "¿Estás buscando un {name}?",
-  ctaText: "Contanos qué querés y te avisamos cuando aparezca uno publicado, con preguntas para hacerle al vendedor.",
-  indexTitle: "Guías orientativas por modelo",
-  indexIntro: "Qué mirar y qué preguntar antes de ver un usado. Información general de cada modelo: no verifica ningún auto en particular ni reemplaza la revisión de un mecánico.",
-  indexEmpty: "Todavía no hay guías publicadas.",
-  indexBack: "Volver al inicio",
-  allGuides: "Todas las guías",
-  summaryTitle: "En resumen",
-  summaryIssue: "Una falla conocida del {name}{years}: {text}.",
-  summaryCheck: "En la visita, revisá primero esto: {text}.",
-  summaryClose: "Es información general del modelo: no reemplaza la revisión de un mecánico de confianza.",
-  ctaTop: "Crear mi búsqueda",
-  ctaTopShort: "Avisame",
-  ctaTopText: "¿Ya sabés que querés un {name}? Te avisamos cuando aparezca uno publicado.",
-  home: "Inicio",
-  listingLink: "Ver la guía del {name}",
-  updatedTop: "Actualizada el {date}",
-  makeTitle: "Guías de {make} usados",
-  makeIntro: "Qué mirar y qué preguntar antes de ver un {make} usado, modelo por modelo. Información general: no verifica ningún auto en particular ni reemplaza la revisión de un mecánico.",
-  makeIssue: "Falla conocida: {text}",
-  allFromMake: "Todas las guías de {make}",
-  related: "Otras guías",
-  method: "Cómo hacemos las guías",
-  indexEyebrow: "Guías orientativas",
-  indexHeading: "Qué mirar antes de ver un usado",
-  letters: "Marcas por letra",
-  models: "{n} modelos",
-  model: "1 modelo",
-  toc: "En esta guía",
-  sources: "{n} fuentes consultadas",
-  source: "1 fuente consultada",
-  sourcesFold: "Fuentes ({n})",
-  visitHint: "Tocá el círculo a medida que lo revisás.",
-  visitTick: "Marcar como revisado",
-  whatsapp: "Mandarlas por WhatsApp",
-  whatsappIntro: "Hola, te consulto por el {name}:",
-} as const;
-
-/**
- * «Precios publicados» (lib/guide-prices.ts): data next to the guide, not guide
- * text. Always «precios publicados» / «piden» / «suelen pedir»; never a sale
- * price, a valuation or anything about sellers.
- */
-export const GUIDE_PRICES_COPY = {
-  title: "¿Cuánto piden por un {name}?",
-  meta: "{n} avisos publicados · actualizado el {date}",
-  year: "Año",
-  median: "Piden",
-  range: "La mitad pide entre",
-  km: "Km",
-  older: "Ver los años anteriores",
-  note: "Son precios publicados en Mercado Libre y otros sitios, en dólares al tipo de cambio del día. No son precios de venta, y no contamos anticipos ni cuotas.",
-  link: "Avisame cuando aparezca uno",
-  linkText: "Te decimos si está por debajo de lo que suelen pedir.",
-} as const;
+export { GUIDE_COPY, GUIDE_PRICES_COPY };
 
 /** Who publishes the guides (schema.org Organization). */
 export const SITE_NAME = "Ese Auto";

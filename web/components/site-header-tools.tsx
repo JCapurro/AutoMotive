@@ -45,7 +45,7 @@ export function HeaderTools({ tools, className, activeClassName }: { tools: Head
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={cn(className, "inline-flex items-center gap-1 outline-none focus-visible:text-foreground", (current || open) && activeClassName)}
+        className={cn(className, "inline-flex items-center gap-1 outline-none focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", (current || open) && activeClassName)}
         data-testid="header-tools"
       >
         Herramientas
@@ -62,7 +62,7 @@ export function HeaderTools({ tools, className, activeClassName }: { tools: Head
               href={tool.href}
               aria-current={tool.current ? "page" : undefined}
               onClick={() => setOpen(false)}
-              className="block rounded-md px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-border aria-[current=page]:bg-muted"
+              className="block rounded-md px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-border aria-[current=page]:bg-muted"
             >
               <span className="block text-ui leading-snug font-semibold">{tool.label}</span>
               <span className="block text-meta leading-snug text-muted-foreground">{tool.hint}</span>

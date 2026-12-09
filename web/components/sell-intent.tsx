@@ -20,7 +20,7 @@ export function SellIntentConfirm({ viewer, chosen }: { viewer: SellIntentViewer
   return (
     <>
       <CardHeader>
-        <CardTitle className="text-lg">{SELL_INTENT.question}</CardTitle>
+        <CardTitle as="h1" className="text-lg">{SELL_INTENT.question}</CardTitle>
         <CardDescription>{SELL_INTENT.confirm}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -49,7 +49,7 @@ export function SellIntentNotice({ viewer, row, agenciesContact }: { viewer: Sel
   return (
     <>
       <CardHeader>
-        <CardTitle className="text-lg">{row.wants_notice ? SELL_INTENT.notified : SELL_INTENT.question}</CardTitle>
+        <CardTitle as="h1" className="text-lg">{row.wants_notice ? SELL_INTENT.notified : SELL_INTENT.question}</CardTitle>
         <CardDescription>{SELL_INTENT.pitch}</CardDescription>
       </CardHeader>
       <CardContent>

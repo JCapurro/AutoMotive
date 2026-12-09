@@ -26,6 +26,7 @@ export function ListingStatusSelect({
   id,
   size = "default",
   className,
+  selectClassName,
 }: {
   listingId: number;
   status: InteractionStatus;
@@ -34,6 +35,8 @@ export function ListingStatusSelect({
   id?: string;
   size?: "sm" | "default";
   className?: string;
+  /** Classes for the <select> itself, e.g. an h-* to match the buttons beside it. */
+  selectClassName?: string;
 }) {
   const [value, setValue] = useState<InteractionStatus>(status);
   const [dialog, setDialog] = useState<"discarded" | "purchased" | null>(null);
@@ -59,6 +62,7 @@ export function ListingStatusSelect({
         size={size}
         aria-label={id ? undefined : TRACKING.status}
         className={className}
+        selectClassName={selectClassName}
         value={value}
         disabled={locked || pending}
         onChange={(e) => {

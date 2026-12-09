@@ -29,7 +29,7 @@ export function ListingTracking({
         <Label htmlFor="tracking-status" className="sr-only">
           {TRACKING.status}
         </Label>
-        <ListingStatusSelect key={status} id="tracking-status" listingId={listingId} status={status} profileId={profileId} className="w-full max-w-52 lg:mt-1.5 lg:max-w-none" />
+        <ListingStatusSelect key={status} id="tracking-status" listingId={listingId} status={status} profileId={profileId} className="w-full max-w-52 lg:mt-1.5 lg:max-w-none" selectClassName="h-11" />
       </div>
       {status === "purchased" ? <p className="mt-1.5 text-[13px] text-muted-foreground">{TRACKING.purchasedLocked}</p> : null}
     </section>

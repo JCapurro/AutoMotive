@@ -28,8 +28,8 @@ export function FounderOfferCard({ code, founder, version, automatic }: { code: 
     });
   }
   return (
-    <section data-testid="founder-offer" aria-label="Precio fundador" className="space-y-3 rounded-xl bg-amber-50 p-5 ring-2 ring-amber-300 dark:bg-amber-950/30">
-      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300"><BadgePercent className="size-4" aria-hidden /> Precio fundador para agencias</p>
+    <section data-testid="founder-offer" aria-label="Precio fundador" className="space-y-3 rounded-xl bg-warn-soft p-5 ring-2 ring-warn/40">
+      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-warn"><BadgePercent className="size-4" aria-hidden /> Precio fundador para agencias</p>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-3xl font-semibold tracking-tight">{planPrice(founder.amount)}</span>
         <span className="text-muted-foreground">por mes</span>

@@ -101,7 +101,7 @@ export default async function Dashboard() {
                 <div className="min-w-0">
                   <Link
                     href={`/app/searches/${s.profile_id}`}
-                    className={cn("text-lg font-bold underline-offset-4 hover:underline", !s.enabled && "text-faint")}
+                    className={cn("text-lg font-bold underline-offset-4 hover:underline", !s.enabled && "text-muted-foreground")}
                   >
                     {s.name}
                   </Link>
@@ -122,7 +122,7 @@ export default async function Dashboard() {
                   <p
                     className={cn(
                       "col-span-full flex gap-5 md:col-span-2 md:col-start-2 md:row-start-1 md:grid md:grid-cols-2 md:gap-0",
-                      !s.enabled && "text-faint",
+                      !s.enabled && "text-muted-foreground",
                     )}
                   >
                     <span className="md:text-right">

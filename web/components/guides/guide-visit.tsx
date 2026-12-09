@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-import { GUIDE_COPY } from "@/lib/guides";
+import { GUIDE_COPY } from "@/lib/guides-copy";
 
 export type VisitGroup = {
   key: string;

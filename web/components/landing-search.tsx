@@ -10,16 +10,16 @@ import { codeForFreeSearch, enterForFreeSearch, type FreeSearchResult, linkForFr
 import { LandingBuilder } from "@/components/landing-builder";
 import { type LandingHow, logLandingEvent } from "@/components/landing-events";
 import { SearchPromptInput } from "@/components/search-prompt-input";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ASSISTED_MIN_CHARS } from "@/lib/assisted";
+import { ASSISTED_MIN_CHARS } from "@/lib/assisted-limits";
 import { emailSuggestion } from "@/lib/email-typos";
 import { analyticsEvent } from "@/lib/google-analytics";
 import { type Builder, builderPrompt, EMPTY_BUILDER, type HeroVariant } from "@/lib/landing-hero";
 import { pixel } from "@/lib/meta-pixel";
+import { hasSession, warmBrowserClient } from "@/lib/supabase/browser-rpc";
 import { reviewFirstHref, searchStartHref } from "@/lib/search-intent";
 
 const OFFLINE = "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.";
@@ -51,18 +51,24 @@ function forgetSignupCode() {
   } catch {}
 }
 
+// A browser that may have a session starts loading the Supabase client with this
+// module, before hydration, so the button below doesn't wait for it any longer
+// than it did when the client came in the page's first download.
+warmBrowserClient();
+
 /**
  * Whether this browser has a session, read from the cookie on the client
  * (PAR-04: the guide pages are static and never read the session on the
- * server). null until known.
+ * server). null until known. Without any session cookie that is known at
+ * once, without loading the Supabase client (lib/supabase/browser-rpc.ts).
  */
 function useClientSession(skip: boolean): boolean | null {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
     if (skip) return;
     let live = true;
-    createClient().auth.getSession()
-      .then(({ data }) => { if (live) setSignedIn(Boolean(data.session)); })
+    hasSession()
+      .then((session) => { if (live) setSignedIn(session); })
       .catch(() => { if (live) setSignedIn(false); });
     return () => { live = false; };
   }, [skip]);
@@ -231,18 +237,17 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
           </Button>
         ) : quick ? (
           // Once there is a search the button follows the screen while the form is in view.
-          // md:h-11 (here and below): the Button's own md:h-8 would win over the height on a desktop.
           // Sizes on a Button go as text-(length:…): its own cn reads text-ui as a colour (app/globals.css).
           <div className={prompt.trim().length >= ASSISTED_MIN_CHARS
             ? "sticky bottom-0 z-10 -mx-4 bg-[linear-gradient(to_bottom,transparent,var(--background)_10px)] px-4 py-2.5 sm:static sm:mx-0 sm:bg-none sm:p-0"
             : ""}>
-            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-base sm:h-11 sm:w-auto sm:px-4.5 sm:text-(length:--text-ui) sm:leading-(--text-ui--line-height) md:h-11">
+            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-base sm:h-11 sm:w-auto sm:px-4.5 sm:text-(length:--text-ui) sm:leading-(--text-ui--line-height)">
               {pending && signedIn ? "Continuando…" : "Crear mi búsqueda"}
             </Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height) md:h-11">
+            <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height)">
               {pending && signedIn ? "Continuando…" : "Crear mi búsqueda"}
             </Button>
             <Link href="/planes" className="inline-flex min-h-11 items-center text-ui font-medium underline underline-offset-4">Ver planes</Link>

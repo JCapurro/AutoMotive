@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <Card className="w-full max-w-sm">
         <CardHeader>
           {/* Old links still carry ?mode=signup or ?mode=recover: there's one screen for all of them now. */}
-          <CardTitle className="text-lg">Entrá a Ese Auto</CardTitle>
+          <CardTitle as="h1" className="text-lg">Entrá a Ese Auto</CardTitle>
           <CardDescription>{paying ? "Para contratar un plan, entrá con tu email. Si es tu primera vez, te creamos la cuenta."
             : "Escribí tu email para entrar. Si es tu primera vez, te creamos la cuenta."}</CardDescription>
         </CardHeader>

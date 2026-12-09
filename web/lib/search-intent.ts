@@ -1,4 +1,4 @@
-import { ASSISTED_MAX_CHARS } from "@/lib/assisted";
+import { ASSISTED_MAX_CHARS } from "@/lib/assisted-limits";
 
 /** The destination travels through password login, Google and email confirmation. */
 export function searchStartHref(signedIn: boolean, text = ""): string {

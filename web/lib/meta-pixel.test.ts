@@ -1,6 +1,32 @@
 import { expect, it, vi } from "vitest";
 
-import { trackingAllowed, untrackedPath } from "@/lib/meta-pixel";
+import { bannerShown, pageScrolls, trackingAllowed, untrackedPath } from "@/lib/meta-pixel";
+
+it("shows the banner at once on a big screen, until the visitor picks", () => {
+  const big = { reopened: false, waits: false, revealed: false };
+  expect(bannerShown("", big)).toBe(true);
+  expect(bannerShown("sb-auth=x", big)).toBe(true);
+  expect(bannerShown("ads_consent=granted", big)).toBe(false);
+  expect(bannerShown("sb-auth=x; ads_consent=denied", big)).toBe(false);
+});
+
+it("on a phone waits until the page is scrolled (or can't scroll)", () => {
+  const phone = { reopened: false, waits: true };
+  expect(bannerShown("", { ...phone, revealed: false })).toBe(false);
+  expect(bannerShown("", { ...phone, revealed: true })).toBe(true);
+  expect(bannerShown("ads_consent=denied", { ...phone, revealed: true })).toBe(false);
+});
+
+it("«Cambiar preferencias de cookies» shows it right away, answered or not", () => {
+  expect(bannerShown("ads_consent=granted", { reopened: true, waits: true, revealed: false })).toBe(true);
+  expect(bannerShown("", { reopened: true, waits: true, revealed: false })).toBe(true);
+});
+
+it("tells a page that scrolls from one that fits the screen", () => {
+  expect(pageScrolls(1800, 560)).toBe(true);
+  expect(pageScrolls(560, 560)).toBe(false);
+  expect(pageScrolls(400, 812)).toBe(false);
+});
 
 it("tracks by default, before the visitor answers the banner", () => {
   expect(trackingAllowed("")).toBe(true);

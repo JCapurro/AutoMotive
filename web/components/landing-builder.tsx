@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { LandingHow } from "@/components/landing-events";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ASSISTED_MAX_CHARS } from "@/lib/assisted";
+import { ASSISTED_MAX_CHARS } from "@/lib/assisted-limits";
 import {
   type Builder, blurred, builderPicking, builderText, type FeedRow, HERE, HERO_BUDGETS, HERO_ZONES,
   modelLabel, pickBudget, pickModel, pickOther, pickRow, pickZone, typed,

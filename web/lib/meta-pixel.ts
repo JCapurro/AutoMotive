@@ -24,6 +24,29 @@ export function trackingAllowed(cookie: string): boolean {
 }
 
 /**
+ * Phones and short screens: there the floating banner covers the page's main
+ * button («Crear mi búsqueda» on the home), so it waits for the first scroll.
+ */
+export const BANNER_WAITS_MEDIA = "(max-width: 639px), (max-height: 600px)";
+
+/**
+ * Whether the cookie banner is drawn. Until the visitor picks it's up, except
+ * that on a screen that `waits` it appears once `revealed`: the visitor
+ * scrolled, or the page can't scroll. `reopened`: "Cambiar preferencias de
+ * cookies" asked for it.
+ */
+export function bannerShown(cookie: string, { reopened, waits, revealed }: { reopened: boolean; waits: boolean; revealed: boolean }): boolean {
+  if (reopened) return true;
+  if (cookie.split(";").some((c) => c.trim().startsWith(`${CONSENT_COOKIE}=`))) return false;
+  return !waits || revealed;
+}
+
+/** A page no taller than the screen never fires a scroll: the banner can't wait for one there. */
+export function pageScrolls(scrollHeight: number, viewportHeight: number): boolean {
+  return scrollHeight > viewportHeight;
+}
+
+/**
  * Pages whose URL carries a secret: confirmation and reset links (/auth/…) and
  * the unsubscribe link (/baja?t=…). Meta, GA4 and Clarity never run there,
  * since all three report the page URL. Nor on /bot, read by site owners

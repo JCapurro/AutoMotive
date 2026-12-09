@@ -75,14 +75,14 @@ export function ProBanner({
       aria-label="Planes de Ese Auto"
       data-testid="pro-banner"
       className={cn(
-        "flex flex-col gap-3 rounded-xl bg-amber-50 p-4 text-amber-950 ring-1 ring-amber-200 sm:flex-row sm:items-center",
+        "flex flex-col gap-3 rounded-xl bg-warn-soft p-4 text-foreground ring-1 ring-warn/30 sm:flex-row sm:items-center",
         className,
       )}
     >
-      <Sparkles className="hidden size-5 shrink-0 sm:block" aria-hidden />
+      <Sparkles className="hidden size-5 shrink-0 text-warn sm:block" aria-hidden />
       <div className="min-w-0 flex-1 space-y-0.5 text-sm">
         <p className="font-medium">{copy.title}</p>
-        <p className="text-amber-900/80">{copy.body}</p>
+        <p className="text-muted-foreground">{copy.body}</p>
       </div>
       <ProCtaButton placement={placement} className="shrink-0" />
     </aside>

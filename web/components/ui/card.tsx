@@ -33,9 +33,10 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 // A heading, so each card is a titled section for screen readers (pages own the h1).
-function CardTitle({ className, ...props }: React.ComponentProps<"h2">) {
+// as="h1" when the card is the page itself (/login, /vender-mi-auto): same look, the page's heading.
+function CardTitle({ className, as: Tag = "h2", ...props }: React.ComponentProps<"h2"> & { as?: "h1" | "h2" }) {
   return (
-    <h2
+    <Tag
       data-slot="card-title"
       className={cn(
         "font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",

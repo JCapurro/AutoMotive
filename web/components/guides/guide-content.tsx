@@ -21,7 +21,7 @@ import {
 /** The «Guía orientativa» notice, first thing on the page. */
 export function GuideNotice() {
   return (
-    <p role="note" data-testid="guide-notice" className="flex gap-2.5 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-3 text-[15px] leading-snug text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-50">
+    <p role="note" data-testid="guide-notice" className="flex gap-2.5 rounded-md border border-warn/30 bg-warn-soft px-3.5 py-3 text-[15px] leading-snug text-foreground">
       <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>{GUIDE_COPY.notice}</span>
     </p>
