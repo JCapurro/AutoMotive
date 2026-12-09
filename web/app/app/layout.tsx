@@ -27,13 +27,14 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     <>
       <div className="flex min-h-dvh flex-col bg-background">
         <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-sm">
-          <div className="mx-auto flex h-15 w-full max-w-6xl items-center gap-3 px-4 sm:px-6 md:gap-7 lg:px-10">
+          <div className="mx-auto flex h-[60px] w-full max-w-6xl items-center gap-[12px] px-[16px] sm:px-6 md:h-15 md:gap-7 lg:px-10">
             <Logo href="/app" className="shrink-0 whitespace-nowrap" />
             <TopNav admin={admin} healthOwner={healthOwner} dealer={dealer} canAcquirePlan={showAcquirePlan} />
             <div className="hidden h-full items-center md:flex"><AccountMenu email={user.email} dealer={dealer} /></div>
-            {/* Below 360 px «Planes» gives way, so the icons never push the page sideways. */}
-            <div className="ml-auto flex h-full items-center gap-1.5 md:hidden">
-              <AcquirePlanButton canAcquirePlan={showAcquirePlan} className="h-8 px-2.5 text-[13px] max-[359px]:hidden" />
+            {/* Below 360 px «Planes» gives way, so the icons never push the page sideways.
+                The phone row is sized in px, so a large text setting can't push the account menu off the screen. */}
+            <div className="ml-auto flex h-full items-center gap-[6px] md:hidden">
+              <AcquirePlanButton canAcquirePlan={showAcquirePlan} className="h-[32px] px-[10px] text-[13px] max-[359px]:hidden" />
               <MobileNav healthOwner={healthOwner} />
               <AccountMenu email={user.email} dealer={dealer} />
             </div>

@@ -75,7 +75,9 @@ export function AcquirePlanButton({ canAcquirePlan, className }: { canAcquirePla
  * Mobile: the same places as icons in the header, next to the logo (Juan 02/11:
  * no bottom tab bar, so the screen stays clean). The current one gets the
  * highlighter behind its icon; "Nueva" closes the row, as on desktop. Each link
- * takes the header's full height, so the touch target stays tall.
+ * takes the header's full height, so the touch target stays tall. Sizes are in
+ * px: the icons aren't text, and in rem they grew with a large text setting
+ * until the account menu left the screen (390 px at 200 %).
  */
 export function MobileNav({ healthOwner = false }: { healthOwner?: boolean }) {
   const pathname = usePathname();
@@ -92,10 +94,10 @@ export function MobileNav({ healthOwner = false }: { healthOwner?: boolean }) {
             aria-label={label}
             title={label}
             aria-current={current ? "page" : undefined}
-            className={cn("grid w-9 place-items-center text-muted-foreground hover:text-foreground", current && "text-foreground")}
+            className={cn("grid w-[36px] place-items-center text-muted-foreground hover:text-foreground", current && "text-foreground")}
           >
-            <span className={cn("grid size-8 place-items-center rounded-full transition-colors", current && "bg-mark text-[#14213d]")}>
-              <Icon className="size-5" strokeWidth={current ? 2.4 : 2} aria-hidden />
+            <span className={cn("grid size-[32px] place-items-center rounded-full transition-colors", current && "bg-mark text-[#14213d]")}>
+              <Icon className="size-[20px]" strokeWidth={current ? 2.4 : 2} aria-hidden />
             </span>
           </Link>
         );
@@ -105,10 +107,10 @@ export function MobileNav({ healthOwner = false }: { healthOwner?: boolean }) {
         aria-label="Nueva búsqueda"
         title="Nueva búsqueda"
         aria-current={creating ? "page" : undefined}
-        className="grid w-10 place-items-center"
+        className="grid w-[40px] place-items-center"
       >
-        <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
-          <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+        <span className="grid size-[32px] place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
+          <Plus className="size-[20px]" strokeWidth={2.5} aria-hidden />
         </span>
       </Link>
     </nav>
@@ -130,17 +132,17 @@ export function AccountMenu({ email, dealer = false }: { email: string | null; d
         <DropdownMenuTrigger asChild>
           {/* Juan, 04/11: the car with the arrow, not the email's initial. */}
           <button type="button" aria-label="Tu cuenta" title="Tu cuenta" data-testid="account-menu"
-            className="group flex h-full shrink-0 items-center gap-0.5 px-1 text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground">
+            className="group flex h-full shrink-0 items-center gap-[2px] px-[4px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground">
             <span className={cn(
-              "grid size-8 place-items-center rounded-full border bg-muted text-foreground transition-colors",
+              "grid size-[32px] place-items-center rounded-full border bg-muted text-foreground transition-colors",
               current && "border-transparent bg-mark text-[#14213d]",
             )}>
-              <Car className="size-4.5" aria-hidden />
+              <Car className="size-[18px]" aria-hidden />
             </span>
-            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
+            <ChevronDown className="size-[14px] transition-transform group-data-[state=open]:rotate-180" aria-hidden />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={2} className="w-64">
+        <DropdownMenuContent align="end" sideOffset={2} className="w-64 max-w-(--radix-dropdown-menu-content-available-width)">
           {email ? <DropdownMenuLabel className="text-sm font-normal [overflow-wrap:anywhere]">
             <span className="block text-xs text-muted-foreground">Entraste como</span>
             <span className="font-medium text-foreground">{email}</span>
