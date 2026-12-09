@@ -144,6 +144,9 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
   const passwordRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const codeId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  // The dialog has no DialogTrigger, so Radix can't hand the focus back on close: it goes here instead.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const suggestion = emailSuggestion(email);
   const fieldError = result?.status === "error" ? result.field : undefined;
   // Each step's field takes the focus: the one that had it was just unmounted (autoFocus loses to the dialog's focus trap).
@@ -166,6 +169,8 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
       return;
     }
     if (next.status === "error" && next.field === "prompt") {
+      // The error shows under the text, so the focus goes back there.
+      returnFocusRef.current = formRef.current?.querySelector("textarea") ?? returnFocusRef.current;
       setOpen(false);
       setPromptError(next.error);
     }
@@ -200,7 +205,7 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
 
   return (
     <>
-      <form id={cta ? undefined : "landing-search"} className={cta ? "mt-3 space-y-2" : "mt-4 space-y-3 sm:mt-6 sm:space-y-4"} onSubmit={(event) => {
+      <form ref={formRef} id={cta ? undefined : "landing-search"} className={cta ? "mt-3 space-y-2" : "mt-4 space-y-3 sm:mt-6 sm:space-y-4"} onSubmit={(event) => {
         event.preventDefault();
         if (pending || !sessionKnown) return;
         onStart?.();
@@ -220,6 +225,8 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
         setCode("");
         setSent(null);
         setStep("email");
+        // Enter in a field submits through the form's button too, so this is «Crear mi búsqueda» either way.
+        returnFocusRef.current = (event.nativeEvent as SubmitEvent).submitter ?? event.currentTarget.querySelector<HTMLElement>("button[type=submit]");
         setOpen(true);
         if (hero) logLandingEvent("landing_dialog_opened", hero);
       }}>
@@ -261,7 +268,10 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
       </form>
 
       {signedIn ? null : <Dialog open={open} onOpenChange={(next) => { if (!pending) setOpen(next); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusRef.current?.focus();
+        }}>
           {step === "email" ? <form className="space-y-4" noValidate onSubmit={(event) => {
             event.preventDefault();
             if (!pending) run(() => startFreeSearch({ prompt, email, company, resume: signupCode(), phone }));
