@@ -7,7 +7,7 @@ import socket
 from telegram import Bot
 from telegram.ext import Application
 
-from config import (CRAWL_LOOP_RESTART_SECONDS, CRAWL_LOOP_RESTART_STAMP,
+from config import (ADS_DRAIN_SECRET, ADS_OUTBOX_TICK_SECONDS, CRAWL_LOOP_RESTART_SECONDS, CRAWL_LOOP_RESTART_STAMP,
                     CRAWL_LOOP_RESTART_WINDOW_SECONDS, CRAWL_LOOP_STALE_SECONDS, DB_REPLY_DEADLINE_SECONDS,
                     DEALER_TICK_SECONDS, EMAIL_FROM, ENRICH_TICK_SECONDS, HEARTBEAT_SECONDS, LOG_FILE, LOG_KEEP_DAYS,
                     GUIDE_PRICES_REFRESH_TICK_SECONDS, LOW_RESULTS_TICK_SECONDS, NEAR_ZONE_TICK_SECONDS, UNMET_DEMAND_TICK_SECONDS,
@@ -29,6 +29,7 @@ from notifications.product_feedback import run_product_feedback
 from db.repos import targets as targets_repo
 from db.repos.runs import dead_workers, fail_orphan_runs, fail_stranded_runs
 from pipeline import heartbeat
+from pipeline.ads_outbox import run_ads_outbox
 from pipeline.dealers import run_dealers
 from pipeline.enrich import enrich_pass
 from pipeline.guide_prices import run_guide_prices
@@ -249,6 +250,9 @@ async def amain() -> None:
                                    lambda _stop: run_unmet_demand(), stop)),
         asyncio.create_task(_every("guide_prices", GUIDE_PRICES_REFRESH_TICK_SECONDS,
                                    lambda _stop: run_guide_prices(ops_bot), stop)),
+        # Server events to Meta/X/GA4: asks the web to send them, only while rows are due.
+        asyncio.create_task(_every("ads_outbox", ADS_OUTBOX_TICK_SECONDS,
+                                   lambda _stop: run_ads_outbox(WEB_BASE_URL, ADS_DRAIN_SECRET), stop)),
         # Agencias: only the sweep (a no-op without dealer rows) while dealer_program.enabled is false.
         asyncio.create_task(_every("dealers", DEALER_TICK_SECONDS,
                                    lambda _stop: run_dealers(notifier, links), stop)),

@@ -118,6 +118,6 @@ export const config = {
   // Mercado Pago webhook/cron, and EseAutoBot's key directory (.well-known/, read by
   // Cloudflare): each proxy run is an invocation plus a Supabase check.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt|llms-full.txt|indexnow.txt|\.well-known/|opengraph-image|api/mercadopago/|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|llms.txt|llms-full.txt|indexnow.txt|\.well-known/|opengraph-image|api/mercadopago/|api/ads/|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

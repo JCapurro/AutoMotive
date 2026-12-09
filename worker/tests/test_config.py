@@ -63,7 +63,8 @@ class StartupWarningsTests(unittest.TestCase):
     FULL = {"WEB_BASE_URL": "https://automotive.example", "ALERT_LINK_SECRET": "x" * 32, "RESEND_API_KEY": "re_x",
             "EMAIL_FROM": "alertas@automotive.example", "TELEGRAM_ADMIN_CHAT_ID": "1",
             "LLM_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": "sk-x", "CLAUDE_CLI_PATH": "",
-            "GEOCODING_ENABLED": True, "TELEGRAM_ENABLED": True, "TELEGRAM_TOKEN": "123:abc"}
+            "GEOCODING_ENABLED": True, "TELEGRAM_ENABLED": True, "TELEGRAM_TOKEN": "123:abc",
+            "ADS_DRAIN_SECRET": "d" * 32}
 
     def warnings(self, found=True, **changes):
         from config import startup_warnings

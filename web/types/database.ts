@@ -8,6 +8,9 @@ export type Database = {
   "public": {
           Tables: {
       // «¿Está bien de precio?» fase 2 (20270203120000): links the worker reads; service role only.
+      // Eventos del servidor a Meta/X/GA4 (20270208120000): service role only.
+      ad_conversions_outbox: { Row: { id: number; user_id: string; event_name: string; event_id: string; event_time: string; action_source: string; custom_data: Json; source_event_id: number | null; meta_sent_at: string | null; x_sent_at: string | null; ga_sent_at: string | null; outcome: Json; attempts: number; next_attempt_at: string; done_at: string | null; created_at: string }; Insert: never; Update: { meta_sent_at?: string | null; x_sent_at?: string | null; ga_sent_at?: string | null; outcome?: Json; next_attempt_at?: string; done_at?: string | null }; Relationships: [] }
+      ad_identity: { Row: { user_id: string; consent: string; fbp: string | null; fbc: string | null; twclid: string | null; ga_client_id: string | null; ip: string | null; user_agent: string | null; updated_at: string }; Insert: never; Update: never; Relationships: [] }
       price_lookup_requests: { Row: { id: string; external_id: string; url: string; status: string; listing_id: number | null; created_at: string; started_at: string | null; finished_at: string | null }; Insert: never; Update: never; Relationships: [] }
 
       admin_metric_observation: {
@@ -1296,6 +1299,14 @@ isOneToOne: false
                 }
           }
           Functions: {
+      remember_ad_identity: {
+        Args: { p_user: string; p_consent: string; p_fbp?: string | null; p_fbc?: string | null; p_twclid?: string | null; p_ga_client_id?: string | null; p_ip?: string | null; p_user_agent?: string | null }
+        Returns: undefined
+      }
+      claim_ad_conversions: {
+        Args: { p_limit?: number }
+        Returns: { id: number; user_id: string; event_name: string; event_id: string; event_time: string; action_source: string; custom_data: Json; meta_sent_at: string | null; x_sent_at: string | null; ga_sent_at: string | null; outcome: Json; attempts: number; consent: string; fbp: string | null; fbc: string | null; twclid: string | null; ga_client_id: string | null; ip: string | null; user_agent: string | null; email: string | null; phone: string | null }[]
+      }
       admin_match_review_draw: {
         Args: { p_week?: string | null; p_size?: number }
         Returns: Json

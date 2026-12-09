@@ -15,7 +15,7 @@ import { TWCLID_COOKIE, X_EVENTS, type XConversion, xPixelId } from "@/lib/x-pix
  * X_PIXEL_TOKEN empty = off. Identifiers are the ad click (twclid) and the IP
  * and browser, the same Meta receives: never the email or the phone.
  */
-const ENDPOINT = "https://ads-api.x.com/12/measurement/conversions";
+export const X_CONVERSIONS_ENDPOINT = "https://ads-api.x.com/12/measurement/conversions";
 
 export type XAttribution = { consent: boolean; twclid?: string; ip?: string; ua?: string; url?: string };
 
@@ -53,7 +53,7 @@ export async function sendXConversion({ conversion, conversionId, at, attributio
   // A late reconciliation shouldn't report week-old payments.
   if (Date.now() - time.getTime() > 7 * 86_400_000) return;
   try {
-    const response = await fetch(`${ENDPOINT}/${xPixelId}`, {
+    const response = await fetch(`${X_CONVERSIONS_ENDPOINT}/${xPixelId}`, {
       method: "POST",
       cache: "no-store",
       signal: AbortSignal.timeout(4000),

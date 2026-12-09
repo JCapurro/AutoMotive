@@ -257,6 +257,11 @@ RUN_STUCK_FLOOR_MINUTES = -(-COLLECTOR_TIMEOUT_SECONDS // 60) + 15
 PLATFORM_HEALTH_RUN_TIMEOUT_MINUTES = max(RUN_STUCK_FLOOR_MINUTES,
                                           int(os.getenv("PLATFORM_HEALTH_RUN_TIMEOUT_MINUTES") or 0))
 PLATFORM_HEALTH_EMPTY_RUNS = max(0, int(os.getenv("PLATFORM_HEALTH_EMPTY_RUNS", "3")))
+# Server events to Meta/X/GA4 (web/lib/ad-conversions.ts): the worker asks the web's
+# /api/ads/drain to send them while public.ad_conversions_outbox has rows due. The same
+# value as the web's ADS_DRAIN_SECRET (32+ characters); empty = the web never gets asked.
+ADS_DRAIN_SECRET = os.getenv("ADS_DRAIN_SECRET", "").strip()
+ADS_OUTBOX_TICK_SECONDS = int(os.getenv("ADS_OUTBOX_TICK_SECONDS", "60"))
 # Percent of Resend's daily/monthly email quota that triggers the warning; 0 turns it off.
 PLATFORM_HEALTH_EMAIL_QUOTA_PCT = min(100, max(0, int(os.getenv("PLATFORM_HEALTH_EMAIL_QUOTA_PCT", "80"))))
 
@@ -299,4 +304,7 @@ def startup_warnings(env: dict | None = None, which=None) -> list[str]:
         out.append("LLM_PROVIDER=local todavía es un stub: el modo asistido cae siempre al formulario")
     if not g["GEOCODING_ENABLED"]:
         out.append("geocodificación desactivada: el radio de las búsquedas queda sin verificar")
+    if base and len(g.get("ADS_DRAIN_SECRET", "")) < 32:
+        out.append("sin ADS_DRAIN_SECRET (32 caracteres o más): los eventos del servidor no salen "
+                   "a Meta, X ni GA4 (quedan en la cola hasta 6 días)")
     return out
