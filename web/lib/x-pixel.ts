@@ -19,6 +19,14 @@ export const X_EVENTS = {
   purchase: "tw-rimgs-rimt6",
   signup: "tw-rimgs-rimt7",
   firstSearch: "tw-rimgs-rimt9",
+  // Server events (lib/ad-conversions.ts): empty until Juan creates each one in X Events Manager.
+  // TrialEnded and SubscriptionCanceled never go to X: born on the server, nothing to match them by.
+  reengaged: "",
+  searchEdited: "",
+  alertClicked: "",
+  emailClicked: "",
+  phoneAdded: "",
+  contact: "",
 } as const;
 
 export type XConversion = keyof typeof X_EVENTS;

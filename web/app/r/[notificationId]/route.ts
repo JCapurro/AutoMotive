@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { rememberAdIdentity } from "@/lib/ad-identity";
 import { webConfig } from "@/lib/config";
 import { interstitialCar, interstitialHtml } from "@/lib/in-moment-interstitial";
 import { IN_MOMENT_EVENTS, type InMomentPiece, parseInMomentOffer } from "@/lib/in-moment-offer";
@@ -77,6 +78,18 @@ async function ownerOf(notificationId: number): Promise<string | null> {
 }
 
 /**
+ * Whose ad identity this click is (lib/ad-identity.ts): the alert's owner,
+ * unless this browser is signed in as somebody else (a forwarded alert).
+ */
+async function clickerIsOwner(notificationId: number): Promise<string | null> {
+  const owner = await ownerOf(notificationId);
+  if (!owner) return null;
+  const { data } = await (await createClient()).auth.getClaims();
+  const session = data?.claims?.sub;
+  return !session || session === owner ? owner : null;
+}
+
+/**
  * Oferta en el momento, pieza B (app_config.in_moment_offer.interstitial):
  * instead of the source, a public page with the car and two buttons, both
  * back through /r/<id>: «Ver en <fuente>» (to=listing, the click out) and the
@@ -131,6 +144,7 @@ async function handle(request: NextRequest, notificationId: string, count: boole
     ? await track(click.notificationId, click.to, click.listingId)
     : await peek(click.notificationId, click.listingId);
   if (!row) return new NextResponse(GONE, { status: 404 });
+  if (count) rememberAdIdentity(() => clickerIsOwner(click.notificationId));
   if (click.to === "pass") {
     // Oferta en el momento: the email's or the interstitial's pass button.
     const owner = count && "piece" in click ? await ownerOf(click.notificationId) : null;

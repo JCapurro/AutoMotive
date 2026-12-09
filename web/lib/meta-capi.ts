@@ -18,7 +18,7 @@ import type { Json } from "@/types/database";
  * META_CAPI_TOKEN empty = off. META_CAPI_TEST_CODE sends to Events Manager's
  * "Test events" tab instead of the real data.
  */
-const GRAPH = "https://graph.facebook.com/v23.0";
+export const GRAPH = "https://graph.facebook.com/v23.0";
 
 /** Also carries X's ad click (twclid), for the X copy of the Purchase (lib/x-capi.ts). */
 export type AdAttribution = { consent: boolean; fbp?: string; fbc?: string; twclid?: string; ip?: string; ua?: string; url?: string };
@@ -46,7 +46,7 @@ export async function readAttribution(): Promise<AdAttribution> {
   };
 }
 
-function sha256(value: string): string {
+export function sha256(value: string): string {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
 }
 

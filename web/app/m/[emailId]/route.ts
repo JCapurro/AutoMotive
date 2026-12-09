@@ -1,8 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { rememberAdIdentity } from "@/lib/ad-identity";
 import { lifecycleEmailId, lifecycleTarget } from "@/lib/lifecycle-click";
 import { requestOrigin } from "@/lib/origin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { isPreview } from "@/lib/tracking";
 
 // Clicks must hit the database every time.
@@ -43,7 +45,18 @@ async function handle(request: NextRequest, emailId: string, count: boolean) {
   const id = lifecycleEmailId(emailId);
   const target = lifecycleTarget(id == null ? null : count ? await track(id) : await peek(id));
   if (id == null || !target) return new NextResponse(GONE, { status: 404 });
+  if (count) rememberAdIdentity(() => clickerIsOwner(id));
   return redirect(request, target, 302);
+}
+
+/** Whose ad identity this click is (lib/ad-identity.ts): the email's owner, unless another account is signed in here. */
+async function clickerIsOwner(id: number): Promise<string | null> {
+  const { data } = await createAdminClient().from("lifecycle_emails").select("user_id").eq("id", id).maybeSingle();
+  const owner = data?.user_id ?? null;
+  if (!owner) return null;
+  const { data: claims } = await (await createClient()).auth.getClaims();
+  const session = claims?.claims?.sub;
+  return !session || session === owner ? owner : null;
 }
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/m/[emailId]">) {
