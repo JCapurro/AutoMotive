@@ -22,8 +22,8 @@ export default async function PrivacyPage() {
   // Agencias: the «Quiero que me contacten» line, only with the sales channel on (Juan approves it before turning it on).
   const dealerChannel = dealerProgram ? channelOn(dealerProgram) : false;
   return (
-    // The agencies line was approved by Juan on 03/11: the date moves with it.
-    <LegalPage title="Política de privacidad" updated="4 de noviembre de 2026">
+    // The server events to Meta, X and GA4 (hashed email and mobile to Meta) were approved by Juan on 10/12: the date moves with them.
+    <LegalPage title="Política de privacidad" updated="10 de diciembre de 2026">
       <p>
         Ese Auto es un servicio en etapa de piloto que monitorea publicaciones de autos usados y te avisa cuando
         aparece una que coincide con tu búsqueda. Esta política explica qué datos tuyos usamos, para qué y cómo
@@ -56,8 +56,9 @@ export default async function PrivacyPage() {
         </li>
         <li>
           <strong>Tu celular, si nos lo dejás</strong>: es opcional. Lo usamos solo para contactarte, si hace falta, sobre
-          tus búsquedas o tu cuenta. No se lo pasamos a nadie sin tu permiso: solo llega a una agencia si vos pedís que te contacte por un auto. Lo cambiás o lo borrás cuando quieras desde
-          Mis datos.
+          tus búsquedas o tu cuenta. No se lo pasamos a nadie, salvo a una agencia si pedís que te contacte por un auto, y a Meta cifrado para
+          medir anuncios si no rechazaste las cookies de medición (ver Con quién se comparten). Lo cambiás o lo borrás
+          cuando quieras desde Mis datos.
         </li>
         {dealerChannel ? (
           <li data-testid="privacy-dealer-contact">
@@ -114,14 +115,22 @@ export default async function PrivacyPage() {
         <li>Google, si elegís «Continuar con Google» para entrar: nos comparte tu email y los datos básicos de tu perfil.</li>
         <li>
           Meta (Facebook e Instagram), salvo que rechaces las cookies de medición: las páginas que visitás acá y las acciones que
-          medimos (ver Cookies), sin tu email ni el contenido de tus búsquedas.
+          medimos (ver Cookies), también desde nuestro servidor (por ejemplo, cuando volvés, tocás una alerta o termina tu
+          prueba). Para que Meta reconozca esas acciones le mandamos tu email y tu celular cifrados con un hash
+          irreversible, tu dirección IP y tu navegador. Nunca el contenido de tus búsquedas.
         </li>
         <li>
           X (Twitter), salvo que rechaces las cookies de medición: las páginas que visitás acá y, desde nuestro servidor,
-          cuándo creás tu cuenta, tu primera búsqueda y los pagos aprobados, con tu dirección IP, tu navegador y el
+          cuándo creás tu cuenta, tu primera búsqueda, los pagos aprobados y cuándo volvés a usar el sitio (ver un auto,
+          editar una búsqueda, tocar una alerta o un email, dejar tu celular, contactar a un vendedor), con tu dirección IP, tu navegador y el
           identificador del anuncio de X por el que llegaste. Sin tu email, tu teléfono ni el contenido de tus búsquedas.
         </li>
-        <li>Google Analytics 4, salvo que rechaces las cookies de medición: páginas visitadas y eventos de uso como búsquedas, favoritos y contratación, sin el texto ni los filtros de tus búsquedas.</li>
+        <li>
+          Google Analytics 4, salvo que rechaces las cookies de medición: páginas visitadas y eventos de uso como búsquedas,
+          favoritos y contratación, sin el texto ni los filtros de tus búsquedas. Algunas de esas acciones (volver, tocar
+          una alerta o un email, entre otras) también le llegan desde nuestro servidor, con el mismo identificador de
+          Google Analytics que usa el sitio, sin tu email ni tu teléfono.
+        </li>
         <li>Microsoft Clarity, salvo que rechaces las cookies de medición: mapas de calor y grabaciones de las interacciones con el sitio para detectar dificultades de uso. El contenido de los campos de los formularios se oculta en las grabaciones.</li>
         <li>
           OpenAI, que interpreta el texto del modo asistido. Recibe ese texto y las opciones del catálogo necesarias
@@ -145,12 +154,14 @@ export default async function PrivacyPage() {
         funcionan: registra las páginas que visitás acá y acciones como dejar tu email para crear una búsqueda,
         crear una cuenta, guardar una búsqueda o una publicación, o iniciar la contratación de un plan. Google Analytics no recibe el texto ni los filtros de tus búsquedas. Cuando un pago se aprueba, se lo informamos
         a Meta desde nuestro servidor con el plan, el importe, un identificador cifrado de tu cuenta, tu dirección IP,
-        tu navegador y los identificadores de esas cookies. No le mandamos tu email, tus búsquedas ni otros datos de
-        tu cuenta. Con el mismo criterio usamos la etiqueta de X (Twitter): le informamos desde nuestro servidor cuándo
-        creás tu cuenta, tu primera búsqueda y los pagos aprobados, con tu IP, tu navegador y el identificador del
-        anuncio de X por el que llegaste. Estas cookies están activas desde que entrás al sitio. Un solo «Rechazar» las desactiva todas:
-        el Pixel deja de enviarle datos a Meta, no le informamos los pagos ni a Meta ni a X, no cargamos la etiqueta de X, Google Analytics deja de medir tus visitas
-        y no cargamos Microsoft Clarity.
+        tu navegador y los identificadores de esas cookies. También le contamos desde nuestro servidor otras acciones,
+        como cuando volvés, tocás una alerta o termina tu prueba, con tu email y tu celular cifrados (ver Con quién se
+        comparten). No le mandamos tus búsquedas. Con el mismo criterio usamos la etiqueta de X (Twitter): le informamos
+        desde nuestro servidor cuándo creás tu cuenta, tu primera búsqueda, los pagos aprobados y cuándo volvés a usar
+        el sitio, con tu IP, tu navegador y el identificador del anuncio de X por el que llegaste. Estas cookies están activas desde que entrás al sitio. Un solo «Rechazar» las desactiva todas:
+        el Pixel deja de enviarle datos a Meta, no cargamos la etiqueta de X, Google Analytics deja de medir tus visitas,
+        no cargamos Microsoft Clarity y tampoco le contamos a Meta, X ni Google Analytics lo que hacés desde nuestro servidor
+        (ni los pagos ni ninguna otra acción).
       </p>
       <ConsentSettings />
       <p>
