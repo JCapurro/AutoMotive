@@ -8,7 +8,8 @@ and distance, plus how much the place can be trusted (`precision`):
 * locality: the text names a place below the province;
 * province: the text is just a province name or "argentina" (geo.py puts
   "Buenos Aires" alone on CABA, so the coordinates say nothing more);
-* source_default: no text, the source's town (SOURCE_DEFAULT_LOCATIONS).
+* source_default: no text, the source's town (SOURCE_DEFAULT_LOCATIONS) or the
+  center of the area its feed was read around (AREA_DEFAULT_SOURCES).
 
 The region is not stored with the listing: resolve_region() maps those facts
 with app_config.market_zones (seeded from DEFAULT_ZONE_MAP) when the stats are
@@ -29,7 +30,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from normalization.geo import (SOURCE_DEFAULT_LOCATIONS, clean_location_text, haversine_km,
+from normalization.geo import (AREA_DEFAULT_SOURCES, SOURCE_DEFAULT_LOCATIONS, clean_location_text, haversine_km,
                                normalize_location_query)
 
 _DATA = Path(__file__).resolve().parent / "data" / "ar_localities.json"
@@ -164,7 +165,8 @@ def derive_zone(lat: float | None, lon: float | None, location_text: str | None,
         if is_province:
             return ZoneFacts(province_id, None, None, None, "province", lat, lon)
     loc = nearest_locality(lat, lon)
-    precision = "source_default" if clean is None and source in SOURCE_DEFAULT_LOCATIONS else "locality"
+    precision = "source_default" if clean is None and (
+        source in SOURCE_DEFAULT_LOCATIONS or source in AREA_DEFAULT_SOURCES) else "locality"
     return ZoneFacts(loc.province_id, loc.department, loc.id, loc.dist_km, precision, lat, lon)
 
 

@@ -43,7 +43,7 @@ from db.repos.runs import log_error
 from intelligence.config import config_number
 from normalization.description_facts import PARTIAL_KINDS, DescriptionFacts, resolve_price
 from normalization import color as paint, not_vehicle
-from normalization.geo import SOURCE_DEFAULT_LOCATIONS, geocode_location
+from normalization.geo import AREA_DEFAULT_SOURCES, SOURCE_DEFAULT_LOCATIONS, clean_location_text, geocode_location
 from normalization.listing import Target, attrs_hash, doubtful_price, facebook_price, fingerprint, normalize_listing
 from normalization.seller import seller_key
 from pipeline.risk_duplicates import detect_for as detect_duplicates_for
@@ -242,9 +242,12 @@ def merge(existing: dict[str, Any], incoming: dict[str, Any], *,
                    (old if not _empty(old) else new)
         if preserve_structured(col):
             out[col] = old
-    # Coordinates follow the location text they were geocoded from.
+    # Coordinates follow the location text they were geocoded from. The
+    # center of a feed's area (coords_from_area) never replaces coordinates:
+    # a listing two targets of different cities read stays where it was first.
     loc_from_incoming = out["location_text"] == incoming.get("location_text") \
-        and incoming.get("lat") is not None
+        and incoming.get("lat") is not None \
+        and not (incoming.get("coords_from_area") and existing.get("lat") is not None)
     out["lat"] = incoming.get("lat") if loc_from_incoming else existing.get("lat")
     out["lon"] = incoming.get("lon") if loc_from_incoming else existing.get("lon")
     if out["location_text"] != existing.get("location_text") and not loc_from_incoming:
@@ -548,13 +551,21 @@ def _seller_groups(old: dict[str, Any], values: dict[str, Any], result: IngestRe
 # From collector output to rows
 # ---------------------------------------------------------------------------
 
-async def _geocode_rows(rows: list[dict[str, Any]], geocode: GeocodeFn) -> None:
+async def _geocode_rows(rows: list[dict[str, Any]], geocode: GeocodeFn,
+                        area: tuple[float, float] | None = None) -> None:
     cache: dict[str, tuple[float, float] | None] = {}
     for row in rows:
         loc = row.get("location_text")
         if not loc:
             # A source that never says where its units are: the town it sells in.
             loc = SOURCE_DEFAULT_LOCATIONS.get(row.get("source"))
+        if (area is not None and row.get("source") in AREA_DEFAULT_SOURCES
+                and clean_location_text(loc) is None):
+            # No place of its own: the center of the area its feed was read
+            # around. Coordinates only; merge() never lets them replace others.
+            row["lat"], row["lon"] = area
+            row["coords_from_area"] = True
+            continue
         if not loc:
             continue
         if loc not in cache:
@@ -581,7 +592,7 @@ async def normalize_items(items: Iterable[Listing], *, target: Target | None = N
         except Exception:
             await log_error("normalize", f"{item.source}:{item.listing_id}", traceback.format_exc())
     if geocode is not None:
-        await _geocode_rows(rows, geocode)
+        await _geocode_rows(rows, geocode, area=target.area if target is not None else None)
     return rows
 
 
@@ -601,7 +612,8 @@ async def ingest(items: Iterable[Listing], *, target: Target | None = None, deta
     if dropped := len(rows) - len(kept):
         log.info("prefilter (%s): %d of %d listings dropped", target, dropped, len(rows))
     if geocode is not None:
-        await _geocode_rows([r for r in kept if not r.get("card_gone")], geocode)
+        await _geocode_rows([r for r in kept if not r.get("card_gone")], geocode,
+                            area=target.area if target is not None else None)
     result = await ingest_rows(kept, detail=detail, config=config or await IngestConfig.load(), seen=seen)
     result.found += dropped
     # F-02 (decision 7a): after the batch commits and before the caller scores

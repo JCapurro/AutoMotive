@@ -365,6 +365,15 @@ def scraper_filters(target: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in f.items() if v is not None}
 
 
+def search_area(target: dict[str, Any]) -> tuple[float, float] | None:
+    """The center of the place this target's feed is read around (Facebook:
+    the city of query.origin_lat/origin_lon), for its listings without a place."""
+    area = getattr(REGISTRY.get(target.get("source")), "search_area", None)
+    q = target.get("query") or {}
+    origin = {k: q[k] for k in ("origin_lat", "origin_lon") if q.get(k) is not None}
+    return area(origin) if area is not None else None
+
+
 def prefilter(target: dict[str, Any]) -> Callable[[dict[str, Any]], bool] | None:
     """For a target by body type, the normalized rows worth storing: those one
     of its searches could want (docs/CARROCERIA.md), so the database grows
@@ -447,7 +456,7 @@ async def run_target(target: dict[str, Any], on_health: HealthHandler | None = N
             return False
     try:
         result = await ingest(items, target=Target(target.get("make"), target.get("model"),
-                                                   target.get("body_type")),
+                                                   target.get("body_type"), area=search_area(target)),
                               keep=keep)
     except Exception:
         err = traceback.format_exc()
@@ -809,7 +818,8 @@ async def _store_stock(target: dict[str, Any], run: TargetRun, items: list[Listi
                          complete=getattr(items, "complete", True), reason=getattr(items, "reason", None))
     if not kept:
         return 0
-    result = await ingest(kept, target=Target(target.get("make"), target.get("model"), None))
+    result = await ingest(kept, target=Target(target.get("make"), target.get("model"), None,
+                                              area=search_area(target)))
     new = await news.mark_stock(target, result)
     if on_batch is not None:
         try:
