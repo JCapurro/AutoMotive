@@ -262,6 +262,13 @@ _KNOWN_LOCATIONS_RAW: dict[str, Coords] = {
     "fray luis beltran santa fe": (-32.8167, -60.7333),
     # Nominatim put "Monte, Buenos Aires" in Tierra del Fuego.
     "monte buenos aires": (-35.4472, -58.8083),
+    # Facebook towns ("Centenario, NQ" once expand_province_code spells it
+    # out) that Nominatim misses or misplaces (Centenario: 90 km west).
+    "centenario neuquen": (-38.8292, -68.1311),
+    "plottier neuquen": (-38.9500, -68.2333),
+    "villa santos tesei buenos aires": (-34.6150, -58.6400),
+    "villa gobernador udaondo buenos aires": (-34.6250, -58.6900),
+    "jose leon suarez": (-34.5328, -58.5797),
 }
 # deRuedas also writes "Capital, <Provincia>" for the other provinces. Left to
 # Nominatim, "Capital, Santa Fe" landed in San Juan. Never Buenos Aires: CABA
@@ -324,6 +331,35 @@ def _fallback_can_stand_alone(normalized: str, fallback_key: str) -> bool:
 
 
 _NOT_A_PLACE = {"recien publicado", "publicado recientemente", "just listed", "recientemente"}
+# Facebook Marketplace ends a place with its province's two-letter code
+# ("Centenario, NQ", "Yerba Buena, TM"). Left as is, "neuquen nq" is neither a
+# known place nor something Nominatim finds. The codes as Facebook writes them.
+FACEBOOK_PROVINCE_CODES: dict[str, str] = {
+    "BA": "Buenos Aires", "CF": "Ciudad de Buenos Aires", "CB": "Córdoba",
+    "SF": "Santa Fe", "MZ": "Mendoza", "ER": "Entre Ríos", "CC": "Chaco",
+    "CN": "Corrientes", "NQ": "Neuquén", "RN": "Río Negro", "TM": "Tucumán",
+    "SA": "Salta", "JY": "Jujuy", "FM": "Formosa", "SJ": "San Juan",
+    "SL": "San Luis", "LP": "La Pampa", "LR": "La Rioja", "CT": "Catamarca",
+    "SE": "Santiago del Estero", "MN": "Misiones", "CH": "Chubut",
+    "SC": "Santa Cruz", "TF": "Tierra del Fuego",
+}
+_PROVINCE_CODE_RE = re.compile(r",\s*([A-Z]{2})\s*$")
+# Abbreviations a place name carries that Nominatim doesn't expand.
+_PLACE_ABBREVIATIONS = {"ing": "ingeniero", "dr": "doctor", "gral": "general", "pte": "presidente",
+                        "cnel": "coronel", "tte": "teniente", "sgto": "sargento", "sta": "santa",
+                        "sto": "santo"}
+# A make, a model or a part in the text: a listing title (Facebook puts the
+# title of a part's ad where the place goes), not a place. "mercedes" is also a
+# town (Mercedes, Buenos Aires): never on its own here.
+_TITLE_TERMS = (_VEHICLE_TERMS | {
+    "citroen", "kia", "hyundai", "chery", "suzuki", "mitsubishi", "dodge", "ram", "chrysler",
+    "mini", "cooper", "renegade", "compass", "camaro", "corsa", "palio", "versa", "march",
+    "falcon", "kuga", "astra", "meriva", "prisma", "cobalt", "civic", "vento", "bora",
+    "suran", "virtus", "amarok", "ecosport", "focus", "mondeo", "bronco", "f100",
+    "repuesto", "repuestos", "auxilio", "llanta", "llantas", "embrague", "radiador",
+    "bisagra", "bisagras", "paragolpe", "optica", "butaca", "vendo", "permuto", "oportunidad",
+    "financiacion", "oferta", "original", "juguete", "escala",
+}) - {"mercedes"}
 _TITLE_LIKE_RE = re.compile(r"^(?:19[6-9]\d|20[0-3]\d)\s+[a-z]")
 _AMBA_RE = re.compile(r"\(\s*a\.?\s*m\.?\s*b\.?\s*a\.?\s*\)", re.IGNORECASE)
 # rosariogarage: "Fray Luis Beltran ,est.tte.cnl.l.beltran, Santa Fe" (a station slug in the middle).
@@ -335,12 +371,23 @@ _ML_REGION_RE = re.compile(
 
 def is_not_a_place(value: str | None) -> bool:
     """A card line the collector took for a location that isn't one: a
-    publication cue ("Recién publicado") or a listing title ("2017 Ford ...")."""
+    publication cue ("Recién publicado") or a listing title ("2017 Ford ...",
+    "Bisagra de capot Peugeot 308/408"). A text that ends in a Facebook
+    province code ("Mercedes, BA") is a place."""
     normalized = normalize_location_query(value)
-    return bool(normalized) and (
-        normalized in _NOT_A_PLACE
-        or bool(_TITLE_LIKE_RE.match(normalized))
-        or _looks_like_non_location_query(normalized))
+    if not normalized:
+        return False
+    if (normalized in _NOT_A_PLACE or _TITLE_LIKE_RE.match(normalized)
+            or _looks_like_non_location_query(normalized)):
+        return True
+    return not _PROVINCE_CODE_RE.search(value or "") and bool(set(normalized.split()) & _TITLE_TERMS)
+
+
+def expand_province_code(value: str) -> str:
+    """"Centenario, NQ" → "Centenario, Neuquén"; any other text as it is."""
+    m = _PROVINCE_CODE_RE.search(value)
+    province = FACEBOOK_PROVINCE_CODES.get(m.group(1)) if m else None
+    return f"{value[:m.start()]}, {province}" if province else value
 
 
 def clean_location_text(value: str | None) -> str | None:
@@ -361,6 +408,15 @@ def clean_location_text(value: str | None) -> str | None:
 SOURCE_DEFAULT_LOCATIONS: dict[str, str] = {
     "rosariogarage": "Rosario, Santa Fe",
 }
+# Sources that read their feed around a place (Facebook Marketplace, by city):
+# a listing without a place of its own gets the center of the area of the
+# target that found it (normalization.listing.Target.area), as coordinates only.
+AREA_DEFAULT_SOURCES: frozenset[str] = frozenset({"facebook"})
+
+
+def known_location(name: str | None) -> Coords | None:
+    """The coordinates of a place of the known table, without the network."""
+    return _lookup_known_location(name) if name else None
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -414,20 +470,33 @@ def nearest_known_location_name(lat: float, lon: float, names: Iterable[str]) ->
     return best_name
 
 
+def _expanded_query(clean: str) -> str:
+    """The query with Facebook's province code and the place abbreviations
+    spelled out: "Ing. Pablo Nogués, BA" → "ingeniero pablo nogues buenos aires"."""
+    query = normalize_location_query(expand_province_code(clean))
+    return " ".join(_PLACE_ABBREVIATIONS.get(token, token) for token in query.split())
+
+
 async def geocode_location(location: str) -> Coords | None:
-    query = normalize_location_query(clean_location_text(location))
+    clean = clean_location_text(location)
+    query = normalize_location_query(clean)
     if not query:
         return None
+    # The text as it is first (what the cache already holds: "pilar ba"), then
+    # spelled out (expand_province_code), which is what Nominatim gets.
+    expanded = _expanded_query(clean)
 
-    if known := _lookup_known_location(query):
-        return known
+    for candidate in dict.fromkeys((query, expanded)):
+        if known := _lookup_known_location(candidate):
+            return known
 
     if _looks_like_non_location_query(query):
         return None
 
-    cached = await db.get_geocode_cache(query)
-    if cached:
-        return cached
+    for candidate in dict.fromkeys((query, expanded)):
+        if cached := await db.get_geocode_cache(candidate):
+            return cached
+    query = expanded
 
     # If we recently tried this query and Nominatim said "no" (or 429'd us),
     # don't keep hammering — the negative cache TTL will let us retry later.

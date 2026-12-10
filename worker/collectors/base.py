@@ -138,6 +138,14 @@ class BaseScraper:
     # past its timeout (collectors/_isolated.py): the logged-in browser ones.
     ISOLATED: bool = False
 
+    @staticmethod
+    def search_area(filters: dict) -> tuple[float, float] | None:
+        """The center of the place a search with these filters reads its feed
+        around, if the source reads by place (Facebook Marketplace by city).
+        A listing that doesn't say where it is gets it as its coordinates
+        (normalization.geo.AREA_DEFAULT_SOURCES)."""
+        return None
+
     async def search(self, filters: dict) -> list[Listing]:
         raise NotImplementedError
 

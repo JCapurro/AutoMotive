@@ -36,7 +36,7 @@ from ._dates import parse_publication_date
 from ._http import Page, fetch_rendered, slim_html, soup
 from config import FB_STORAGE_STATE
 import config
-from normalization.geo import nearest_known_location_name
+from normalization.geo import known_location, nearest_known_location_name
 from normalization.money import MIN_ARS_VEHICLE_PRICE, MIN_USD_VEHICLE_PRICE, plain_dollar_currency
 
 
@@ -176,6 +176,28 @@ def _city_slug_from_origin(f: dict) -> str:
         return "buenosaires"
     nearest = nearest_known_location_name(lat, lon, CITY_SLUGS.keys())
     return CITY_SLUGS.get(nearest or "", "buenosaires")
+
+
+# The place each slug's feed is read around, as normalization.geo knows it:
+# the center of a listing's area when the card doesn't say where it is.
+SLUG_PLACES = {
+    "buenosaires":        "Ciudad de Buenos Aires",
+    "cordoba":            "Córdoba",
+    "rosario":            "Rosario",
+    "mendoza":            "Mendoza",
+    "sanmigueldetucuman": "San Miguel de Tucumán",
+    "laplata":            "La Plata",
+    "mardelplata":        "Mar del Plata",
+    "salta":              "Salta",
+    "santa-fe":           "Santa Fe",
+    "corrientes":         "Corrientes",
+    "formosa":            "Formosa",
+    "neuquen":            "Neuquén",
+}
+
+
+def _search_slug(f: dict) -> str:
+    return _city_slug(f.get("ubicacion")) if f.get("ubicacion") else _city_slug_from_origin(f)
 
 
 def _parse_price(txt: str) -> tuple[float | None, str | None]:
@@ -913,8 +935,13 @@ class FacebookMarketplaceScraper(BaseScraper):
     # off: it reads exactly its searches' years.
     YEAR_BAND = False
 
+    @staticmethod
+    def search_area(f: dict) -> tuple[float, float] | None:
+        """The center of the city whose feed _build_url reads for `f`."""
+        return known_location(SLUG_PLACES.get(_search_slug(f)))
+
     def _build_url(self, f: dict) -> str:
-        slug = _city_slug(f.get("ubicacion")) if f.get("ubicacion") else _city_slug_from_origin(f)
+        slug = _search_slug(f)
         params: dict[str, str] = {}
         params["sortBy"] = "creation_time_descend"
         if window := PublicationWindow.from_filters(f):

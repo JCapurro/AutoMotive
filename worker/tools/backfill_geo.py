@@ -7,8 +7,9 @@ Reads the location text each active listing already has, without asking the
 sources: the source's decoration is dropped (normalization.geo.clean_location_text),
 what is not a place ("Recién publicado", a title) is cleared, and the rest is
 geocoded like a crawl would (known table, cache, Nominatim). A listing without
-any text gets its source's default town (SOURCE_DEFAULT_LOCATIONS), as coordinates
-only. Then the matches of the listings that gained coordinates are re-scored: a
+any text gets its source's default town (SOURCE_DEFAULT_LOCATIONS), or, on a
+source that reads its feed around a city (AREA_DEFAULT_SOURCES: Facebook), the
+center of the area of the target of its make and model; coordinates only. Then the matches of the listings that gained coordinates are re-scored: a
 search with a radius drops the ones that turn out to be outside it.
 
 --dry-run prints what would change, per source, and writes nothing.
@@ -24,7 +25,8 @@ from typing import Any, Awaitable, Callable
 
 import db
 from aio import run
-from normalization.geo import SOURCE_DEFAULT_LOCATIONS, clean_location_text, geocode_location
+from normalization.geo import (AREA_DEFAULT_SOURCES, SOURCE_DEFAULT_LOCATIONS, clean_location_text,
+                               geocode_location)
 from pipeline.rescore import rescore_listings
 
 log = logging.getLogger("backfill_geo")
@@ -32,12 +34,27 @@ log = logging.getLogger("backfill_geo")
 Coords = tuple[float, float]
 GeocodeFn = Callable[[str], Awaitable[Coords | None]]
 
-_SELECT = ("SELECT id, source, location_text FROM listings "
+_SELECT = ("SELECT id, source, make, model, location_text FROM listings "
            " WHERE status = 'active' AND lat IS NULL{source} ORDER BY id")
+_TARGETS = "SELECT source, make, model, query FROM crawl_targets WHERE source = ANY(%s) ORDER BY id"
+
+AreaKey = tuple[str, str | None, str | None]
 
 
-async def plan(rows: list[dict[str, Any]], geocode: GeocodeFn, counts: Counter | None = None
-               ) -> list[tuple[int, Coords | None, bool]]:
+def target_areas(targets: list[dict[str, Any]]) -> dict[AreaKey, Coords]:
+    """(source, make, model) → the center of the area its target reads (the
+    oldest target of the vehicle), as the crawl gives it (pipeline.crawl.search_area)."""
+    from pipeline.crawl import search_area
+    areas: dict[AreaKey, Coords] = {}
+    for t in targets:
+        key = (t["source"], t["make"], t["model"])
+        if key not in areas and (area := search_area(t)) is not None:
+            areas[key] = area
+    return areas
+
+
+async def plan(rows: list[dict[str, Any]], geocode: GeocodeFn, counts: Counter | None = None,
+               areas: dict[AreaKey, Coords] | None = None) -> list[tuple[int, Coords | None, bool]]:
     """(id, coordinates to write or None, clear the location text) for the rows that change."""
     cache: dict[tuple[str, str | None], tuple[Coords | None, bool]] = {}
     out: list[tuple[int, Coords | None, bool]] = []
@@ -55,8 +72,14 @@ async def plan(rows: list[dict[str, Any]], geocode: GeocodeFn, counts: Counter |
                 coords = None
             cache[key] = (coords, clear)
         coords, clear = cache[key]
+        what = "ubicada"
+        if (coords is None and row["source"] in AREA_DEFAULT_SOURCES
+                and clean_location_text(text) is None and areas):
+            # No place of its own: the center of its target's area.
+            coords = areas.get((row["source"], row.get("make"), row.get("model")))
+            what = "zona del target"
         if counts is not None:
-            counts[(row["source"], "ubicada" if coords else "sin ubicar")] += 1
+            counts[(row["source"], what if coords else "sin ubicar")] += 1
             if clear:
                 counts[(row["source"], "texto descartado")] += 1
         if coords or clear:
@@ -70,7 +93,8 @@ async def backfill(*, dry_run: bool, source: str | None = None, rescore: bool = 
     sql = _SELECT.format(source=" AND source = %s" if source else "")
     async with db.connection() as cx:
         rows = await (await cx.execute(sql, (source,) if source else ())).fetchall()
-    updates = await plan(rows, geocode, counts)
+        targets = await (await cx.execute(_TARGETS, (sorted(AREA_DEFAULT_SOURCES),))).fetchall()
+    updates = await plan(rows, geocode, counts, areas=target_areas(targets))
     if updates and not dry_run:
         placed: list[int] = []
         async with db.connection() as cx:

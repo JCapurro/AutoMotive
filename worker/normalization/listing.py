@@ -40,10 +40,15 @@ class Target:
     `body_type` is set on a target by body type (no make or model). It never
     becomes the listing's body type by itself: the collector puts the code in
     Listing.carroceria only when the source confirms the filter was applied.
+
+    `area` is the center of the place the source's feed was read around
+    (Facebook Marketplace's city, BaseScraper.search_area): the coordinates
+    of a listing that says nowhere where it is (pipeline/ingest._geocode_rows).
     """
     make: str | None = None
     model: str | None = None
     body_type: str | None = None
+    area: tuple[float, float] | None = None
 
 
 def _hash(value: Any) -> str:
