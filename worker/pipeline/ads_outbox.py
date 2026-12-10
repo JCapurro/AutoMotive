@@ -19,13 +19,14 @@ from http_clients import async_client
 log = logging.getLogger("ads_outbox")
 
 DUE_SQL = """select exists(select 1 from public.ad_conversions_outbox
-                           where done_at is null and next_attempt_at <= now())"""
+                           where done_at is null and next_attempt_at <= now()) as due"""
 
 
 async def rows_due() -> bool:
     async with db.connection() as cx:
         row = await (await cx.execute(DUE_SQL)).fetchone()
-    return bool(row and row[0])
+    # The pool hands out dict rows (db/pool.py: dict_row).
+    return bool(row and row["due"])
 
 
 async def _post(url: str, secret: str) -> tuple[int, Any]:
