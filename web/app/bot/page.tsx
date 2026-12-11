@@ -18,7 +18,7 @@ const BOT_EMAIL = "bot@eseauto.com.ar";
 /** For site owners who see EseAutoBot in their logs (Cloudflare Verified Bots). */
 export default function BotPage() {
   return (
-    <LegalPage title="EseAutoBot, el robot de Ese Auto" updated="1 de diciembre de 2026">
+    <LegalPage title="EseAutoBot, el robot de Ese Auto" updated="10 de diciembre de 2026">
       <p>
         Ese Auto (eseauto.com.ar) junta publicaciones de autos usados de distintos sitios de Argentina y le avisa a
         quien busca un auto cuando aparece uno que coincide con su búsqueda. Cada auto que mostramos lleva a la
@@ -28,6 +28,47 @@ export default function BotPage() {
         EseAutoBot es el programa que lee esas publicaciones. Lee solo páginas públicas de búsqueda y de avisos: no
         inicia sesión, no completa formularios ni contacta a vendedores.
       </p>
+
+      <h2>Qué hace Ese Auto con lo que lee</h2>
+      <ul>
+        <li>
+          Muestra cada auto como referencia: título, precio, año, kilómetros, zona y la primera foto. Quien tiene cuenta
+          puede abrir la ficha del auto, que suma las demás fotos y la descripción tal como figura en el aviso. Cada auto
+          lleva un link a la publicación original, y el contacto con quien vende pasa por ahí.
+        </li>
+        <li>
+          No guardamos copia de las fotos: se cargan desde el sitio original. Para detectar avisos repetidos solo
+          calculamos una huella de cada foto.
+        </li>
+        <li>
+          Usa esos datos para avisarle a quien tiene una búsqueda guardada y para calcular precios de referencia por
+          modelo. Esos precios son agregados, no avisos sueltos.
+        </li>
+        <li>
+          Un modelo de IA lee el texto y las fotos de algunos avisos solo para completar datos del auto, como la versión,
+          el color o si es un anticipo. No usamos el contenido para entrenar ni ajustar modelos de IA.
+        </li>
+        <li>Cuando un aviso deja de estar publicado, lo mostramos como «Ya no está disponible».</li>
+      </ul>
+
+      <h2 lang="en">What Ese Auto does with what it reads (content use: reference)</h2>
+      <ul lang="en">
+        <li>
+          Shows each listing as a reference: title, price, year, mileage, area and the first photo. Signed-in users can
+          open a listing&apos;s detail page, which adds the other photos and the description as published. Every listing
+          links to the original ad, where buyers contact the seller.
+        </li>
+        <li>
+          We do not store copies of photos: they are loaded from the source site. To detect reposted listings we only
+          compute a fingerprint (perceptual hash) of each photo.
+        </li>
+        <li>Uses the data for saved-search alerts and for aggregate price references per model.</li>
+        <li>
+          An AI model reads some listings&apos; text and photos only to fill in vehicle fields such as trim, color or
+          whether the price is a down payment. Content is never used to train or fine-tune AI models.
+        </li>
+        <li>When a listing is no longer published, we show it as no longer available.</li>
+      </ul>
 
       <h2>Cómo se identifica</h2>
       <ul>
