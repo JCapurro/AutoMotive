@@ -7,9 +7,9 @@ import math
 import re
 from urllib.parse import urlparse
 
-import httpx
-from http_clients import async_client
+import config
 
+from ._bot import source_client
 from ._http import HEADERS, Page, dedupe, multiline_text, slim_html, soup
 from ._regional import PublicCatalogScraper, matches_vehicle
 from .base import CollectorBlocked, Listing, ListingDetail
@@ -54,6 +54,10 @@ class CarOneScraper(PublicCatalogScraper):
     # A URL Car One gave to another vehicle is the end of the stored one once
     # the full catalog read has not seen it for this long (pipeline/enrich.py).
     REUSED_URL_GONE_AFTER_HOURS = 6
+
+    @staticmethod
+    def as_bot() -> bool:
+        return config.CARONE_WEB_BOT_AUTH
 
     @staticmethod
     def _flight(html: str) -> str:
@@ -161,8 +165,8 @@ class CarOneScraper(PublicCatalogScraper):
             "sort": {"created_at": "DESC"}, "filter": {"stock_status": {"eq": "IN_STOCK"}}})
 
     async def _graphql(self, query: str, variables: dict) -> dict:
-        async with async_client(headers=HEADERS, timeout=45, follow_redirects=False,
-                                     transport=self.transport) as client:
+        async with source_client(self.as_bot(), self.name, self.BASE, headers=HEADERS, timeout=45,
+                                 follow_redirects=False, transport=self.transport) as client:
             # The GraphQL gateway answers 502/504 now and then; the same page
             # read again a few seconds later usually succeeds.
             for attempt in range(self.GATEWAY_RETRIES + 1):

@@ -13,8 +13,10 @@ import unicodedata
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 
 import httpx
-from http_clients import async_client
 
+import config
+
+from ._bot import BotClient, source_client
 from ._http import HEADERS, Page, dedupe, multiline_text, soup, text_of, to_int
 from .base import BaseScraper, CollectorBlocked, Listing, ListingDetail, SearchResults
 
@@ -76,7 +78,11 @@ class RosarioGarageScraper(BaseScraper):
         self.transport = transport
         self._forms: dict[str, tuple[str, dict[str, str]]] = {}
 
-    async def _get(self, client: httpx.AsyncClient, url: str) -> httpx.Response:
+    def _client(self) -> httpx.AsyncClient | BotClient:
+        return source_client(config.ROSARIOGARAGE_WEB_BOT_AUTH, self.name, self.BASE, timeout=self.TIMEOUT,
+                             headers=HEADERS, follow_redirects=True, transport=self.transport)
+
+    async def _get(self, client: httpx.AsyncClient | BotClient, url: str) -> httpx.Response:
         for attempt in range(self.RETRIES + 1):
             if attempt:
                 await asyncio.sleep(self.RETRY_PAUSE_SECONDS * attempt)
@@ -90,7 +96,7 @@ class RosarioGarageScraper(BaseScraper):
                 return response
         raise AssertionError("unreachable")
 
-    async def _finder_form(self, client: httpx.AsyncClient, category: str) -> tuple[str, dict[str, str]]:
+    async def _finder_form(self, client: httpx.AsyncClient | BotClient, category: str) -> tuple[str, dict[str, str]]:
         if category not in self._forms:
             response = await self._get(client, f"{self.BASE}/{category}")
             _check_page(response.text, str(response.url), response.status_code)
@@ -177,8 +183,7 @@ class RosarioGarageScraper(BaseScraper):
         out: dict[str, Listing] = {}
         capped: list[str] = []
         seen: set[str] = set()
-        async with async_client(timeout=self.TIMEOUT, headers=HEADERS, follow_redirects=True,
-                                     transport=self.transport) as client:
+        async with self._client() as client:
             for category in self.CATEGORIES:
                 rubro, brands = await self._finder_form(client, category)
                 brand = _norm(str(filters.get("marca") or ""))
@@ -231,8 +236,7 @@ class RosarioGarageScraper(BaseScraper):
         return SearchResults(out.values())
 
     async def fetch_detail_page(self, url: str) -> Page:
-        async with async_client(timeout=self.TIMEOUT, headers=HEADERS, follow_redirects=True,
-                                     transport=self.transport) as client:
+        async with self._client() as client:
             response = await self._get(client, url)
         if (response.history and "itmId=" in url
                 and urlparse(str(response.url)).path in ("", "/") and not urlparse(str(response.url)).query):

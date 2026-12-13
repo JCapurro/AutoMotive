@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin, urlparse
 
+import config
+
 from ._http import dedupe, multiline_text, soup, text_of, to_int
 from ._regional import PublicCatalogScraper, matches_vehicle, price, timestamp
 from .base import Listing, ListingDetail
@@ -12,6 +14,10 @@ from .base import Listing, ListingDetail
 class MardelUsadosScraper(PublicCatalogScraper):
     name = "mardelusados"
     BASE = "https://mardelusados.com"
+
+    @staticmethod
+    def as_bot() -> bool:
+        return config.MARDELUSADOS_WEB_BOT_AUTH
 
     @staticmethod
     def _id(url: str) -> str:

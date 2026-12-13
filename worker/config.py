@@ -143,8 +143,12 @@ STOCK_READ_TARGETS = max(0, int(os.getenv("STOCK_READ_TARGETS", "10")))
 # Web Bot Auth (web_bot_auth.py): deRuedas is read as EseAutoBot, each request
 # signed with WEB_BOT_AUTH_PRIVATE_KEY, so Cloudflare can tell the Verified Bot
 # from the VPS's hosting IP. Off (the default): the same headers as always.
-# Only for deRuedas: the other sources keep their user agent.
 DERUEDAS_WEB_BOT_AUTH = _switch("DERUEDAS_WEB_BOT_AUTH", "0")
+# The same for the other sources behind Cloudflare, ready in case one starts
+# blocking us (collectors/_bot.py). The rest always keep their user agent.
+ROSARIOGARAGE_WEB_BOT_AUTH = _switch("ROSARIOGARAGE_WEB_BOT_AUTH", "0")
+CARONE_WEB_BOT_AUTH = _switch("CARONE_WEB_BOT_AUTH", "0")
+MARDELUSADOS_WEB_BOT_AUTH = _switch("MARDELUSADOS_WEB_BOT_AUTH", "0")
 
 # Geocoding is used to turn listing location text into coordinates and then
 # enforce a user-origin radius in kilometers.

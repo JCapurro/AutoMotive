@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -40,6 +41,32 @@ ROBOTS_TTL = 3600.0
 _robots: dict[str, tuple[float, RobotFileParser]] = {}
 
 
+def _robots_parser(text: str) -> RobotFileParser:
+    """urllib's parser, closer to RFC 9309: a blank line doesn't end a group
+    (Rosario Garage has one after `User-agent: *`), the longest matching rule
+    wins instead of the first (Car One opens with `Allow: /`), and a decimal
+    Crawl-delay counts, rounded up."""
+    lines = [re.sub(r"(?i)^(\s*crawl-delay\s*:\s*)(\d*\.\d+)", lambda m: m[1] + str(math.ceil(float(m[2]))), line)
+             for line in text.splitlines() if line.strip()]
+    parser = RobotFileParser()
+    parser.parse(lines)
+    for entry in (*parser.entries, parser.default_entry):
+        if entry is not None:
+            entry.rulelines.sort(key=lambda rule: (-len(rule.path), not rule.allowance))
+    return parser
+
+
+def robots_crawl_delay(url: str) -> float:
+    """The Crawl-delay for EseAutoBot in the robots.txt robots_allows() read; 0 without one."""
+    cached = _robots.get(_origin(url))
+    return float(cached[1].crawl_delay(web_bot_auth.ROBOTS_TOKEN) or 0) if cached else 0.0
+
+
+def _origin(url: str) -> str:
+    target = httpx.URL(url)
+    return f"{target.scheme}://{target.netloc.decode('ascii')}"
+
+
 async def robots_allows(client: httpx.AsyncClient, url: str, *,
                         before: Callable[[], Awaitable[None]] | None = None,
                         after: Callable[[], None] | None = None) -> bool:
@@ -49,8 +76,7 @@ async def robots_allows(client: httpx.AsyncClient, url: str, *,
     `before`/`after` wrap that request in the source's own throttle. A 4xx
     robots.txt allows everything; a 5xx, a redirect or a network error allows
     nothing and is asked again on the next request."""
-    target = httpx.URL(url)
-    origin = f"{target.scheme}://{target.netloc.decode('ascii')}"
+    origin = _origin(url)
     cached = _robots.get(origin)
     if cached is None or time.monotonic() - cached[0] > ROBOTS_TTL:
         if before:
@@ -62,10 +88,10 @@ async def robots_allows(client: httpx.AsyncClient, url: str, *,
         finally:
             if after:
                 after()
-        parser = RobotFileParser()
         if 200 <= response.status_code < 300:
-            parser.parse(response.text.splitlines())
+            parser = _robots_parser(response.text)
         elif 400 <= response.status_code < 500:
+            parser = RobotFileParser()
             parser.allow_all = True
         else:
             return False
