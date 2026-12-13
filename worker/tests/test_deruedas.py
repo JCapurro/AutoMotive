@@ -16,7 +16,7 @@ import pytest
 
 import collectors
 import config
-from collectors import deruedas
+from collectors import _http, deruedas
 from collectors._http import Page, soup
 from collectors.base import CollectorBlocked, SearchResults
 from collectors.deruedas import DeRuedasScraper as D
@@ -754,6 +754,97 @@ class SearchContractTests(DeRuedasCase):
             for _ in range(2):
                 await D(transport=httpx.MockTransport(slow)).fetch_detail_page(detail_url('830433'))
         self.assertEqual(sent, [1000.0, 1010.0])
+
+
+class OneAtATimeTests(DeRuedasCase):
+    """Real clock, with CRAWL_DELAY shortened: a request slower than it never overlaps another."""
+    DELAY, SLOW = 0.1, 0.3
+
+    def setUp(self):
+        super().setUp()
+        self.assertFalse(deruedas._in_flight)           # every test before freed its turn
+        patcher = patch.object(D, 'CRAWL_DELAY', self.DELAY)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.spans = []
+
+    def transport(self, answer=None):
+        async def handle(request):
+            span = [deruedas._clock(), None]
+            self.spans.append(span)
+            try:
+                await asyncio.sleep(self.SLOW)
+                if request.url.path == '/robots.txt':
+                    return httpx.Response(200, text='User-agent: *\nDisallow: /special/\nCrawl-delay: 5\n')
+                return answer(request) if answer else page(fixture('deruedas_detail.html'))
+            finally:
+                span[1] = deruedas._clock()
+        return httpx.MockTransport(handle)
+
+    def read(self, transport):
+        return D(transport=transport).fetch_detail_page(detail_url('830433'))
+
+    def assert_apart(self, count):
+        self.assertEqual(len(self.spans), count)
+        for (_, ended), (started, _) in zip(self.spans, self.spans[1:]):
+            self.assertGreaterEqual(started - ended, self.DELAY - 0.001)
+        self.assertFalse(deruedas._in_flight)
+
+    async def test_slow_search_and_details_never_overlap(self):
+        site = self.onix_site({1: onix_page(cards(900000, 2), total=2, more=False)})
+        await asyncio.gather(
+            D(transport=self.transport(site)).search({'marca': 'Chevrolet', 'modelo': 'Onix'}),
+            self.read(self.transport()), self.read(self.transport()))
+        self.assert_apart(len(site.requests) + 2)
+
+    async def test_robots_txt_takes_its_turn_too(self):
+        _http._robots.clear()
+        self.addCleanup(_http._robots.clear)
+        with patch.object(config, 'DERUEDAS_WEB_BOT_AUTH', True), \
+                patch.dict('os.environ', {'WEB_BOT_AUTH_PRIVATE_KEY': 'n4Ni-HpISpVObnQMW0wOhCKROaIKqKtW_2ZYb2p9KcU'}):
+            await asyncio.gather(self.read(self.transport()), self.read(self.transport()))
+        self.assertGreaterEqual(len(self.spans), 3)
+        self.assert_apart(len(self.spans))
+
+    async def test_from_another_loop_too(self):
+        def elsewhere():
+            return asyncio.run(self.read(self.transport()))
+        await asyncio.gather(asyncio.to_thread(elsewhere), self.read(self.transport()))
+        self.assert_apart(2)
+
+    async def test_an_error_and_its_retry_free_the_turn(self):
+        def broken(request):
+            raise httpx.ReadTimeout('slow', request=request)
+        with self.assertRaises(httpx.ReadTimeout):
+            await self.read(self.transport(broken))
+        with self.assertRaises(CollectorBlocked):
+            await self.read(self.transport(lambda request: httpx.Response(403)))
+        await self.read(self.transport())
+        self.assert_apart(4)
+
+    async def test_cancelling_the_request_in_flight_frees_the_turn(self):
+        task = asyncio.create_task(self.read(self.transport()))
+        while not self.spans:
+            await asyncio.sleep(0.005)
+        self.assertTrue(deruedas._in_flight)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        await asyncio.wait_for(self.read(self.transport()), 5)
+        self.assert_apart(2)
+
+    async def test_cancelling_one_that_waits_takes_no_turn_nor_frees_the_other(self):
+        first = asyncio.create_task(self.read(self.transport()))
+        while not self.spans:
+            await asyncio.sleep(0.005)
+        waiting = asyncio.create_task(self.read(self.transport()))
+        await asyncio.sleep(0.02)
+        waiting.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await waiting
+        self.assertTrue(deruedas._in_flight)            # still the first one's
+        await asyncio.gather(first, asyncio.wait_for(self.read(self.transport()), 5))
+        self.assert_apart(2)
 
 
 class CardTests(unittest.TestCase):
