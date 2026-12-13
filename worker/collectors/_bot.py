@@ -5,8 +5,9 @@ With its switch off a source gets the plain client it always had. On, BotClient
 keeps what https://www.eseauto.com.ar/bot promises: own user agent, every
 request signed, robots.txt and its Crawl-delay, one request at a time per site,
 and no more requests for a while after a 403 or a 429. The photos hosted on the
-site itself go the same way (pipeline/photo_hash.py). deRuedas has its own
-throttle (deruedas.py) and doesn't use this.
+site itself go the same way (pipeline/photo_hash.py). deRuedas reads its pages
+with its own client and throttle (deruedas.py); only its photos go through here,
+in that same throttle (OWN_GATES).
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from .base import CollectorBlocked
 
 # The switch in config.py of each site's own host.
 SITES = {"www.rosariogarage.com": "ROSARIOGARAGE_WEB_BOT_AUTH", "carone.com.ar": "CARONE_WEB_BOT_AUTH",
-         "mardelusados.com": "MARDELUSADOS_WEB_BOT_AUTH"}
+         "mardelusados.com": "MARDELUSADOS_WEB_BOT_AUTH", "www.deruedas.com.ar": "DERUEDAS_WEB_BOT_AUTH"}
 MAX_HOPS = 6
 _POLL_SECONDS = .05
 _clock = time.monotonic
@@ -44,6 +45,10 @@ class _Gate:
         self._ended = float("-inf")
         self._blocked_until = float("-inf")
         self.delay = 0.0
+
+    def pace(self, asked: float) -> None:
+        """The site's Crawl-delay: a second over it, as with deRuedas."""
+        self.delay = asked + 1 if asked else 0.0
 
     async def enter(self) -> None:
         while True:
@@ -66,13 +71,23 @@ class _Gate:
         with self._lock:
             return _clock() < self._blocked_until
 
+    def block(self) -> None:
+        with self._lock:
+            self._blocked_until = _clock() + config.SOURCE_BLOCKED_PAUSE_SECONDS
+
     async def note(self, response: httpx.Response) -> None:
         if response.status_code in (403, 429):
-            with self._lock:
-                self._blocked_until = _clock() + config.SOURCE_BLOCKED_PAUSE_SECONDS
+            self.block()
 
 
 _gates: dict[str, _Gate] = {}
+# Hosts whose collector brings its own turn (deruedas.py registers it on import).
+OWN_GATES: dict[str, _Gate] = {}
+
+
+def _gate(url: str) -> _Gate | None:
+    host = httpx.URL(url).host
+    return OWN_GATES.get(host) or _gates.get(host)
 
 
 class BotClient:
@@ -82,7 +97,7 @@ class BotClient:
                  follow_redirects: bool = False, **client_args: Any) -> None:
         self.source, self.follow = source, follow_redirects
         self.host = httpx.URL(base).host
-        self.gate = _gates.setdefault(self.host, _Gate())
+        self.gate = _gate(base) or _gates.setdefault(self.host, _Gate())
         # Redirects are followed here, never by httpx: it would send the same
         # signature again, also to another host.
         self._client = async_client(**bot_identity(headers), follow_redirects=False,
@@ -123,9 +138,7 @@ class BotClient:
             raise ValueError(f"{self.source}: URL outside the source")
         if not await robots_allows(self._client, url, before=self.gate.enter, after=self.gate.leave):
             raise CollectorBlocked(f"{self.source}: robots.txt does not allow EseAutoBot (or could not be read)")
-        # A second over what the site asks for, as with deRuedas.
-        asked = robots_crawl_delay(url)
-        self.gate.delay = asked + 1 if asked else 0.0
+        self.gate.pace(robots_crawl_delay(url))
         await self.gate.enter()
         try:
             async with self._client.stream(method, url, **kwargs) as response:
@@ -142,8 +155,14 @@ def reads_as_bot(url: str) -> bool:
 
 def blocked(url: str) -> bool:
     """Whether `url`'s site is being left alone after a 403 or a 429."""
-    gate = _gates.get(httpx.URL(url).host)
+    gate = _gate(url)
     return reads_as_bot(url) and gate is not None and gate.blocked()
+
+
+def slow(url: str) -> bool:
+    """Whether `url`'s site is read as EseAutoBot with a Crawl-delay: seconds per request."""
+    gate = _gate(url)
+    return reads_as_bot(url) and gate is not None and gate.delay > 0
 
 
 @asynccontextmanager

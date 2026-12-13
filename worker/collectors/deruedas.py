@@ -6,7 +6,8 @@ of that segment's catalog. The site ignores a filter it does not know and
 answers with the whole brand, so the first page must prove what was applied.
 robots.txt asks for Crawl-delay 5: every request of the process shares one
 slot per CRAWL_DELAY seconds, search and detail alike, and none leaves before
-the previous one has ended.
+the previous one has ended. Read as EseAutoBot (config.DERUEDAS_WEB_BOT_AUTH),
+its photos are signed and take that same slot too (_Turn).
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from http_clients import async_client
 import config
 
 from normalization.normalize import normalize_brand, normalize_text
+from ._bot import OWN_GATES, _Gate
 from ._http import (Page, bot_identity, json_ld_of_type, multiline_text, robots_allows, slim_html,
                     soup, text_of, to_int)
 from ._regional import PublicCatalogScraper
@@ -93,6 +95,35 @@ def _hold(delay: float) -> None:
     with _slot_lock:
         _in_flight = False
         _next_slot = max(_next_slot, _clock() + delay)
+
+
+class _Turn(_Gate):
+    """The slot above for the photo passes (collectors/_bot.py). Pages and photos
+    also share the pause after a 403 or a 429."""
+
+    @property
+    def delay(self) -> float:
+        return DeRuedasScraper.CRAWL_DELAY
+
+    @delay.setter
+    def delay(self, value: float) -> None:
+        pass                        # always CRAWL_DELAY, whatever robots.txt says today
+
+    async def enter(self) -> None:
+        self._check()
+        await _throttle(self.delay)
+        try:
+            self._check()           # the request it waited for may have been the one blocked
+        except CollectorBlocked:
+            self.leave()
+            raise
+
+    def leave(self) -> None:
+        _hold(self.delay)
+
+    def _check(self) -> None:
+        if self.blocked():
+            raise CollectorBlocked("deruedas: blocked us a while ago: not asked again yet")
 
 
 def _key(value: str | None) -> str:
@@ -169,10 +200,10 @@ class DeRuedasScraper(PublicCatalogScraper):
         async with async_client(**identity, timeout=35, follow_redirects=False,
                                 transport=self.transport) as client:
             if bot and not await robots_allows(
-                    client, url, before=lambda: _throttle(self.CRAWL_DELAY), after=lambda: _hold(self.CRAWL_DELAY)):
+                    client, url, before=TURN.enter, after=TURN.leave):
                 raise CollectorBlocked("deruedas: robots.txt does not allow EseAutoBot (or could not be read)")
             for attempt in (1, 2):
-                await _throttle(self.CRAWL_DELAY)
+                await (TURN.enter() if bot else _throttle(self.CRAWL_DELAY))
                 try:
                     response = await client.get(url)
                 except httpx.TransportError:
@@ -183,6 +214,8 @@ class DeRuedasScraper(PublicCatalogScraper):
                     _hold(self.CRAWL_DELAY)
                 status = response.status_code
                 if status in (401, 403, 429):
+                    if bot:
+                        TURN.block()
                     raise CollectorBlocked(f"deruedas: HTTP {status}")
                 try:
                     # No response declares a charset; every page is UTF-8.
@@ -190,6 +223,8 @@ class DeRuedasScraper(PublicCatalogScraper):
                 except UnicodeDecodeError as e:
                     raise RuntimeError("deruedas: response is not UTF-8") from e
                 if any(mark in html for mark in _CHALLENGE):
+                    if bot:
+                        TURN.block()
                     raise CollectorBlocked("deruedas: security challenge")
                 if status < 500 or attempt == 2:
                     break
@@ -660,3 +695,6 @@ class DeRuedasScraper(PublicCatalogScraper):
                 tag.decompose()
             return str(doc)
         return _STORED + json.dumps(fields, ensure_ascii=False).replace("<", "\\u003c") + "</script>"
+
+
+TURN = OWN_GATES[httpx.URL(DeRuedasScraper.BASE).host] = _Turn()
