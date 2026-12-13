@@ -5,7 +5,8 @@ A search is one segment (cars or pickups/vans) plus the exact `Marca:Modelo`
 of that segment's catalog. The site ignores a filter it does not know and
 answers with the whole brand, so the first page must prove what was applied.
 robots.txt asks for Crawl-delay 5: every request of the process shares one
-slot per CRAWL_DELAY seconds, search and detail alike.
+slot per CRAWL_DELAY seconds, search and detail alike, and none leaves before
+the previous one has ended.
 """
 from __future__ import annotations
 
@@ -56,31 +57,41 @@ _FILED_UNDER = {"fiestakd": "fiesta", "crossfox": "fox", "nuevopalio": "palio", 
 # -> (first word of the version, model). "Joy+" or "AT Plus" stay Onix.
 _VARIANTS = {("chevrolet", "onix"): ("plus", "Onix Plus"), ("renault", "sandero"): ("stepway", "Stepway")}
 
-# Crawl and enrichment run concurrently and share the host's crawl delay.
+# Crawl and enrichment run concurrently, maybe on different loops (so no
+# asyncio.Lock), and share the host's crawl delay: one request in flight at most.
 _clock = time.monotonic
 _slot_lock = threading.Lock()
 _next_slot = 0.0
+_in_flight = False
+_IN_FLIGHT_POLL = 0.05
 _catalog_lock = threading.Lock()
 _catalogs: dict[tuple[int, str], tuple[float, str | None, list[str]]] = {}
 
 
 async def _throttle(delay: float) -> None:
+    """Wait for the turn and take it. Whoever gets it must _hold() once the
+    request ends, however it ends; cancelled while waiting, nothing is taken."""
     # A slot is taken only once awake: a late wake-up must not shorten the next gap.
-    global _next_slot
+    global _next_slot, _in_flight
     while True:
         with _slot_lock:
             now = _clock()
-            if now >= _next_slot:
+            if now >= _next_slot and not _in_flight:
+                _in_flight = True
                 _next_slot = now + delay
                 return
             wait = _next_slot - now
+            if wait <= 0:               # the request in flight outlasted its slot
+                wait = _IN_FLIGHT_POLL
         await asyncio.sleep(wait)
 
 
 def _hold(delay: float) -> None:
-    """The next slot also counts from the end of this request (handshake, slow answer)."""
-    global _next_slot
+    """The request ended: free the turn, and count the next slot from now
+    (handshake, slow answer)."""
+    global _next_slot, _in_flight
     with _slot_lock:
+        _in_flight = False
         _next_slot = max(_next_slot, _clock() + delay)
 
 
