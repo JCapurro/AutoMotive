@@ -28,6 +28,8 @@ hand, at most MAX_REDIRECTS, and every hop is checked the same way before it is
 requested, its host name resolved first: one that resolves to a non-public
 address (private, loopback, link-local, reserved) is never requested. Without
 Pillow the pass logs once and does nothing.
+Photos on the host of a source read as EseAutoBot (its switch on) are requested
+as it too: signed, in the site's turn (collectors/_bot.py).
 After hashing, the duplicate detection runs for those listings
 (pipeline/risk_duplicates.detect_for).
 """
@@ -46,6 +48,7 @@ from urllib.parse import urlsplit
 import httpx
 
 import db
+from collectors._bot import blocked, photo_stream
 from db.repos import duplicates as repo
 from db.repos.runs import log_error
 from http_clients import async_client
@@ -155,7 +158,7 @@ def fetcher(client: httpx.AsyncClient, cfg: Mapping[str, Any], resolve: Resolve 
     async def fetch(url: str) -> bytes:
         for _ in range(MAX_REDIRECTS + 1):
             await check(url)
-            async with client.stream("GET", url, timeout=timeout, follow_redirects=False) as r:
+            async with photo_stream(client, url, timeout=timeout) as r:
                 if r.is_redirect and r.headers.get("location"):
                     url = str(r.url.join(r.headers["location"]))
                     continue
@@ -267,6 +270,8 @@ async def photo_hash_pass(stop: asyncio.Event | None = None, *, client: httpx.As
                     # returned it because its images changed; say it was seen.
                     await repo.mark_photo_hashes_seen(row["id"], seen_value(row.get("photo_hashes"), urls))
                     continue
+                if any(map(blocked, urls)):
+                    continue               # left alone for a while: neither an attempt nor budget
                 run_id = await repo.reserve_photo_run(row["id"], len(urls), int(ph["daily_image_cap"]))
                 if run_id is None:
                     log.info("photo hash: daily cap of %s images reached", ph["daily_image_cap"])

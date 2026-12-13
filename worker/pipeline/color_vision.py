@@ -56,6 +56,7 @@ import httpx
 from psycopg.types.json import Jsonb
 
 import db
+from collectors._bot import blocked
 from db.repos.profiles import LIVE_SEARCHES
 from db.repos.runs import log_error
 from http_clients import async_client
@@ -397,6 +398,8 @@ class ColorVision:
             if isinstance(current, Mapping) and current.get("method") == "vision" and not self.dry_run:
                 await mark_seen(row["id"])
             return False
+        if any(map(blocked, urls)):
+            return False                  # left alone for a while (collectors/_bot.py): not an attempt
         self.stats["listings"] += 1
         src = photos_key(urls)
         if self.dry_run:

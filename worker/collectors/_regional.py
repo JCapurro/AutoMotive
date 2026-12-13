@@ -5,10 +5,10 @@ import re
 from urllib.parse import urljoin, urlparse
 
 import httpx
-from http_clients import async_client
 
 from normalization.money import parse_number
 from normalization.normalize import normalize_brand, normalize_text
+from ._bot import source_client
 from ._http import HEADERS, Page
 from ._dates import parse_publication_date
 from .base import BaseScraper, CollectorBlocked, Listing
@@ -55,12 +55,17 @@ class PublicCatalogScraper(BaseScraper):
     def __init__(self, *, transport: httpx.AsyncBaseTransport | None = None):
         self.transport = transport
 
+    @staticmethod
+    def as_bot() -> bool:
+        """Whether to read the source as EseAutoBot (its switch in config.py)."""
+        return False
+
     async def _get(self, url: str) -> Page:
         host = urlparse(self.BASE).hostname
         if urlparse(url).hostname != host:
             raise ValueError(f"{self.name}: URL outside the source")
-        async with async_client(headers=self.HTTP_HEADERS, timeout=35, follow_redirects=False,
-                                     transport=self.transport) as client:
+        async with source_client(self.as_bot(), self.name, self.BASE, headers=self.HTTP_HEADERS, timeout=35,
+                                 follow_redirects=False, transport=self.transport) as client:
             for _ in range(6):
                 response = await client.get(url)
                 if not response.is_redirect:
