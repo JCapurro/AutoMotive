@@ -71,6 +71,14 @@ libera solo: el carril suelta su búsqueda tomada y las corridas que quedaron
 abiertas se cierran como `failed` cada 10 minutos. Solo lo usa el servicio: las
 herramientas de `worker/tools` tienen consultas de hasta 300 s y no lo activan.
 
+La primera carga de una búsqueda nueva o editada (`pipeline/rematch.py`) corre al
+lado de la vuelta, que no la espera. `busquedas` avisa si una lleva más de 20
+minutos sin terminar (`SEARCH_WAIT_MINUTES` en `tools/platform_health.py`). Caso
+que lo motivó: el 13/12 la vuelta esperó 46 minutos la carga de una búsqueda de
+Peugeot 208, que pedía la referencia de precio de los 9.500 avisos del modelo
+para quedarse con 55. Ahora los filtros van antes. Cada carga deja
+`profile=… rematch: … backfill matches in … s` en `worker.log`.
+
 ## Cuota de emails (Resend)
 
 El plan gratis de Resend permite 100 emails por día y 3.000 por mes. Pasado el

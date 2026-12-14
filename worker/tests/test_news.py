@@ -650,8 +650,7 @@ class SyncTargetsTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(scheduler.db, "enabled_profiles", AsyncMock(return_value=[])), \
                 patch.object(scheduler.db, "counting_profiles", AsyncMock(side_effect=RuntimeError("timeout"))), \
                 patch.object(scheduler, "log_error", AsyncMock()) as log_error, \
-                patch.object(scheduler.crawl, "sync_targets", AsyncMock()) as sync, \
-                patch.object(scheduler.rematch, "run_pending", AsyncMock()):
+                patch.object(scheduler.crawl, "sync_targets", AsyncMock()) as sync:
             await scheduler.tick(MagicMock(), MagicMock(start_due=AsyncMock(return_value=[])))
         sync.assert_awaited_once_with([], None)
         self.assertEqual(log_error.await_args.args[:2], ("count_after_expiry", "counting_profiles"))

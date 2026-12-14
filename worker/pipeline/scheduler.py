@@ -3,7 +3,9 @@
 Each tick:
   1. crawl_targets are re-derived from the enabled profiles, plus the searches
      2.5 counts after their access ended (pipeline/crawl.py);
-  2. new or edited profiles are bootstrapped silently (pipeline/rematch.py);
+  2. (beside the loop, rematch.run_loop) new or edited profiles are
+     bootstrapped silently (pipeline/rematch.py): the tick doesn't wait for
+     it, so a slow bootstrap never stops the crawl (incident 2026-12-13);
   3. due targets are crawled and ingested, each source in its own lane
      (crawl.Lanes) that the tick starts and doesn't wait for, so a hung
      source never stops the loop nor the bootstrap of new searches;
@@ -450,11 +452,10 @@ async def _enabled_profiles() -> list[dict]:
 
 async def tick(notifier: Notifier, lanes: crawl.Lanes, stop: asyncio.Event | None = None,
                on_health: crawl.HealthHandler | None = None) -> None:
-    """Sync targets, bootstrap new searches and start the idle sources' lanes.
-    It never waits for a crawl: the next tick comes TICK_INTERVAL_SECONDS
-    later whatever a source is doing."""
+    """Sync targets and start the idle sources' lanes. It never waits for a
+    crawl nor for the bootstrap of a new search (rematch.run_loop): the next
+    tick comes TICK_INTERVAL_SECONDS later whatever they are doing."""
     await crawl.sync_targets(await _enabled_profiles(), await _counting_profiles())
-    await rematch.run_pending()
     started = await lanes.start_due(batch_handler(notifier), jitter_seconds=CRAWL_JITTER_SECONDS, stop=stop,
                                     on_health=on_health)
     if started:
@@ -468,8 +469,8 @@ _last_round: float = time.monotonic()
 
 def loop_stale(max_age_seconds: float) -> bool:
     """Whether the crawl loop hasn't come round for `max_age_seconds`: a tick
-    stuck in the database or in a bootstrap. The heartbeat stops then, so the
-    watchdog alerts (main.py)."""
+    stuck in the database. The heartbeat stops then, so the watchdog alerts
+    (main.py)."""
     return loop_age() > max_age_seconds
 
 
@@ -485,6 +486,7 @@ async def run_loop(notifier: Notifier, stop_event: asyncio.Event,
     colors_task = asyncio.create_task(color_vision.run_loop(stop_event, COLOR_VISION_TICK_SECONDS))
     reads_task = asyncio.create_task(description_reads.run_loop(stop_event, DESCRIPTION_READS_TICK_SECONDS))
     fx_task = asyncio.create_task(fx_restate.run_loop(stop_event))
+    rematch_task = asyncio.create_task(rematch.run_loop(stop_event, TICK_INTERVAL_SECONDS))
     try:
         while not stop_event.is_set():
             try:
@@ -500,4 +502,5 @@ async def run_loop(notifier: Notifier, stop_event: asyncio.Event,
         colors_task.cancel()
         reads_task.cancel()
         fx_task.cancel()
+        rematch_task.cancel()
         await lanes.close()

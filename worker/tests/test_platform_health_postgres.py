@@ -5,7 +5,8 @@ import pytest
 
 import db
 from pgcase import PostgresTestCase, requires_db
-from tools.platform_health import COLLECTORS_SQL, collector_checks
+from tools.platform_health import (COLLECTORS_SQL, SEARCH_WAIT_MINUTES, WAITING_SEARCHES_SQL, collector_checks,
+                                   waiting_check)
 
 pytestmark = [pytest.mark.db, requires_db]
 
@@ -43,6 +44,39 @@ class HealthDatabaseTests(PostgresTestCase):
             self.assertIn('login wall', collector_checks(rows, datetime.now(timezone.utc))['collector:kavak'])
             await cx.execute("UPDATE search_profiles SET enabled=false WHERE user_id=%s", (user['id'],))
             self.assertEqual(await (await cx.execute(COLLECTORS_SQL, {'history':3})).fetchall(), [])
+
+    async def test_a_search_that_waits_too_long_for_its_results_is_reported(self):
+        async with db.connection() as cx:
+            user = await (await cx.execute(
+                "INSERT INTO auth.users(id,email,created_at,updated_at) VALUES (gen_random_uuid(),%s,now(),now()) RETURNING id",
+                (f'{uuid4()}@automotive.test',))).fetchone()
+            sp = await (await cx.execute(
+                "INSERT INTO search_profiles(user_id,name,filters) VALUES (%s,'Waiting','{\"make\":\"Ford\",\"model\":\"Fiesta\"}') "
+                "RETURNING id", (user['id'],))).fetchone()
+
+            async def waiting():
+                return [r['id'] for r in await (await cx.execute(
+                    WAITING_SEARCHES_SQL, (SEARCH_WAIT_MINUTES,))).fetchall()]
+
+            async def change(assignments):
+                await cx.execute(f"UPDATE search_profiles SET {assignments} WHERE id=%s", (sp['id'],))
+
+            self.assertEqual(await waiting(), [])                              # just created
+            await change("created_at = now() - interval '21 minutes'")
+            self.assertEqual(await waiting(), [sp['id']])
+            await change("bootstrapped_at = now(), rematch_requested_at = NULL")
+            self.assertEqual(await waiting(), [])
+            await change("rematch_requested_at = now()")                       # an old search just edited
+            self.assertEqual(await waiting(), [])
+            await change("rematch_requested_at = now() - interval '21 minutes'")
+            self.assertEqual(await waiting(), [sp['id']])
+            await change("enabled = false")
+            self.assertEqual(await waiting(), [])
+
+    def test_the_message_names_the_oldest_search(self):
+        self.assertIsNone(waiting_check([]))
+        since = datetime(2026, 12, 13, 2, 45, tzinfo=timezone.utc)
+        self.assertIn("la primera es la 1318, desde el 12/12 23:45", waiting_check([{'id': 1318, 'since': since}]))
 
     async def test_browser_roles_cannot_read_health_snapshot(self):
         async with db.connection() as cx:

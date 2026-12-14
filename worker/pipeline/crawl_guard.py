@@ -15,8 +15,9 @@ old one (fail_orphan_runs, release_claims). Other tasks aren't told first: amain
 answers the stop event by cancelling every task, this one included, and then
 waits on the stuck one.
 
-A slow round can be real (rematch.run_pending works out comparables() per
-candidate while the loop waits), so there is at most one such restart per
+A round can be slow without being stuck (the database under load; until
+2026-12-13 the loop also waited for rematch.run_pending, and a restart threw
+away 20 minutes of it), so there is at most one such restart per
 CRAWL_LOOP_RESTART_WINDOW_SECONDS. Its time lives in a small file next to the
 log, to survive the restart; a file that can't be read counts as no earlier
 restart, and one that can't be written doesn't stop the exit.
