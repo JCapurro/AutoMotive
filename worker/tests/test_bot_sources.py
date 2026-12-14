@@ -10,13 +10,14 @@ import httpx
 
 import config
 import test_web_bot_auth as wba_test
-from collectors import _bot, _http
+from collectors import _bot, _http, deruedas
 from collectors.base import CollectorBlocked
 from collectors.carone import CarOneScraper
+from collectors.deruedas import DeRuedasScraper
 from collectors.mardelusados import MardelUsadosScraper
 from collectors.rosariogarage import RosarioGarageScraper
 from http_clients import async_client
-from pipeline import color_vision
+from pipeline import color_vision, photo_hash
 from test_carone_gone import SOLD, SOLD_LOOKUP, SOLD_URL
 from test_regional_sources import M_URL, fixture
 from test_photo_hash import JPEG, PUBLIC, URLS, ok, queue_row, run_pass
@@ -30,7 +31,7 @@ ROBOTS = {
     "carone.com.ar": "User-Agent: *\nAllow: /\nDisallow: /mi-car-one\nDisallow: /comprar/reserva\n"
                      "Disallow: /wp-json/\n\nSitemap: https://carone.com.ar/sitemap.xml\n",
     "mardelusados.com": "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n",
-    # Not read through _bot.py, but its robots.txt goes through the same parser.
+    # Only its photos are read through _bot.py.
     "www.deruedas.com.ar": "User-agent: *\nDisallow: /special/\nCrawl-delay: 5\n\n"
                            "Sitemap: https://www.deruedas.com.ar/siteMap.asp\n",
 }
@@ -239,12 +240,16 @@ PHOTOS = [f"https://www.rosariogarage.com/resources_production/big/uploads_files
 
 class Photos(BotCase):
     """The photo passes (hash and color share the downloader) on Rosario Garage's own host."""
+    PHOTOS, SOURCE, HOST, SWITCH = PHOTOS, "rosariogarage", "www.rosariogarage.com", "ROSARIOGARAGE_WEB_BOT_AUTH"
 
     def setUp(self):
         super().setUp()
-        patcher = patch.dict(PUBLIC, {"www.rosariogarage.com": ["93.184.216.34"]})
+        patcher = patch.dict(PUBLIC, {self.HOST: ["93.184.216.34"]})
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def busy(self, bot):
+        return bot.gate._busy
 
     def run_photos(self, answer, rows=None):
         """(pass result, repo, requests with the pass's own client, requests as EseAutoBot)"""
@@ -254,28 +259,28 @@ class Photos(BotCase):
             return async_client(**{**kwargs, "transport": transport})
         with patch.object(_bot, "async_client", bot_client):
             done, fake, plain, _, _ = run_pass(
-                rows or [queue_row(source="rosariogarage", images=PHOTOS)], answer)
+                rows or [queue_row(source=self.SOURCE, images=self.PHOTOS)], answer)
         return done, fake, plain, signed + robots
 
     def test_photos_off_use_the_same_client_as_today(self):
         done, _, plain, signed = self.run_photos(ok)
-        self.assertEqual((done["hashed"], plain, signed), (3, PHOTOS, []))
+        self.assertEqual((done["hashed"], plain, signed), (3, self.PHOTOS, []))
 
     def test_photos_on_are_signed_and_other_hosts_are_not(self):
-        self.on("ROSARIOGARAGE_WEB_BOT_AUTH")
+        self.on(self.SWITCH)
         done, fake, plain, signed = self.run_photos(
-            ok, [queue_row(source="rosariogarage", images=PHOTOS), queue_row(id=2)])
+            ok, [queue_row(source=self.SOURCE, images=self.PHOTOS), queue_row(id=2)])
         self.assertEqual((done["hashed"], plain), (6, URLS[:3]))
-        self.assertEqual([str(r.url) for r in signed], PHOTOS + ["https://www.rosariogarage.com/robots.txt"])
+        self.assertEqual([str(r.url) for r in signed], self.PHOTOS + [f"https://{self.HOST}/robots.txt"])
         for request in signed:
             self.assertEqual(request.headers["user-agent"], BOT)
-            wba_test.verify(request.headers, "www.rosariogarage.com", wba_test.RFC9421_X)
+            wba_test.verify(request.headers, self.HOST, wba_test.RFC9421_X)
 
     def test_a_photo_redirected_off_the_site_goes_unsigned(self):
-        self.on("ROSARIOGARAGE_WEB_BOT_AUTH")
+        self.on(self.SWITCH)
 
         def moved(request):
-            if request.url.host == "www.rosariogarage.com":
+            if request.url.host == self.HOST:
                 return httpx.Response(302, headers={"location": URLS[0]})
             self.assertNotIn("signature", request.headers)
             return ok(request)
@@ -283,24 +288,98 @@ class Photos(BotCase):
         self.assertEqual((plain, len(signed)), ([URLS[0]] * 3, 4))
 
     async def test_photos_wait_out_a_block_without_spending_attempts(self):
-        self.on("ROSARIOGARAGE_WEB_BOT_AUTH")
-        rows = [queue_row(id=i, source="rosariogarage", images=PHOTOS) for i in (1, 2)]
+        self.on(self.SWITCH)
+        rows = [queue_row(id=i, source=self.SOURCE, images=self.PHOTOS) for i in (1, 2)]
         _, fake, _, signed = await asyncio.to_thread(self.run_photos, lambda r: httpx.Response(429), rows)
         self.assertEqual(len(signed), 2)                 # robots.txt and one photo
         self.assertEqual([run[0] for run in fake.runs], [1])
         vision = color_vision.ColorVision(None, color_vision.settings({"enabled": True, "daily_cap": 5}),
                                           {"per_host_interval_seconds": 0})
-        self.assertFalse(await vision.read({"id": 1, "source": "rosariogarage", "images": PHOTOS}))
+        self.assertFalse(await vision.read({"id": 1, "source": self.SOURCE, "images": self.PHOTOS}))
         self.assertEqual(vision.stats["listings"], 0)
 
     async def test_the_turn_is_held_until_the_photo_is_read(self):
-        self.on("ROSARIOGARAGE_WEB_BOT_AUTH")
+        self.on(self.SWITCH)
         transport, _, _ = self.site(ok)
-        async with _bot.BotClient("photos", PHOTOS[0], headers={}, transport=transport) as bot:
-            async with bot.stream("GET", PHOTOS[0]) as response:
-                self.assertTrue(bot.gate._busy)
+        async with _bot.BotClient("photos", self.PHOTOS[0], headers={}, transport=transport) as bot:
+            async with bot.stream("GET", self.PHOTOS[0]) as response:
+                self.assertTrue(self.busy(bot))
                 self.assertEqual(await response.aread(), JPEG)
-            self.assertFalse(bot.gate._busy)
+            self.assertFalse(self.busy(bot))
+
+
+DR_PHOTOS = [f"https://www.deruedas.com.ar/images/autos/123/830/830433_{i}_im.jpg" for i in (1, 2, 3)]
+
+
+class DeRuedasPhotos(Photos):
+    """The same on deRuedas' host, whose photos share the throttle of its pages."""
+    PHOTOS, SOURCE, HOST, SWITCH = DR_PHOTOS, "deruedas", "www.deruedas.com.ar", "DERUEDAS_WEB_BOT_AUTH"
+
+    def setUp(self):
+        super().setUp()
+        for patcher in (patch.object(DeRuedasScraper, "CRAWL_DELAY", 0), patch.object(deruedas, "_next_slot", 0.0),
+                        patch.object(deruedas.TURN, "_blocked_until", float("-inf"))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def busy(self, bot):
+        return deruedas._in_flight
+
+    def read(self, transport):
+        return DeRuedasScraper(transport=transport).fetch_detail_page(wba_test.DETAIL)
+
+    async def photo(self, transport):
+        async with _bot.BotClient("photos", DR_PHOTOS[0], headers={}, transport=transport) as bot:
+            async with bot.stream("GET", DR_PHOTOS[0]) as response:
+                return response.status_code
+
+    async def test_photos_and_pages_share_one_turn(self):
+        self.on(self.SWITCH)
+        spans = []
+
+        async def slow(request):
+            span = [deruedas._clock(), None]
+            spans.append(span)
+            await asyncio.sleep(.1)
+            span[1] = deruedas._clock()
+            if request.url.path == "/robots.txt":
+                return httpx.Response(200, text=ROBOTS[self.HOST])
+            return httpx.Response(302, headers={"location": "https://www.deruedas.com.ar/"})
+        transport = httpx.MockTransport(slow)
+        with patch.object(DeRuedasScraper, "CRAWL_DELAY", .05):
+            await self.read(transport)
+            await asyncio.gather(self.photo(transport), self.read(transport), self.photo(transport))
+        self.assertEqual(len(spans), 5)
+        for (_, ended), (started, _) in zip(spans, spans[1:]):
+            self.assertGreaterEqual(started - ended, .049)
+        self.assertFalse(deruedas._in_flight)
+
+    async def test_a_block_stops_pages_and_photos_until_the_pause_ends(self):
+        self.on(self.SWITCH)
+        now = [1000.0]
+        for status, first, second in ((429, self.photo, self.read), (403, self.read, self.photo)):
+            with self.subTest(status), patch.object(_bot, "_clock", lambda: now[0]):
+                transport, sent, _ = self.site(lambda r: httpx.Response(status))
+                try:
+                    await first(transport)
+                except CollectorBlocked:
+                    pass
+                self.assertTrue(_bot.blocked(DR_PHOTOS[0]))
+                with self.assertRaises(CollectorBlocked):
+                    await second(transport)
+                self.assertEqual(len(sent), 1)
+                now[0] += config.SOURCE_BLOCKED_PAUSE_SECONDS + 1
+                self.assertFalse(_bot.blocked(DR_PHOTOS[0]))
+        self.assertFalse(deruedas._in_flight)
+
+    def test_a_pass_hashes_only_a_few_listings_of_a_slow_site(self):
+        rows = [queue_row(id=i, source=self.SOURCE, images=DR_PHOTOS[:1]) for i in (1, 2, 3)] + [queue_row(id=4)]
+        with patch.object(photo_hash, "SLOW_LISTINGS", 2), patch.object(DeRuedasScraper, "CRAWL_DELAY", .001):
+            _, off, _, _ = self.run_photos(ok, rows)
+            self.on(self.SWITCH)
+            _, fake, _, _ = self.run_photos(ok, rows)
+        self.assertEqual(sorted(off.saved), [1, 2, 3, 4])
+        self.assertEqual(sorted(fake.saved), [1, 2, 4])
 
 
 if __name__ == "__main__":

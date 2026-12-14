@@ -29,7 +29,9 @@ requested, its host name resolved first: one that resolves to a non-public
 address (private, loopback, link-local, reserved) is never requested. Without
 Pillow the pass logs once and does nothing.
 Photos on the host of a source read as EseAutoBot (its switch on) are requested
-as it too: signed, in the site's turn (collectors/_bot.py).
+as it too: signed, in the site's turn (collectors/_bot.py). If that site has a
+Crawl-delay (deRuedas: 6 s per photo), at most SLOW_LISTINGS of its listings per
+pass: enrichment waits for this pass.
 After hashing, the duplicate detection runs for those listings
 (pipeline/risk_duplicates.detect_for).
 """
@@ -48,7 +50,7 @@ from urllib.parse import urlsplit
 import httpx
 
 import db
-from collectors._bot import blocked, photo_stream
+from collectors._bot import blocked, photo_stream, slow
 from db.repos import duplicates as repo
 from db.repos.runs import log_error
 from http_clients import async_client
@@ -64,6 +66,7 @@ QUEUE_LIMIT = 200
 # less than this many images left of the daily cap.
 MIN_IMAGES_LEFT = 60
 MAX_REDIRECTS = 3
+SLOW_LISTINGS = 10
 # Facebook and Instagram images (signed URLs, terms of use: spec question 6).
 BLOCKED_HOSTS = ("fbcdn.net", "facebook.com", "fbsbx.com", "cdninstagram.com", "instagram.com")
 _ERROR_MAX = 300
@@ -257,6 +260,7 @@ async def photo_hash_pass(stop: asyncio.Event | None = None, *, client: httpx.As
         pacer = pacer or HostPacer(float(ph["per_host_interval_seconds"]))
         fetch = fetcher(client, ph, resolve)
         hashed_ids: list[int] = []
+        slow_left = SLOW_LISTINGS
         try:
             for row in queue:
                 if stop is not None and stop.is_set():
@@ -272,6 +276,10 @@ async def photo_hash_pass(stop: asyncio.Event | None = None, *, client: httpx.As
                     continue
                 if any(map(blocked, urls)):
                     continue               # left alone for a while: neither an attempt nor budget
+                if any(map(slow, urls)):
+                    if not slow_left:
+                        continue           # the next pass
+                    slow_left -= 1
                 run_id = await repo.reserve_photo_run(row["id"], len(urls), int(ph["daily_image_cap"]))
                 if run_id is None:
                     log.info("photo hash: daily cap of %s images reached", ph["daily_image_cap"])
