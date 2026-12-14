@@ -64,7 +64,7 @@ CONFIG_RETRY_SECONDS = 60
 WRITE_BATCH = 200
 
 
-async def _write_batch(profile_id: int, rows: list[tuple[int, dict]]) -> None:
+async def write_batch(profile_id: int, rows: list[tuple[int, dict]]) -> None:
     """One transaction. A deadlock is tried once more: the other side has gone on."""
     for last in (False, True):
         try:
@@ -76,14 +76,23 @@ async def _write_batch(profile_id: int, rows: list[tuple[int, dict]]) -> None:
                 raise
 
 
-async def rescore(queue: list[dict[str, Any]], scorer: Scorer | None = None) -> int:
-    """Re-score (search_profile_id, listing_id) pairs. Returns rows updated."""
+async def rescore(queue: list[dict[str, Any]], scorer: Scorer | None = None, *,
+                  filters_first: bool = False) -> int:
+    """Re-score (search_profile_id, listing_id) pairs. Returns rows updated.
+    `filters_first`: comparables only for the pairs that pass the search's
+    filters. For a search just edited, whose old matches mostly no longer fit
+    (pipeline/rematch.py); in the other passes nearly all of them do."""
     if not queue:
         return 0
     scorer = scorer or await Scorer.create()
-    await scorer.prepare(q["listing_id"] for q in queue)
     profiles = {a["id"]: a["profile"] for a in await profiles_by_ids(
         list({q["search_profile_id"] for q in queue}))}
+    if filters_first:
+        await scorer.prepare((q["listing_id"] for q in queue), refs_limit=0)
+        await scorer.prepare([q["listing_id"] for q in queue if q["search_profile_id"] in profiles
+                              and scorer.evaluate(q["listing_id"], profiles[q["search_profile_id"]]) is not None])
+    else:
+        await scorer.prepare(q["listing_id"] for q in queue)
     by_profile: dict[int, list[tuple[int, dict]]] = {}
     gone: dict[int, list[int]] = {}
     for q in queue:
@@ -100,7 +109,7 @@ async def rescore(queue: list[dict[str, Any]], scorer: Scorer | None = None) -> 
         for start in range(0, len(rows), WRITE_BATCH):
             batch = rows[start:start + WRITE_BATCH]
             try:
-                await _write_batch(profile_id, batch)
+                await write_batch(profile_id, batch)
                 updated += len(batch)
             except Exception:
                 await log_error("rescore", f"profile:{profile_id}", traceback.format_exc())

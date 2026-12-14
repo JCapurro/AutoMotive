@@ -252,6 +252,30 @@ def geo_check(rows: list[dict]) -> str | None:
             "revisar el texto de ubicación de la fuente (python -m tools.backfill_geo --dry-run).")
 
 
+# A new or edited search shows nothing (or its old results) until
+# pipeline/rematch.py bootstraps it, beside the crawl loop since 2026-12-13:
+# neither the heartbeat nor the crawl's checks notice one that takes too long.
+SEARCH_WAIT_MINUTES = 20
+WAITING_SEARCHES_SQL = """
+SELECT sp.id, coalesce(sp.rematch_requested_at, sp.created_at) AS since
+  FROM search_profiles sp
+ WHERE (sp.bootstrapped_at IS NULL OR sp.rematch_requested_at IS NOT NULL)
+   AND coalesce(sp.rematch_requested_at, sp.created_at) < now() - make_interval(mins => %s)
+   AND public.search_access_active(sp.id)
+ ORDER BY since
+"""
+
+
+def waiting_check(rows: list[dict]) -> str | None:
+    if not rows:
+        return None
+    first = rows[0]
+    who = "1 búsqueda nueva o editada espera" if len(rows) == 1 else f"{len(rows)} búsquedas nuevas o editadas esperan"
+    return (f"{who} sus resultados hace más de {SEARCH_WAIT_MINUTES} minutos; la primera es la {first['id']}, "
+            f"desde el {first['since'].astimezone(ART).strftime('%d/%m %H:%M')}. "
+            "Buscar «rematch» en worker.log y en pipeline_errors.")
+
+
 async def inspect_database(previous: dict[str, str | None] | None = None,
                            keep_geo: bool = True) -> dict[str, str | None]:
     try:
@@ -262,11 +286,12 @@ async def inspect_database(previous: dict[str, str | None] | None = None,
             threshold = max(1, min(100, int(threshold_row['value'] if threshold_row else 3)))
             rows = await (await cx.execute(COLLECTORS_SQL, {
                 'history': max(threshold, config.PLATFORM_HEALTH_EMPTY_RUNS, PARTIAL_RUNS)})).fetchall()
+            waiting = await (await cx.execute(WAITING_SEARCHES_SQL, (SEARCH_WAIT_MINUTES,))).fetchall()
             geo = await geo_rows(cx, datetime.now(timezone.utc), keep=keep_geo)
         checks = collector_checks(rows, datetime.now(timezone.utc), failures=threshold,
                                   timeout_minutes=config.PLATFORM_HEALTH_RUN_TIMEOUT_MINUTES,
                                   empty_runs=config.PLATFORM_HEALTH_EMPTY_RUNS, previous=previous)
-        checks.update(base=None, geo=geo_check(geo), worker=worker_problem(await last_beat(), timedelta(minutes=config.WATCHDOG_STALE_MINUTES)))
+        checks.update(base=None, geo=geo_check(geo), busquedas=waiting_check(waiting), worker=worker_problem(await last_beat(), timedelta(minutes=config.WATCHDOG_STALE_MINUTES)))
         return checks
     except Exception as error:
         # A failed query is unknown health, never a collector/worker recovery.

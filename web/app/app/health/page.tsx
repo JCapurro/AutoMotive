@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const metadata: Metadata = { title: "Health de scraping", robots: { index: false, follow: false } };
 
 const NAMES: Record<string, string> = {
-  base: "Base de datos", worker: "Worker", web: "Web",
+  base: "Base de datos", worker: "Worker", web: "Web", busquedas: "Búsquedas nuevas",
   "collector:mercadolibre": "MercadoLibre", "collector:facebook": "Facebook",
   "collector:kavak": "Kavak", "collector:v6": "V6", "collector:autocosmos": "Autocosmos",
   "resend:hoy": "Emails de hoy (Resend)", "resend:mes": "Emails del mes (Resend)", "resend:uso": "Cuota de Resend",
