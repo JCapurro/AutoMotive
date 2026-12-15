@@ -1,4 +1,5 @@
 import { type DealerService, dealerServices, serviceNote } from "@/lib/dealer-services";
+import { type MyVisit, parseMyVisit, parseVisitHours, type VisitHours, visitHoursNote } from "@/lib/dealer-visits";
 
 /**
  * «Quiero que me contacten» (spec §3.8, §6.4): the consent the buyer ticks,
@@ -79,6 +80,13 @@ export type DealerCard = {
   /** AG-01: what the agency declares it offers; empty with the switch off or nothing declared. */
   services: DealerService[];
   servicesNote: string | null;
+  /** AG-02: «Quiero ir a verlo». All empty with the switch off (the keys are absent then). */
+  canRequestVisit: boolean;
+  myVisit: MyVisit | null;
+  visitHours: VisitHours;
+  visitHoursNote: string | null;
+  /** Today in Argentina as the database sees it (the 14-day window starts the day after). */
+  visitToday: string | null;
 };
 
 export function parseDealerCard(raw: unknown): DealerCard | null {
@@ -99,6 +107,11 @@ export function parseDealerCard(raw: unknown): DealerCard | null {
     whatsapp: str(r.whatsapp),
     services: dealerServices(r.services),
     servicesNote: serviceNote(r.services_note),
+    canRequestVisit: r.can_request_visit === true,
+    myVisit: parseMyVisit(r.my_visit),
+    visitHours: parseVisitHours(r.visit_hours),
+    visitHoursNote: visitHoursNote(r.visit_hours_note),
+    visitToday: str(r.visit_today),
   };
 }
 

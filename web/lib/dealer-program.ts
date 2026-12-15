@@ -18,12 +18,14 @@ export type DealerProgram = {
   photoImportDailyLimit: number;
   /** AG-01: the agencies' services on their cars and in the contact form (20270209120000_dealer_services). */
   servicesEnabled: boolean;
+  /** AG-02: «Quiero ir a verlo» and the agencies' opening hours (20270210120000_dealer_visits). Needs the channel too. */
+  visitsEnabled: boolean;
 };
 
 export const DEFAULT_DEALER_PROGRAM: DealerProgram = {
   enabled: false, channelEnabled: false, manualConfirmDays: 7, demandMinCount: 3,
   alertsEnabled: false, alertsEveryHours: 24, photoImportEnabled: false, photoImportDailyLimit: 5,
-  servicesEnabled: false,
+  servicesEnabled: false, visitsEnabled: false,
 };
 
 function wholeIn(value: unknown, min: number, max: number, fallback: number): number {
@@ -42,6 +44,7 @@ export function parseDealerProgram(raw: unknown): DealerProgram {
     photoImportEnabled: v.photo_import_enabled === true,
     photoImportDailyLimit: wholeIn(v.photo_import_daily_limit, 1, 50, 5),
     servicesEnabled: v.services_enabled === true,
+    visitsEnabled: v.visits_enabled === true,
   };
 }
 
@@ -84,6 +87,8 @@ const FIELD: Record<string, string> = {
   alerts_email: "los avisos",
   services: "los servicios",
   services_note: "la aclaración (de 2 a 120 letras)",
+  visit_hours: "los días de atención",
+  visit_hours_note: "el horario (de 2 a 120 letras)",
 };
 
 /** The code an RPC raised (P0001 with the code as message), from a PostgREST error message. */
@@ -105,6 +110,7 @@ export function dealerErrorText(message: string | null | undefined): string {
   if (code === "invalid_source") return "Elegí una fuente de la lista.";
   if (code === "photo_import_off") return "La carga por foto todavía no está disponible.";
   if (code === "services_off") return "Los servicios todavía no están disponibles.";
+  if (code === "visits_off") return "Las visitas todavía no están disponibles.";
   if (code === "photo_import_limit") return "Llegaste al máximo de fotos o PDF por hoy. Probá mañana o subí la planilla.";
   if (code === "file_too_big") return "El archivo es muy grande: hasta 4 MB.";
   if (code === "invalid_file:type") return "Subí una foto (JPG, PNG o WebP) o un PDF.";
