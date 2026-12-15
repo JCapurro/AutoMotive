@@ -182,7 +182,7 @@ select throws_ok($$insert into public.dealer_leads (dealer_id, listing_id, buyer
                    select dealer_id, listing_id, buyer_user_id, buyer_name, buyer_phone, consent_text, origin, 'visita',
                           visit_date, visit_slot, 'pedida'
                      from public.dealer_leads where id = current_setting('vt.u_visit')::bigint$$,
-                 '23505', null, 'unique by kind: a second visit of U for the car is refused');
+                 '23505', null, 'a second visit «pedida» of U for the car is refused (dealer_leads_visit_asked_once_idx)');
 select throws_ok($$update public.dealer_leads set visit_date = null where id = current_setting('vt.u_visit')::bigint$$,
                  '23514', null, 'a visit without its day is refused');
 select throws_ok($$update public.dealer_leads set visit_slot = 'manana' where id = current_setting('vt.u_contact')::bigint$$,
@@ -325,6 +325,68 @@ select is(public.dealer_funnel(now() - interval '1 day', now() + interval '1 min
                     'contacted', 'reserved', 'sold', 'lost', 'still_new', 'sales_via_ese_auto', 'sales_elsewhere'],
           '{"leads": 8, "visits_requested": 2, "visits_confirmed": 2, "visits_attended": 1}'::jsonb,
           'dealer_funnel: the visits on top of the leads');
+
+-- ================================================================ 9b. asking again never rewrites an answered visit
+-- W's visit (confirmed by A) passes unmarked; it was asked a minute ago (now() is fixed in this transaction).
+update public.dealer_leads set visit_date = public.dealer_visit_today() - 1, created_at = created_at - interval '1 minute'
+ where id = current_setting('vt.w_visit')::bigint;
+do $d$ begin
+  perform set_config('vt.w_created', (select created_at::text from public.dealer_leads where id = current_setting('vt.w_visit')::bigint), true);
+end $d$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d6000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select is((public.listing_dealer_card(9912) ->> 'can_request_visit')::boolean, true, 'W''s confirmed visit passed unmarked: W can ask again');
+select isnt((public.request_dealer_visit(9912, current_setting('vt.monday')::date, 'manana', 'Walter Sosa', '11 3333-4444', true,
+                   'Acepto que Ese Auto le pase mi nombre y mi teléfono a Visitas A para coordinar mi visita.') ->> 'lead_id'),
+            current_setting('vt.w_visit'), '... the new request is a new row, not the confirmed one');
+do $d$ begin
+  perform set_config('vt.w_visit2', (select (public.listing_dealer_card(9912) -> 'my_visit' ->> 'id')), true);
+end $d$;
+select is(array[public.listing_dealer_card(9912) -> 'my_visit' ->> 'visit_status', public.listing_dealer_card(9912) -> 'my_visit' ->> 'visit_slot'],
+          array['pedida', 'manana'], '... the card shows the most recent visit');
+reset role;
+select isnt(current_setting('vt.w_visit2'), current_setting('vt.w_visit'), '... and it is the new one');
+select is((select array[visit_status, created_at::text, (visit_confirmed_at is not null)::text]
+             from public.dealer_leads where id = current_setting('vt.w_visit')::bigint),
+          array['confirmada', current_setting('vt.w_created'), 'true'],
+          'the old visit keeps its status, its created_at and its confirmation');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d6000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
+select is(public.my_dealer_reach() -> 'visits', '{"requested": 3, "confirmed": 2, "attended": 1}'::jsonb,
+          'my_dealer_reach: one more asked, the 2 confirmed stay');
+reset role;
+select is(public.dealer_funnel(now() - interval '1 day', now() + interval '1 minute', current_setting('vt.dealer_a')::bigint)
+            -> 'visits_confirmed', '2'::jsonb, 'dealer_funnel: visits_confirmed stays 2');
+
+-- A cancelled visit the agency never answered is still re-used, as before.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d6000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select is((public.request_dealer_visit(9912, current_setting('vt.monday')::date, 'manana', 'Walter Sosa', '11 3333-4444', true,
+                   'Acepto que Ese Auto le pase mi nombre y mi teléfono a Visitas A para coordinar mi visita.') ->> 'created')::boolean,
+          false, 'while the new visit is asked, asking again returns it (created false)');
+select is(public.cancel_my_dealer_visit(current_setting('vt.w_visit2')::bigint) ->> 'visit_status', 'cancelada', 'W cancels the new one');
+select is((public.request_dealer_visit(9912, current_setting('vt.monday')::date, 'tarde', 'Walter Sosa', '11 3333-4444', true,
+                   'Acepto que Ese Auto le pase mi nombre y mi teléfono a Visitas A para coordinar mi visita.') ->> 'lead_id'),
+          current_setting('vt.w_visit2'), '... unanswered and cancelled: the next request re-uses it');
+reset role;
+-- Confirmed and then cancelled by the buyer: answered, so it stays as it was.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d6000000-0000-0000-0000-00000000000a", "role": "authenticated"}';
+select is(public.dealer_answer_visit(current_setting('vt.w_visit2')::bigint, 'confirmar') ->> 'visit_status', 'confirmada', 'A confirms it');
+set local request.jwt.claims = '{"sub": "d6000000-0000-0000-0000-000000000003", "role": "authenticated"}';
+select is(public.cancel_my_dealer_visit(current_setting('vt.w_visit2')::bigint) ->> 'visit_status', 'cancelada', 'W cancels it after the confirmation');
+select isnt((public.request_dealer_visit(9912, current_setting('vt.monday')::date, 'tarde', 'Walter Sosa', '11 3333-4444', true,
+                   'Acepto que Ese Auto le pase mi nombre y mi teléfono a Visitas A para coordinar mi visita.') ->> 'lead_id'),
+            current_setting('vt.w_visit2'), '... asking again makes a new row');
+reset role;
+select is((select (visit_confirmed_at is not null) from public.dealer_leads where id = current_setting('vt.w_visit2')::bigint), true,
+          '... the cancelled one keeps its confirmation');
+select is((select count(*)::integer from public.dealer_leads
+            where kind = 'visita' and buyer_user_id = 'd6000000-0000-0000-0000-000000000003' and listing_id = 9912),
+          3, 'W keeps the history: 3 visits to the car');
+select is((select count(*)::integer from public.dealer_leads where kind = 'visita' and visit_confirmed_at is not null
+              and dealer_id = current_setting('vt.dealer_a')::bigint),
+          3, '... and the 3 confirmations of A all count');
 
 -- ================================================================ 10. privileges
 select is(has_function_privilege('anon', 'public.request_dealer_visit(bigint,date,text,text,text,boolean,text,bigint,text[])', 'execute')

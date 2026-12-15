@@ -18,7 +18,7 @@ import {
   visitDayChip,
   type VisitHours,
   visitHoursText,
-  visitReusable,
+  visitLive,
   VISITS_COPY,
   type VisitSlot,
 } from "@/lib/dealer-visits";
@@ -56,7 +56,7 @@ export function DealerVisit({ listingId, dealerId, dealerName, phone, canRequest
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const active = visit && !visitReusable(visit, day0) ? visit : null;
+  const active = visit && visitLive(visit, day0) ? visit : null;
   const chosen = days.find((d) => d.date === date) ?? null;
 
   function answer(action: "accept" | "cancel") {

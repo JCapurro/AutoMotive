@@ -176,9 +176,11 @@ export function parseMyVisit(raw: unknown): MyVisit | null {
   };
 }
 
-/** Whether a new request takes this one's place (dealer_visit_reusable): cancelled, or its day passed unmarked. */
-export function visitReusable(v: Pick<MyVisit, "status" | "date" | "attended">, today: string): boolean {
-  return v.status === "cancelada" || (v.date < today && v.attended === null);
+/** Whether the visit is still going on (dealer_visit_live): asked, proposed or confirmed, not marked, and its
+ *  day (the proposed one while «propuesta») not past. Otherwise the buyer can ask for a new one. */
+export function visitLive(v: Pick<MyVisit, "status" | "date" | "proposedDate" | "attended">, today: string): boolean {
+  const day = v.status === "propuesta" ? (v.proposedDate ?? v.date) : v.date;
+  return (v.status === "pedida" || v.status === "propuesta" || v.status === "confirmada") && v.attended === null && day >= today;
 }
 
 /** «Vino» / «No vino» from the visit's day on, on a visit asked or confirmed. */

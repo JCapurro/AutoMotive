@@ -23,12 +23,22 @@
 --   visit_confirmed_at (the first time it was confirmed, for the metric), visit_answered_at (the
 --   agency's last answer) and buyer_notified_at (the buyer was emailed that answer, or no longer
 --   needs it). dealer_leads_visit_check keeps those columns on visits only, and always there.
--- * The unique (buyer_user_id, listing_id) becomes (buyer_user_id, listing_id, kind): one contact
---   request and one visit request per buyer and car. A cancelled visit, or one whose date passed
---   without being marked, is re-used by a new request (its created_at moves to now, so it counts
---   again in the month it was asked for and goes back to the top of the inbox).
+-- * The unique (buyer_user_id, listing_id) becomes two partial unique indexes: one contact request
+--   per buyer and car (kind = 'contacto'), and at most one visit 'pedida' per buyer and car. A buyer
+--   keeps the history of their visits to a car: at most one is live (dealer_visit_live(): pedida,
+--   propuesta or confirmada, not marked, its day — the proposed one while 'propuesta' — not past;
+--   request_dealer_visit() keeps it so under the buyer's advisory lock) and the card shows the most
+--   recent one. When the buyer asks again and the last visit is not live:
+--   - the agency never answered it (cancelled before an answer, or its day passed while 'pedida'):
+--     that row is re-used (the same request asked again; its created_at moves to now, so it counts
+--     in the month it was asked for and goes back to the top of the inbox);
+--   - the agency answered it (confirmed, proposed, or it was marked «Vino» / «No vino»): a new row.
+--     The old one keeps its created_at, visit_confirmed_at and attended, so visits_confirmed and
+--     visits_attended (dealer_funnel, my_dealer_reach, /admin) never lose it. Re-using it would have
+--     erased a confirmed visit from the metric and moved the request to another month.
 -- * Every reader of dealer_leads that assumed one row per (buyer, car), reviewed:
---   - listing_dealer_card(): my_lead is the contact request only; new my_visit (date, slot, status,
+--   - listing_dealer_card(): my_lead is the contact request only; new my_visit (the most recent visit:
+--     date, slot, status,
 --     proposal, address), can_request_visit, visit_hours, visit_hours_note and visit_today, all
 --     absent with the switch off. whatsapp shows with either request.
 --   - request_dealer_contact(): same body as AG-01, its «already asked» lookup now reads kind =
@@ -58,7 +68,7 @@
 --   buyer when the agency confirms or proposes, marked in buyer_notified_at.
 --
 -- Production notes: the new columns have constant defaults or none (metadata only); the check
--- constraints and the new unique scan dealer_leads (0 rows on 2026-11-27), each under a short
+-- constraints and the new unique indexes scan dealer_leads (0 rows on 2026-11-27), each under a short
 -- ACCESS EXCLUSIVE lock, lock_timeout 5s. Swapping the unique on dealer_leads takes that lock too:
 -- request_dealer_contact waits at most those seconds. No FK to `listings` and no column of
 -- `listings`: the worker does not need to be stopped. The worker reads the new lead columns as
@@ -68,22 +78,23 @@
 --
 -- Rollback (in this order):
 -- 1. `delete from public.dealer_leads where kind = 'visita'` (the visits go: the old unique cannot
---    hold a contact and a visit of the same buyer and car).
+--    hold a contact and a visit of the same buyer and car, nor two visits).
 -- 2. drop function public.request_dealer_visit(bigint, date, text, text, text, boolean, text, bigint, text[]),
 --    public.dealer_answer_visit(bigint, text, date, text), public.dealer_mark_visit(bigint, boolean),
 --    public.accept_my_dealer_visit(bigint), public.cancel_my_dealer_visit(bigint),
---    public.dealer_set_visit_hours(jsonb, text).
+--    public.dealer_set_visit_hours(jsonb, text), public.dealer_visit_json(public.dealer_leads).
 -- 3. Re-apply listing_dealer_card() and request_dealer_contact() of 20270209120000_dealer_services.sql,
 --    dealer_program() of the same file, and dealer_funnel() and my_dealer_reach() of
 --    20261230120000_dealer_funnel.sql.
--- 4. `alter table public.dealer_leads drop constraint dealer_leads_buyer_listing_kind_key, add
---    constraint dealer_leads_buyer_user_id_listing_id_key unique (buyer_user_id, listing_id)`;
+-- 4. `drop index public.dealer_leads_contact_once_idx, public.dealer_leads_visit_asked_once_idx`;
+--    `alter table public.dealer_leads add constraint dealer_leads_buyer_user_id_listing_id_key
+--    unique (buyer_user_id, listing_id)`;
 --    `drop index public.dealer_leads_buyer_unnotified_idx`; `alter table public.dealer_leads drop
 --    constraint dealer_leads_visit_check, drop column buyer_notified_at, drop column visit_answered_at,
 --    drop column visit_confirmed_at, drop column attended, drop column proposed_slot, drop column
 --    proposed_date, drop column visit_status, drop column visit_slot, drop column visit_date, drop
 --    column kind`; `alter table public.dealers drop column visit_hours, drop column visit_hours_note`.
--- 5. drop function public.dealer_visit_open(jsonb, date, text), public.dealer_visit_today(),
+-- 5. drop function public.dealer_visit_live(text, date, date, boolean), public.dealer_visit_open(jsonb, date, text), public.dealer_visit_today(),
 --    public.dealer_visit_hours_ok(jsonb), public.dealer_visit_slots();
 --    `update public.app_config set value = value - 'visits_enabled' where key = 'dealer_program'`.
 
@@ -173,7 +184,7 @@ alter table public.dealer_leads
               and visit_answered_at is null and buyer_notified_at is null
     end);
 comment on column public.dealer_leads.kind is
-  'AG-02: ''contacto'' (Quiero que me contacten) or ''visita'' (Quiero ir a verlo). One of each per buyer and car.';
+  'AG-02: ''contacto'' (Quiero que me contacten) or ''visita'' (Quiero ir a verlo). One contact per buyer and car; visits keep their history.';
 comment on column public.dealer_leads.visit_status is
   'AG-02: pedida (the buyer asked), confirmada (the agency confirmed, or the buyer took its proposal), propuesta '
   '(the agency proposed proposed_date/proposed_slot), cancelada (the buyer cancelled).';
@@ -183,10 +194,12 @@ comment on column public.dealer_leads.buyer_notified_at is
   'AG-02: the buyer got the email of the agency''s last answer (or no longer needs it: they took the proposal or '
   'cancelled). Cleared by every answer; set by the worker.';
 
--- One contact request and one visit request per buyer and car.
-alter table public.dealer_leads
-  drop constraint dealer_leads_buyer_user_id_listing_id_key,
-  add constraint dealer_leads_buyer_listing_kind_key unique (buyer_user_id, listing_id, kind);
+-- One contact request per buyer and car, as before; visits keep their history (at most one 'pedida').
+alter table public.dealer_leads drop constraint dealer_leads_buyer_user_id_listing_id_key;
+create unique index dealer_leads_contact_once_idx on public.dealer_leads (buyer_user_id, listing_id)
+  where kind = 'contacto';
+create unique index dealer_leads_visit_asked_once_idx on public.dealer_leads (buyer_user_id, listing_id)
+  where kind = 'visita' and visit_status = 'pedida';
 
 -- The worker's «tell the buyer» queue.
 create index dealer_leads_buyer_unnotified_idx on public.dealer_leads (id)
@@ -303,12 +316,15 @@ grant execute on function public.dealer_set_visit_hours(jsonb, text) to authenti
 -- 5. The listing page: the contact request, the visit request, the hours
 -- ---------------------------------------------------------------------------
 
--- Whether a visit row may take a new request: cancelled, or its day passed without a mark.
-create function public.dealer_visit_reusable(p_status text, p_date date, p_attended boolean) returns boolean
+-- Whether a visit is still going on: asked, proposed or confirmed, not marked, and its day (the
+-- proposed one while 'propuesta') not past. While it is, the buyer cannot ask for another.
+create function public.dealer_visit_live(p_status text, p_date date, p_proposed date, p_attended boolean)
+returns boolean
 language sql stable parallel safe set search_path = '' as $$
-  select p_status = 'cancelada' or (p_date < public.dealer_visit_today() and p_attended is null)
+  select p_status in ('pedida', 'propuesta', 'confirmada') and p_attended is null
+         and coalesce(case when p_status = 'propuesta' then p_proposed end, p_date) >= public.dealer_visit_today()
 $$;
-grant execute on function public.dealer_visit_reusable(text, date, boolean) to anon, authenticated, service_role;
+grant execute on function public.dealer_visit_live(text, date, date, boolean) to anon, authenticated, service_role;
 
 -- The body of 20270209120000 with my_lead = the contact request only, plus (switch on, badge,
 -- not a member) the visit request and the agency's hours. Without the switch, as AG-01.
@@ -333,7 +349,8 @@ language sql stable security definer set search_path = '' as $$
               from public.dealer_leads ld
              where ld.buyer_user_id = x.uid and ld.listing_id = x.id and ld.kind = 'contacto') as my_lead,
            (select ld from public.dealer_leads ld
-             where x.visits_on and ld.buyer_user_id = x.uid and ld.listing_id = x.id and ld.kind = 'visita') as v
+             where x.visits_on and ld.buyer_user_id = x.uid and ld.listing_id = x.id and ld.kind = 'visita'
+             order by ld.created_at desc, ld.id desc limit 1) as v
       from x
   ), z as (
     select y.*, d.visit_hours, d.visit_hours_note, d.address_text, d.locality_label, d.whatsapp as dealer_whatsapp
@@ -366,7 +383,8 @@ language sql stable security definer set search_path = '' as $$
                 'visit_today', public.dealer_visit_today(),
                 'can_request_visit', z.uid is not null and z.visit_hours <> '{}'::jsonb
                                      and ((z.v).id is null
-                                          or public.dealer_visit_reusable((z.v).visit_status, (z.v).visit_date, (z.v).attended)),
+                                          or not public.dealer_visit_live((z.v).visit_status, (z.v).visit_date,
+                                                                          (z.v).proposed_date, (z.v).attended)),
                 'my_visit', case when (z.v).id is not null then
                               jsonb_build_object('id', (z.v).id, 'created_at', (z.v).created_at,
                                                  'visit_status', (z.v).visit_status, 'visit_date', (z.v).visit_date,
@@ -582,15 +600,18 @@ begin
   -- The same lock as request_dealer_contact: both kinds share the 24 h cap.
   perform pg_advisory_xact_lock(hashtext('public.request_dealer_contact'), hashtext(v_uid::text));
 
+  -- The buyer's last visit to this car. Live: it comes back. Never answered by the agency: the same
+  -- request asked again, re-used. Answered (confirmed, proposed, marked): its history stays, a new row.
   select ld.* into v_lead from public.dealer_leads ld
-   where ld.buyer_user_id = v_uid and ld.listing_id = p_listing_id and ld.kind = 'visita';
+   where ld.buyer_user_id = v_uid and ld.listing_id = p_listing_id and ld.kind = 'visita'
+   order by ld.created_at desc, ld.id desc limit 1;
   if v_lead.id is not null then
-    if not public.dealer_visit_reusable(v_lead.visit_status, v_lead.visit_date, v_lead.attended) then
+    if public.dealer_visit_live(v_lead.visit_status, v_lead.visit_date, v_lead.proposed_date, v_lead.attended) then
       return jsonb_build_object('lead_id', v_lead.id, 'created', false, 'dealer_name', v_dealer.name,
                                 'whatsapp', v_dealer.whatsapp, 'vehicle', v_vehicle, 'created_at', v_lead.created_at,
                                 'visit', public.dealer_visit_json(v_lead));
     end if;
-    v_reuse := true;
+    v_reuse := v_lead.visit_answered_at is null and v_lead.visit_confirmed_at is null and v_lead.attended is null;
   end if;
 
   if (select count(*) from public.dealer_leads ld

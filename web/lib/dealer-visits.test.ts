@@ -7,7 +7,7 @@ import { DealerProgramConfigInput } from "@/lib/admin-config";
 import { FORBIDDEN_TERMS, forbiddenTermsIn } from "@/lib/copy";
 import {
   addDays, canAnswerVisit, canMarkVisit, isIsoDate, isoWeekday, myVisitText, openDays, parseMyVisit, parseVisitHours,
-  todayAr, visitConsentText, visitDayText, visitErrorText, visitHoursPayload, visitHoursText, visitReusable,
+  todayAr, visitConsentText, visitDayText, visitErrorText, visitHoursPayload, visitHoursText, visitLive,
   VISITS_COPY, visitsSentence, visitWhenText, VISIT_STATUS_AGENCY,
 } from "@/lib/dealer-visits";
 
@@ -84,11 +84,16 @@ describe("the visit", () => {
       .toEqual({ title: "TT Autos te propone ir el sábado 26/12 a la mañana.", detail: "Habías pedido el lunes 21/12 a la tarde." });
   });
 
-  it("can be asked again only when cancelled or past without a mark", () => {
-    expect(visitReusable({ status: "cancelada", date: "2026-12-21", attended: null }, TODAY)).toBe(true);
-    expect(visitReusable({ status: "pedida", date: "2026-12-14", attended: null }, TODAY)).toBe(true);
-    expect(visitReusable({ status: "confirmada", date: "2026-12-14", attended: true }, TODAY)).toBe(false);
-    expect(visitReusable({ status: "pedida", date: "2026-12-21", attended: null }, TODAY)).toBe(false);
+  it("is live while asked, proposed or confirmed, unmarked and not past", () => {
+    const v = { status: "pedida" as const, date: "2026-12-21", proposedDate: null, attended: null };
+    expect(visitLive(v, TODAY)).toBe(true);
+    expect(visitLive({ ...v, date: TODAY, status: "confirmada" }, TODAY)).toBe(true);
+    expect(visitLive({ ...v, status: "cancelada" }, TODAY)).toBe(false);
+    expect(visitLive({ ...v, date: "2026-12-14" }, TODAY)).toBe(false);
+    expect(visitLive({ ...v, date: "2026-12-14", status: "confirmada" }, TODAY)).toBe(false);
+    expect(visitLive({ ...v, date: TODAY, status: "confirmada", attended: true }, TODAY)).toBe(false);
+    expect(visitLive({ ...v, status: "propuesta", date: "2026-12-21", proposedDate: "2026-12-14" }, TODAY)).toBe(false);
+    expect(visitLive({ ...v, status: "propuesta", date: "2026-12-14", proposedDate: "2026-12-21" }, TODAY)).toBe(true);
   });
 
   it("lets the agency answer before the day and mark from the day on", () => {
