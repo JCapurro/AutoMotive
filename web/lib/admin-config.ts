@@ -182,7 +182,7 @@ export const TrialReserveConfigInput = z.object({
   notice_since: z.string().refine((v) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(v) && !Number.isNaN(Date.parse(v))).optional(),
 }).passthrough();
 /** Agencias: app_config.dealer_program, the panel and the sales channel (lib/dealer-program.ts, public.dealer_program(), worker intelligence/config.py). Same ranges as the three readers. */
-export const DEALER_PROGRAM_CONFIG_MESSAGE = "dealer_program necesita enabled y channel_enabled (true/false), manual_confirm_days (entero de 1 a 60) y demand_min_count (entero de 3 a 50); si están, alerts_enabled, photo_import_enabled y sellers_enabled (true/false), alerts_every_hours (entero de 6 a 168), photo_import_daily_limit (entero de 1 a 50) y seller_requests_per_day (entero de 1 a 50).";
+export const DEALER_PROGRAM_CONFIG_MESSAGE = "dealer_program necesita enabled y channel_enabled (true/false), manual_confirm_days (entero de 1 a 60) y demand_min_count (entero de 3 a 50); si están, alerts_enabled, photo_import_enabled y sellers_enabled (true/false), alerts_every_hours (entero de 6 a 168), photo_import_daily_limit (entero de 1 a 50) y seller_requests_per_day (entero de 1 a 50); si está, services_enabled (true/false).";
 export const DealerProgramConfigInput = z.object({
   enabled: z.boolean(),
   channel_enabled: z.boolean(),
@@ -196,6 +196,8 @@ export const DealerProgramConfigInput = z.object({
   // Fase 3 (20261231120000_dealer_phase3): optional, off / 5 without them.
   sellers_enabled: z.boolean().optional(),
   seller_requests_per_day: z.number().int().min(1).max(50).optional(),
+  // AG-01 (20270209120000_dealer_services): optional, off without it.
+  services_enabled: z.boolean().optional(),
 }).passthrough();
 
 /**
@@ -685,7 +687,7 @@ export function configFieldLabel(key: string, path: string): string {
     return ({ enabled: "Cálculo nocturno de demanda insatisfecha", max_results: "Resultados o menos para contar la búsqueda", min_age_hours: "Antigüedad mínima de la búsqueda (horas)", batch_size: "Búsquedas por tanda", pause_seconds: "Pausa entre tandas (segundos)", hour: "Hora del cálculo (hora argentina)" } as Record<string, string>)[path] ?? path;
   }
   if (key === "dealer_program") {
-    return ({ enabled: "Panel de agencias (/agencia)", channel_enabled: "Canal de venta: autos de agencia a compradores (Privacidad con OK de Juan)", manual_confirm_days: "Días para confirmar el stock cargado a mano", demand_min_count: "Mínimo de personas para mostrar un número de búsquedas", alerts_enabled: "Avisos por email a las agencias", alerts_every_hours: "Horas mínimas entre dos resúmenes de avisos", photo_import_enabled: "Lectura del stock con IA: planillas, fotos y PDF (cuesta por uso)", photo_import_daily_limit: "Lecturas con IA por agencia y día", sellers_enabled: "Vendedores: agencias piden contactar a quien vende su auto (antes: aviso al vendedor y textos con OK de Juan)", seller_requests_per_day: "Pedidos de contacto a vendedores por agencia y día" } as Record<string, string>)[path] ?? path;
+    return ({ enabled: "Panel de agencias (/agencia)", channel_enabled: "Canal de venta: autos de agencia a compradores (Privacidad con OK de Juan)", manual_confirm_days: "Días para confirmar el stock cargado a mano", demand_min_count: "Mínimo de personas para mostrar un número de búsquedas", alerts_enabled: "Avisos por email a las agencias", alerts_every_hours: "Horas mínimas entre dos resúmenes de avisos", photo_import_enabled: "Lectura del stock con IA: planillas, fotos y PDF (cuesta por uso)", photo_import_daily_limit: "Lecturas con IA por agencia y día", sellers_enabled: "Vendedores: agencias piden contactar a quien vende su auto (antes: aviso al vendedor y textos con OK de Juan)", seller_requests_per_day: "Pedidos de contacto a vendedores por agencia y día", services_enabled: "Servicios de la agencia en la ficha y en el pedido de contacto (AG-01)" } as Record<string, string>)[path] ?? path;
   }
   if (key === "trial_reserve") {
     return ({ enabled: "Reserva de la prueba para autos nuevos", backfill_max: "Máximo de resultados ya publicados", random_stock: "Ya publicados elegidos al azar", notice_since: "Prueba de 50 publicaciones: cartel y mail de prueba completa, para pruebas empezadas desde" } as Record<string, string>)[path] ?? path;

@@ -1,3 +1,5 @@
+import { type DealerService, dealerServices, serviceNote } from "@/lib/dealer-services";
+
 /**
  * «Quiero que me contacten» (spec §3.8, §6.4): the consent the buyer ticks,
  * the phone as the RPC stores it and the WhatsApp link shown after the lead
@@ -47,6 +49,7 @@ export function leadErrorText(message: string | null | undefined): string {
   if (code === "invalid_contact:phone") return "Revisá el teléfono.";
   if (code === "invalid_contact:name") return "Revisá tu nombre.";
   if (code === "invalid_contact:message") return "El mensaje es muy largo.";
+  if (code === "invalid_contact:interests") return "Elegí entre lo que ofrece la agencia.";
   if (code === "rate_limited") return "Ya pediste muchos contactos hoy. Probá mañana.";
   if (code === "dealer_program_off") return "Esto todavía no está disponible.";
   if (code === "not_signed_in") return "Entrá a tu cuenta para pedir contacto.";
@@ -73,6 +76,9 @@ export type DealerCard = {
   canRequest: boolean;
   myLead: { id: number; createdAt: string; status: string } | null;
   whatsapp: string | null;
+  /** AG-01: what the agency declares it offers; empty with the switch off or nothing declared. */
+  services: DealerService[];
+  servicesNote: string | null;
 };
 
 export function parseDealerCard(raw: unknown): DealerCard | null {
@@ -91,6 +97,8 @@ export function parseDealerCard(raw: unknown): DealerCard | null {
     canRequest: r.can_request === true,
     myLead: lead && typeof lead.id === "number" ? { id: lead.id, createdAt: str(lead.created_at) ?? "", status: str(lead.status) ?? "new" } : null,
     whatsapp: str(r.whatsapp),
+    services: dealerServices(r.services),
+    servicesNote: serviceNote(r.services_note),
   };
 }
 

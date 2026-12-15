@@ -99,6 +99,16 @@ SELLER_ONLY = {"private": "particulares", "dealer": "agencias"}
 SELLER_UNKNOWN = "vendedor sin dato"
 # Agencias: the label of a dealer's car in alerts, results and the listing page.
 DEALER_LABEL = "Promocionado"
+# AG-01: what the agency declares it offers (public.dealer_service_codes(), in
+# that order; twin of web/lib/dealer-services.ts SERVICE_LABEL). Never a rate or an amount.
+DEALER_SERVICES = {
+    "financiacion": "Financiación propia",
+    "toma_usado": "Toma tu usado",
+    "cuotas_sin_interes": "Cuotas sin interés con tarjeta",
+    "garantia": "Garantía",
+    "transferencia_incluida": "Transferencia incluida",
+}
+DEALER_SERVICES_LINE = "La agencia ofrece: {services}"
 UNKNOWN_BADGE = "❔ no informado"
 
 # ---------------------------------------------------------------------------

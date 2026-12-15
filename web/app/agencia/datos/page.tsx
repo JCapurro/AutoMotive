@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 
 import { DealerAlertsToggle } from "@/components/agencia/dealer-alerts-toggle";
 import { DealerProfileForm, type DealerFormValues } from "@/components/agencia/dealer-profile-form";
+import { DealerServicesForm } from "@/components/agencia/dealer-services-form";
 import { DealerSourceForm } from "@/components/agencia/dealer-source-form";
 import { webConfig } from "@/lib/config";
 import { myDealer } from "@/lib/dealer-server";
+import { dealerServices, serviceNote, SERVICES_COPY } from "@/lib/dealer-services";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Datos" };
@@ -30,6 +32,10 @@ export default async function DealerDataPage() {
     // The whole-profile read of each source (20270105120000): how many cars we saw there.
     supabase.from("dealer_sources").select("id, profile_read_at, profile_count").eq("dealer_id", dealer.id),
   ]);
+  // AG-01: read only with the switch on (before 20270209120000 the columns don't exist).
+  const { data: offered } = dealerProgram.servicesEnabled
+    ? await supabase.from("dealers").select("services, services_note").eq("id", dealer.id).maybeSingle()
+    : { data: null };
   const profileRead = new Map((reads ?? []).map((r) => [r.id, r]));
   const names = new Map((sources ?? []).map((s) => [s.id, s.name]));
   const digits = dealer.whatsapp ?? "";
@@ -50,6 +56,15 @@ export default async function DealerDataPage() {
         <h1 className="type-heading text-[1.9rem] leading-tight">Datos de la agencia</h1>
         <DealerProfileForm mode="update" initial={initial} />
       </section>
+      {dealerProgram.servicesEnabled ? (
+        <section className="space-y-3" id="servicios">
+          <div>
+            <h2 className="type-heading text-[21px] leading-tight">{SERVICES_COPY.sectionTitle}</h2>
+            <p className="text-sm text-muted-foreground">{SERVICES_COPY.sectionHint}</p>
+          </div>
+          <DealerServicesForm initial={dealerServices(offered?.services)} initialNote={serviceNote(offered?.services_note)} />
+        </section>
+      ) : null}
       {dealerProgram.alertsEnabled ? (
         <section className="space-y-3" id="avisos">
           <h2 className="type-heading text-[21px] leading-tight">Avisos de tu stock</h2>

@@ -137,7 +137,7 @@ export type Database = {
       }
       // Agencias (20261228120000_dealer_program): RLS lets a member read their dealer's rows; every write goes through the RPCs.
       dealers: {
-        Row: { id: number; name: string; contact_email: string | null; phone: string | null; whatsapp: string | null; address_text: string | null; locality_label: string; lat: number; lon: number; profile_links: Json; status: string; approved_at: string | null; approved_by: string | null; created_by: string | null; created_at: string; updated_at: string; alerts_email: boolean; alerts_checked_at: string | null }
+        Row: { id: number; name: string; contact_email: string | null; phone: string | null; whatsapp: string | null; address_text: string | null; locality_label: string; lat: number; lon: number; profile_links: Json; status: string; approved_at: string | null; approved_by: string | null; created_by: string | null; created_at: string; updated_at: string; alerts_email: boolean; alerts_checked_at: string | null; services: string[]; services_note: string | null }
         Insert: never
         Update: { status?: string; approved_at?: string | null; approved_by?: string | null }
         Relationships: []
@@ -196,7 +196,7 @@ export type Database = {
       }
       // authenticated reads every column but buyer_user_id, consent_text and notification_id (column grants).
       dealer_leads: {
-        Row: { id: number; dealer_id: number; item_id: number | null; listing_id: number | null; buyer_user_id: string; buyer_name: string; buyer_phone: string; message: string | null; consent_text: string; consent_at: string; notification_id: number | null; origin: string; status: string; status_changed_at: string | null; dealer_notified_at: string | null; created_at: string; updated_at: string; furthest_status: string }
+        Row: { id: number; dealer_id: number; item_id: number | null; listing_id: number | null; buyer_user_id: string; buyer_name: string; buyer_phone: string; message: string | null; consent_text: string; consent_at: string; notification_id: number | null; origin: string; status: string; status_changed_at: string | null; dealer_notified_at: string | null; created_at: string; updated_at: string; furthest_status: string; interests: string[] }
         Insert: never
         Update: never
         Relationships: [
@@ -1386,7 +1386,9 @@ isOneToOne: false
       my_dealer_reach: { Args: Record<string, never>; Returns: Json }
       dealer_funnel: { Args: { p_start: string; p_end: string; p_dealer?: number | null }; Returns: Json }
       admin_dealer_funnel: { Args: { p_start: string; p_end: string }; Returns: Json }
-      request_dealer_contact: { Args: { p_listing_id: number; p_name: string; p_phone: string; p_message: string | null; p_consent: boolean; p_consent_text: string; p_notification_id?: number | null }; Returns: Json }
+      request_dealer_contact: { Args: { p_listing_id: number; p_name: string; p_phone: string; p_message: string | null; p_consent: boolean; p_consent_text: string; p_notification_id?: number | null; p_interests?: string[] }; Returns: Json }
+      // AG-01 (20270209120000_dealer_services).
+      dealer_set_services: { Args: { p_services: string[]; p_note?: string | null }; Returns: Json }
       listing_dealer_card: { Args: { p_listing_id: number }; Returns: Json }
       dealer_badges: { Args: { p_listing_ids: number[] }; Returns: { listing_id: number; dealer_name: string; confirmed_at: string | null }[] }
       // Agencias, fase 3 (20261231120000_dealer_phase3). dealer_seller_requests has no client access: only these RPCs.

@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { CostEstimate } from "@/components/app/cost-estimate";
 import { DealerBadge } from "@/components/app/dealer-badge";
 import { DealerContact } from "@/components/app/dealer-contact";
+import { DealerServices } from "@/components/app/dealer-services";
 import { InMomentCard } from "@/components/app/in-moment-card";
 import { MarginEstimate, MarginTeaser } from "@/components/app/margin-estimate";
 import { ListingActions } from "@/components/app/listing-actions";
@@ -358,8 +359,9 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
             <ListingActions listingId={listingId} status={status} saved={interaction?.saved ?? false} outboundHref={isDirecto ? null : outboundHref} share={share} />
           </div>
 
-          {dealer?.badge && dealer.dealerName && !gone && (dealer.canRequest || dealer.myLead) ? (
-            <div className="mt-3 border-t pt-3">
+          {dealer?.badge && dealer.dealerName && !gone && (dealer.canRequest || dealer.myLead || dealer.services.length) ? (
+            <div className="mt-3 space-y-3 border-t pt-3">
+              <DealerServices dealerName={dealer.dealerName} services={dealer.services} note={dealer.servicesNote} />
               <DealerContact
                 listingId={listingId}
                 dealerId={dealer.dealerId}
@@ -370,6 +372,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
                 existing={dealer.myLead ? { createdAt: dealer.myLead.createdAt } : null}
                 whatsapp={dealer.whatsapp}
                 notificationId={fromAlert}
+                services={dealer.services}
               />
             </div>
           ) : null}

@@ -10,6 +10,7 @@ import { askSaleSource } from "@/components/agencia/sale-question";
 import { NativeSelect } from "@/components/ui/native-select";
 import { whatsappUrl } from "@/lib/dealer-contact";
 import { LEAD_ORIGIN, LEAD_STATUS } from "@/lib/dealer-insights";
+import { interestsText } from "@/lib/dealer-services";
 import { formatArPhone, normalizeArPhone } from "@/lib/phone";
 
 export type InboxLead = {
@@ -22,6 +23,8 @@ export type InboxLead = {
   date: string;
   origin: string;
   status: string;
+  /** AG-01: what the buyer ticked (codes of the closed list). */
+  interests?: string[];
 };
 
 /** The buyers who asked to be contacted, with their consent: name, phone, message. Only the agency's members read it (RLS). */
@@ -49,6 +52,7 @@ export function LeadInbox({ leads }: { leads: InboxLead[] }) {
             </div>
             <div className="min-w-0 text-sm">
               <p className="font-semibold">{l.vehicle}</p>
+              {interestsText(l.interests) ? <p data-testid="lead-interests" className="font-medium">{interestsText(l.interests)}</p> : null}
               {l.message ? <p className="whitespace-pre-line text-muted-foreground">{l.message}</p> : null}
               <p className="text-xs text-muted-foreground">{l.date} · desde {LEAD_ORIGIN[l.origin] ?? l.origin}</p>
             </div>

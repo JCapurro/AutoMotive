@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { requireUser } from "@/lib/auth";
 import { consentText, type LeadResult, leadErrorText, normalizePhone, parseDealerCard, parseLeadResult } from "@/lib/dealer-contact";
+import { DEALER_SERVICE_CODES, dealerServices } from "@/lib/dealer-services";
 import { track } from "@/lib/events";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,6 +15,8 @@ const ContactInput = z.object({
   message: z.string().trim().max(500, "El mensaje es muy largo.").optional().default(""),
   consent: z.literal(true, { error: "Marcá la casilla para que le pasemos tus datos." }),
   notificationId: z.number().int().positive().nullable().optional().default(null),
+  /** AG-01: codes of what the agency offers (the RPC checks them against the agency). */
+  interests: z.array(z.enum(DEALER_SERVICE_CODES)).max(DEALER_SERVICE_CODES.length).optional().default([]),
 });
 
 export type ContactResult = { lead?: LeadResult; error?: string };
@@ -46,6 +49,8 @@ export async function requestDealerContact(listingId: number, form: unknown): Pr
     p_consent: true,
     p_consent_text: consentText(dealerName),
     p_notification_id: v.notificationId,
+    // Only when there are some: a database before 20270209120000 knows no p_interests.
+    ...(v.interests.length ? { p_interests: dealerServices(v.interests) } : {}),
   });
   if (error) {
     // The code only (consent_required, rate_limited…), never the buyer's data.
@@ -58,6 +63,7 @@ export async function requestDealerContact(listingId: number, form: unknown): Pr
     // Ids only: never the name, phone or message (C2).
     await track(supabase, user.id, "dealer_contact_requested", {
       listing_id: listingId, dealer_id: parsedCard?.dealerId ?? undefined, origin: v.notificationId ? "alert" : "ficha",
+      interests: v.interests.length,
     });
   }
   revalidatePath(`/app/listings/${listingId}`);

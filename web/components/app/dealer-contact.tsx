@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { type DealerService, INTEREST_LABEL, SERVICES_COPY } from "@/lib/dealer-services";
 import { consentText, defaultMessage, leadDate, type LeadResult, whatsappText, whatsappUrl } from "@/lib/dealer-contact";
 import { analyticsEvent } from "@/lib/google-analytics";
 
@@ -24,6 +25,8 @@ type Props = {
   whatsapp: string | null;
   /** ?n=<id> from an alert link: the lead's origin. */
   notificationId: number | null;
+  /** AG-01: what the agency offers; the buyer can tick what they want to hear about. Empty: no question. */
+  services?: DealerService[];
 };
 
 /**
@@ -31,12 +34,13 @@ type Props = {
  * consent box; only after the lead exists, the agency's WhatsApp with a
  * message ready. Analytics get ids only, never the name, phone or message.
  */
-export function DealerContact({ listingId, dealerId, dealerName, vehicle, phone, canRequest, existing, whatsapp, notificationId }: Props) {
+export function DealerContact({ listingId, dealerId, dealerName, vehicle, phone, canRequest, existing, whatsapp, notificationId, services = [] }: Props) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [tel, setTel] = useState(phone ?? "");
   const [message, setMessage] = useState(defaultMessage(vehicle));
   const [consent, setConsent] = useState(false);
+  const [interests, setInterests] = useState<DealerService[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lead, setLead] = useState<LeadResult | null>(null);
   const [pending, start] = useTransition();
@@ -75,7 +79,7 @@ export function DealerContact({ listingId, dealerId, dealerName, vehicle, phone,
     setError(null);
     start(async () => {
       try {
-        const result = await requestDealerContact(listingId, { name, phone: tel, message, consent, notificationId });
+        const result = await requestDealerContact(listingId, { name, phone: tel, message, consent, notificationId, interests });
         if (result.error || !result.lead) {
           setError(result.error ?? "No pudimos guardar. Probá de nuevo.");
           return;
@@ -105,6 +109,23 @@ export function DealerContact({ listingId, dealerId, dealerName, vehicle, phone,
         <Label htmlFor="dealer-contact-message">Mensaje (opcional)</Label>
         <Textarea id="dealer-contact-message" maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} />
       </div>
+      {services.length ? (
+        <fieldset className="space-y-1.5" data-testid="dealer-contact-interests">
+          <legend className="text-sm font-medium">{SERVICES_COPY.interestsLegend}</legend>
+          {services.map((code) => (
+            <label key={code} className="flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-foreground"
+                data-testid={`dealer-contact-interest-${code}`}
+                checked={interests.includes(code)}
+                onChange={(e) => setInterests((now) => services.filter((c) => (c === code ? e.target.checked : now.includes(c))))}
+              />
+              {INTEREST_LABEL[code]}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" data-testid="dealer-contact-consent" className="mt-0.5 size-4 shrink-0 accent-foreground" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         <span>{consentText(dealerName)}</span>

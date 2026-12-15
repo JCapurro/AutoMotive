@@ -266,6 +266,16 @@ def dealer_line(listing: Mapping[str, Any]) -> str | None:
     return dealer_name_line(name)
 
 
+def dealer_services_line(listing: Mapping[str, Any]) -> str | None:
+    """AG-01: «La agencia ofrece: Financiación propia · Toma tu usado» when the
+    payload's dealer tag carries services (only with services_enabled, set by
+    intelligence/dealer.label); None otherwise."""
+    tag = listing.get("dealer") if isinstance(listing, Mapping) else None
+    raw = tag.get("services") if isinstance(tag, Mapping) else None
+    names = [copy.DEALER_SERVICES[c] for c in copy.DEALER_SERVICES if isinstance(raw, list) and c in raw]
+    return copy.DEALER_SERVICES_LINE.format(services=" · ".join(names)) if names else None
+
+
 def dealer_name_line(name: Any) -> str | None:
     """The same line from a bare dealer name (welcome_cars, missed_car)."""
     if not isinstance(name, str) or not name.strip():
@@ -348,6 +358,8 @@ def content(n: Notification, links: Links, now: datetime, *, owner: str | None =
         # After the km and the price of a match; last otherwise.
         at = len([x for x in (km(listing), price(listing)) if x]) if n.kind in ("new_match", "opportunity")             else len(c.lines)
         c.lines.insert(at, tag)
+        if services := dealer_services_line(listing):
+            c.lines.insert(at + 1, services)
     return c
 
 
@@ -360,6 +372,8 @@ def _digest(n: Notification, links: Links, now: datetime, owner: str | None = No
         if tag := dealer_line(it.get("listing") or {}):
             out.details.insert(0, tag)
             out.suffix += f" · {tag}"
+            if services := dealer_services_line(it.get("listing") or {}):
+                out.details.insert(1, services)
         return out
 
     def _digest_item(it: Mapping[str, Any]) -> DigestItem:
