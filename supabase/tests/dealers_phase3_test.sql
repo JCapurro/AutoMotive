@@ -45,7 +45,7 @@ update public.app_config set value = '{"enabled": true, "sellers_enabled": true,
 select is(public.dealer_sellers_config()->'seller_requests_per_day', '5'::jsonb, 'a string number -> 5');
 select is(public.dealer_program(),
           '{"enabled": true, "channel_enabled": false, "manual_confirm_days": 7, "demand_min_count": 3, "alerts_enabled": false,
-            "alerts_every_hours": 24, "photo_import_enabled": false, "photo_import_daily_limit": 5}'::jsonb,
+            "alerts_every_hours": 24, "photo_import_enabled": false, "photo_import_daily_limit": 5, "services_enabled": false}'::jsonb,
           'dealer_program() ignores the phase 3 keys (its twins do not change)');
 
 select is(has_function_privilege('authenticated', 'public.dealer_eligible_sellers(bigint)', 'execute')

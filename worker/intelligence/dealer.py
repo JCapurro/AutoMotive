@@ -88,7 +88,16 @@ def label(listing: Mapping[str, Any], program: Mapping[str, Any], *, now: dateti
         return None
     if hidden_reason(listing, program, now=now) is not None:
         return None
-    return {"label": copy.DEALER_LABEL, "name": name.strip()}
+    tag: dict[str, Any] = {"label": copy.DEALER_LABEL, "name": name.strip()}
+    if program.get("services_enabled") is True and (services := known_services(listing.get("dealer_services"))):
+        tag["services"] = services
+    return tag
+
+
+def known_services(raw: Any) -> list[str]:
+    """AG-01: the codes of copy.DEALER_SERVICES in raw (dealers.services), once each, in the list's order."""
+    seen = set(raw) if isinstance(raw, (list, tuple)) else set()
+    return [code for code in copy.DEALER_SERVICES if code in seen]
 
 
 def private_only(filters: Mapping[str, Any]) -> bool:

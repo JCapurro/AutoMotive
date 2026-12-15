@@ -24,6 +24,7 @@ export default async function LeadsPage() {
     date: dateTime(l.created_at),
     origin: l.origin,
     status: l.status,
+    interests: l.interests ?? [],
   }));
   return (
     <div className="space-y-5">

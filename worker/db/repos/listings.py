@@ -508,7 +508,9 @@ async def rows_for_scoring(cx: AsyncConnection, ids: Iterable[int]) -> dict[int,
         "SELECT l.*, vc.timing_belt, vc.model AS catalog_model"
         + (", coalesce(dup.pairs, '[]'::jsonb) AS risk_duplicates" if dup else ", '[]'::jsonb AS risk_duplicates")
         + (", dd.name AS dealer_name, dd.approved_at IS NOT NULL AS dealer_approved, "
-           "  coalesce(dd.status = 'active', false) AS dealer_active" if dealers else "")
+           "  coalesce(dd.status = 'active', false) AS dealer_active, "
+           # AG-01: through to_jsonb, so the read works before and after 20270209120000.
+           "  to_jsonb(dd) -> 'services' AS dealer_services" if dealers else "")
         + " FROM listings l "
         "  LEFT JOIN vehicle_catalog vc ON lower(vc.make) = lower(l.make) "
         "        AND lower(vc.model) = lower(l.model) AND vc.trim IS NULL "

@@ -203,18 +203,23 @@ export type DealerLead = {
   status: string;
   status_changed_at: string | null;
   created_at: string;
+  /** AG-01: absent before migration 20270209120000. */
+  interests?: string[];
   listings: { make: string | null; model: string | null; trim: string | null; year: number | null; title: string | null } | null;
 };
 
 /** My agency's inbox (RLS: members only), newest first. Never buyer_user_id. */
 export async function dealerLeads(dealerId: number): Promise<DealerLead[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const read = (columns: string) => supabase
     .from("dealer_leads")
-    .select("id, item_id, listing_id, buyer_name, buyer_phone, message, consent_at, origin, status, status_changed_at, created_at, listings(make, model, trim, year, title)")
+    .select(`id, item_id, listing_id, buyer_name, buyer_phone, message, consent_at, origin, status, status_changed_at, created_at${columns}, listings(make, model, trim, year, title)`)
     .eq("dealer_id", dealerId)
     .order("created_at", { ascending: false })
     .limit(300);
+  let { data, error } = await read(", interests");
+  // 42703: a database before 20270209120000 (no interests yet): the inbox as before.
+  if (error?.code === "42703") ({ data, error } = await read(""));
   if (error) {
     console.error("dealer_leads:", error.code);
     return [];

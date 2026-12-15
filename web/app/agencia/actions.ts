@@ -7,6 +7,7 @@ import { cityById } from "@/lib/argentina-locations";
 import { requireUser } from "@/lib/auth";
 import { loadCatalog } from "@/lib/catalog";
 import { dealerErrorText } from "@/lib/dealer-program";
+import { DEALER_SERVICE_CODES, dealerServices, SERVICE_NOTE_MAX } from "@/lib/dealer-services";
 import {
   type ColumnMap,
   guessColumns,
@@ -415,6 +416,25 @@ export async function setDealerAlerts(on: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("dealer_set_alerts", { p_on: on });
   if (error) return fail(error.message, "dealer_set_alerts");
+  done();
+  return { ok: true };
+}
+
+const ServicesInput = z.object({
+  services: z.array(z.enum(DEALER_SERVICE_CODES)).max(DEALER_SERVICE_CODES.length),
+  note: z.string().trim().max(SERVICE_NOTE_MAX).optional().default(""),
+});
+
+/** AG-01: what the agency offers, shown on its cars (dealer_set_services checks the switch and the values). */
+export async function setDealerServices(form: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = ServicesInput.safeParse(form);
+  if (!parsed.success) return { error: dealerErrorText(parsed.error.issues[0]?.path[0] === "note" ? "invalid_dealer:services_note" : "invalid_dealer:services") };
+  const note = parsed.data.note;
+  if (note && note.length < 2) return { error: dealerErrorText("invalid_dealer:services_note") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dealer_set_services", { p_services: dealerServices(parsed.data.services), p_note: note || null });
+  if (error) return fail(error.message, "dealer_set_services");
   done();
   return { ok: true };
 }
