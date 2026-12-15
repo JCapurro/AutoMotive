@@ -5,9 +5,11 @@ import { DealerAlertsToggle } from "@/components/agencia/dealer-alerts-toggle";
 import { DealerProfileForm, type DealerFormValues } from "@/components/agencia/dealer-profile-form";
 import { DealerServicesForm } from "@/components/agencia/dealer-services-form";
 import { DealerSourceForm } from "@/components/agencia/dealer-source-form";
+import { VisitHoursForm } from "@/components/agencia/visit-hours-form";
 import { webConfig } from "@/lib/config";
 import { myDealer } from "@/lib/dealer-server";
 import { dealerServices, serviceNote, SERVICES_COPY } from "@/lib/dealer-services";
+import { parseVisitHours, visitHoursNote, VISITS_COPY } from "@/lib/dealer-visits";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Datos" };
@@ -36,6 +38,10 @@ export default async function DealerDataPage() {
   const { data: offered } = dealerProgram.servicesEnabled
     ? await supabase.from("dealers").select("services, services_note").eq("id", dealer.id).maybeSingle()
     : { data: null };
+  // AG-02: likewise with the visits (before 20270210120000 the columns don't exist).
+  const { data: visiting } = dealerProgram.visitsEnabled
+    ? await supabase.from("dealers").select("visit_hours, visit_hours_note").eq("id", dealer.id).maybeSingle()
+    : { data: null };
   const profileRead = new Map((reads ?? []).map((r) => [r.id, r]));
   const names = new Map((sources ?? []).map((s) => [s.id, s.name]));
   const digits = dealer.whatsapp ?? "";
@@ -63,6 +69,15 @@ export default async function DealerDataPage() {
             <p className="text-sm text-muted-foreground">{SERVICES_COPY.sectionHint}</p>
           </div>
           <DealerServicesForm initial={dealerServices(offered?.services)} initialNote={serviceNote(offered?.services_note)} />
+        </section>
+      ) : null}
+      {dealerProgram.visitsEnabled ? (
+        <section className="space-y-3" id="visitas">
+          <div>
+            <h2 className="type-heading text-[21px] leading-tight">{VISITS_COPY.sectionTitle}</h2>
+            <p className="text-sm text-muted-foreground">{VISITS_COPY.sectionHint}</p>
+          </div>
+          <VisitHoursForm initial={parseVisitHours(visiting?.visit_hours)} initialNote={visitHoursNote(visiting?.visit_hours_note)} />
         </section>
       ) : null}
       {dealerProgram.alertsEnabled ? (

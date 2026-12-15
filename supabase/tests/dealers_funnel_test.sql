@@ -234,7 +234,8 @@ select is((select d - 'dealer_id' - 'name' - 'approved' - 'status' from fa),
           '{"stock": 4, "visible": 2, "loaded": 4, "matched_cars": 2, "matched_searches": 3,
             "alerts": 3, "alerted_cars": 2, "people": 3,
             "leads": 3, "contacted": 2, "reserved": 1, "sold": 1, "lost": 1, "still_new": 1,
-            "sales_via_ese_auto": 1, "sales_elsewhere": 1}'::jsonb,
+            "sales_via_ese_auto": 1, "sales_elsewhere": 1,
+            "visits_requested": 0, "visits_confirmed": 0, "visits_attended": 0}'::jsonb,
           'dealer A over 30 days: stock, visible, matches, alerts, people, leads by step and declared sales');
 select is((select array[d ->> 'name', d ->> 'approved', d ->> 'status'] from fa), array['Funnel A', 'true', 'active'],
           '... with its name, approval and status');

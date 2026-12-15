@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { webConfig } from "@/lib/config";
 import { reachSentence, salesSentence } from "@/lib/dealer-funnel";
 import { dealerReach } from "@/lib/dealer-funnel-server";
+import { visitsSentence } from "@/lib/dealer-visits";
 import { channelOn } from "@/lib/dealer-program";
 import { myDealer } from "@/lib/dealer-server";
 import { number } from "@/lib/format";
@@ -19,6 +20,7 @@ export default async function DealerHome() {
   // The value of the channel: this month's reach (people rounded to «pocas» in SQL) and the sales to answer.
   const reach = channel && dealer.approved ? await dealerReach() : null;
   const sales = reach ? salesSentence(reach.sales_via_ese_auto) : null;
+  const visits = reach && dealerProgram.visitsEnabled ? visitsSentence(reach.visits) : null;
 
   return (
     <div className="space-y-6">
@@ -28,6 +30,7 @@ export default async function DealerHome() {
         <p data-testid="dealer-reach" className="border-l-4 border-foreground pl-4 text-[17px] leading-snug">
           <b className="font-semibold">{reachSentence(reach)}</b>
           {sales ? <span className="block text-[15px] text-muted-foreground">{sales}</span> : null}
+          {visits ? <span data-testid="dealer-visits" className="block text-[15px] text-muted-foreground">{visits}</span> : null}
         </p>
       ) : null}
       {reach ? <PendingSales sales={reach.pending_sales} /> : null}

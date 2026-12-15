@@ -7,6 +7,7 @@ import { CostEstimate } from "@/components/app/cost-estimate";
 import { DealerBadge } from "@/components/app/dealer-badge";
 import { DealerContact } from "@/components/app/dealer-contact";
 import { DealerServices } from "@/components/app/dealer-services";
+import { DealerVisit } from "@/components/app/dealer-visit";
 import { InMomentCard } from "@/components/app/in-moment-card";
 import { MarginEstimate, MarginTeaser } from "@/components/app/margin-estimate";
 import { ListingActions } from "@/components/app/listing-actions";
@@ -359,7 +360,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
             <ListingActions listingId={listingId} status={status} saved={interaction?.saved ?? false} outboundHref={isDirecto ? null : outboundHref} share={share} />
           </div>
 
-          {dealer?.badge && dealer.dealerName && !gone && (dealer.canRequest || dealer.myLead || dealer.services.length) ? (
+          {dealer?.badge && dealer.dealerName && !gone && (dealer.canRequest || dealer.myLead || dealer.services.length || dealer.canRequestVisit || dealer.myVisit) ? (
             <div className="mt-3 space-y-3 border-t pt-3">
               <DealerServices dealerName={dealer.dealerName} services={dealer.services} note={dealer.servicesNote} />
               <DealerContact
@@ -373,6 +374,18 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
                 whatsapp={dealer.whatsapp}
                 notificationId={fromAlert}
                 services={dealer.services}
+              />
+              <DealerVisit
+                listingId={listingId}
+                dealerId={dealer.dealerId}
+                dealerName={dealer.dealerName}
+                phone={dealerPhone ? formatArPhone(dealerPhone) : null}
+                canRequest={dealer.canRequestVisit}
+                existing={dealer.myVisit}
+                hours={dealer.visitHours}
+                hoursNote={dealer.visitHoursNote}
+                today={dealer.visitToday}
+                notificationId={fromAlert}
               />
             </div>
           ) : null}

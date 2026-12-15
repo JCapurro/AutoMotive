@@ -28,6 +28,10 @@ export const funnelCountsSchema = z.object({
   still_new: count,
   sales_via_ese_auto: count,
   sales_elsewhere: count,
+  // AG-02 (20270210120000_dealer_visits): absent before it.
+  visits_requested: count.optional(),
+  visits_confirmed: count.optional(),
+  visits_attended: count.optional(),
 });
 export type FunnelCounts = z.infer<typeof funnelCountsSchema>;
 
@@ -84,6 +88,13 @@ export function funnelSteps(c: FunnelCounts): FunnelStep[] {
     { key: "contacted", label: "Contactadas", value: c.contacted, rate: stepRate(c.contacted, c.leads), of: "de las consultas", hint: "La agencia las marcó contactadas o más." },
     { key: "reserved", label: "Reservaron", value: c.reserved, rate: stepRate(c.reserved, c.contacted), of: "de las contactadas", hint: "Reservaron o compraron." },
     { key: "sold", label: "Compraron", value: c.sold, rate: stepRate(c.sold, c.reserved), of: "de las que reservaron o compraron", hint: "La agencia marcó «Compró»." },
+    ...(c.visits_requested !== undefined
+      ? [
+          { key: "visits", label: "Pidieron ir a ver el auto", value: c.visits_requested, rate: stepRate(c.visits_requested, c.leads), of: "de las consultas", hint: "«Quiero ir a verlo». Cada visita también cuenta como consulta." },
+          { key: "visits_confirmed", label: "Visitas confirmadas", value: c.visits_confirmed ?? 0, rate: stepRate(c.visits_confirmed ?? 0, c.visits_requested), of: "de las pedidas", hint: "La agencia confirmó o el comprador aceptó su propuesta." },
+          { key: "visits_attended", label: "Fueron a verlo", value: c.visits_attended ?? 0, rate: stepRate(c.visits_attended ?? 0, c.visits_confirmed ?? 0), of: "de las confirmadas", hint: "La agencia marcó «Vino»." },
+        ]
+      : []),
     { key: "sales", label: "Ventas por Ese Auto", value: c.sales_via_ese_auto, rate: stepRate(c.sales_via_ese_auto, declared), of: "de las ventas declaradas", hint: `Lo dijo la agencia al marcar la venta. ${c.sales_elsewhere} por otro lado.` },
   ];
 }
@@ -98,6 +109,8 @@ export const reachSchema = z.object({
   people: peopleSchema,
   leads: count,
   sales_via_ese_auto: count,
+  /** AG-02: absent before 20270210120000. */
+  visits: z.object({ requested: count, confirmed: count, attended: count }).optional(),
   pending_sales: z.array(z.object({
     item_id: z.number().int().nullable(),
     lead_id: z.number().int().nullable(),

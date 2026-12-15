@@ -27,7 +27,10 @@ Every DEALER_TICK_SECONDS (main.py), each step in its own try, never raising:
    go through scheduler.process_batch, as a new listing of a crawl would:
    same matching, score, daily cap and thresholds (C1).
 7. New leads → an email to the dealer (channel on only), without the
-   buyer's data (notifications/dealer_leads.py).
+   buyer's data (notifications/dealer_leads.py); with visits (AG-02), how many
+   and for which day.
+7b. AG-02 (channel and visits_enabled on): the agency confirmed a visit or
+   proposed another time → an email to the buyer (notifications/dealer_visits.py).
 8. Fase 1, alerts to the agency (dealer_program.alerts_enabled, channel or
    not): for each dealer that wants them and was not checked in
    alerts_every_hours, dealer_alert_scan() → intelligence/dealer_alerts.decide
@@ -59,6 +62,7 @@ from intelligence.dealer import DEALER_SOURCE
 from normalization.seller import seller_key
 from notifications import dealer_alerts as alerts_mail
 from notifications.dealer_leads import notify_new_leads
+from notifications.dealer_visits import notify_visit_answers
 from notifications.links import Links
 from notifications.service import Notifier
 from pipeline import ingest as ingest_mod
@@ -88,6 +92,7 @@ class DealerTick:
     matched: int = 0
     profile_cars: int = 0
     lead_notices: int = 0
+    visit_notices: int = 0
     alerts_added: int = 0
     alert_emails: int = 0
 
@@ -371,6 +376,9 @@ async def run_dealers(notifier: Notifier, links: Links, *, now: datetime | None 
         await _step("match", "all", match_visible(notifier, tick, events))
         tick.lead_notices = await _step("leads", "all",
                                         notify_new_leads(notifier.channels.get("email"), links)) or 0
+        if program["visits_enabled"]:
+            tick.visit_notices = await _step("visits", "all",
+                                             notify_visit_answers(notifier.channels.get("email"), links)) or 0
     if phase1 and program["alerts_enabled"]:
         await _step("alerts", "all", send_alerts(notifier.channels.get("email"), links, program, tick, now=now))
     if any(vars(tick).values()):

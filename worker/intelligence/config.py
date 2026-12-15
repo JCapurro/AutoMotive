@@ -334,8 +334,11 @@ DEFAULT_DEALER_PROGRAM = {"enabled": False, "channel_enabled": False, "manual_co
                           "demand_min_count": 3, "alerts_enabled": False, "alerts_every_hours": 24,
                           "photo_import_enabled": False, "photo_import_daily_limit": 5,
                           # AG-01 (20270209120000_dealer_services): the agency's services on its cars.
-                          "services_enabled": False}
-_DEALER_SWITCHES = ("enabled", "channel_enabled", "alerts_enabled", "photo_import_enabled", "services_enabled")
+                          "services_enabled": False,
+                          # AG-02 (20270210120000_dealer_visits): «Quiero ir a verlo», with the channel on.
+                          "visits_enabled": False}
+_DEALER_SWITCHES = ("enabled", "channel_enabled", "alerts_enabled", "photo_import_enabled", "services_enabled",
+                    "visits_enabled")
 _DEALER_BOUNDS = {"manual_confirm_days": (1, 60), "demand_min_count": (3, 50), "alerts_every_hours": (6, 168),
                   "photo_import_daily_limit": (1, 50)}
 

@@ -16,7 +16,7 @@ select is((select value -> 'alerts_enabled' from public.app_config where key = '
           'app_config.dealer_program gets alerts_enabled false');
 select is((select value -> 'photo_import_enabled' from public.app_config where key = 'dealer_program'), 'false'::jsonb,
           'app_config.dealer_program gets photo_import_enabled false');
-select is(public.dealer_program() - array['enabled', 'channel_enabled', 'manual_confirm_days', 'demand_min_count', 'services_enabled'],
+select is(public.dealer_program() - array['enabled', 'channel_enabled', 'manual_confirm_days', 'demand_min_count', 'services_enabled', 'visits_enabled'],
           '{"alerts_enabled": false, "alerts_every_hours": 24, "photo_import_enabled": false, "photo_import_daily_limit": 5}'::jsonb,
           'dealer_program(): the phase 1 defaults');
 
@@ -27,11 +27,11 @@ update public.app_config set value = '{"alerts_every_hours": 169, "photo_import_
 select is(public.dealer_program() -> 'alerts_every_hours', '24'::jsonb, 'alerts_every_hours 169 -> 24');
 select is(public.dealer_program() -> 'photo_import_daily_limit', '5'::jsonb, 'photo_import_daily_limit 51 -> 5');
 update public.app_config set value = '{"alerts_every_hours": 6, "photo_import_daily_limit": 50, "alerts_enabled": true, "photo_import_enabled": true}' where key = 'dealer_program';
-select is(public.dealer_program() - array['enabled', 'channel_enabled', 'manual_confirm_days', 'demand_min_count', 'services_enabled'],
+select is(public.dealer_program() - array['enabled', 'channel_enabled', 'manual_confirm_days', 'demand_min_count', 'services_enabled', 'visits_enabled'],
           '{"alerts_enabled": true, "alerts_every_hours": 6, "photo_import_enabled": true, "photo_import_daily_limit": 50}'::jsonb,
           'the edges stay');
 update public.app_config set value = '{"alerts_enabled": "true", "photo_import_enabled": 1, "alerts_every_hours": 12.5}' where key = 'dealer_program';
-select is(public.dealer_program() - array['enabled', 'channel_enabled', 'manual_confirm_days', 'demand_min_count', 'services_enabled'],
+select is(public.dealer_program() - array['enabled', 'channel_enabled', 'manual_confirm_days', 'demand_min_count', 'services_enabled', 'visits_enabled'],
           '{"alerts_enabled": false, "alerts_every_hours": 24, "photo_import_enabled": false, "photo_import_daily_limit": 5}'::jsonb,
           'switches that are not booleans and fractions -> defaults');
 

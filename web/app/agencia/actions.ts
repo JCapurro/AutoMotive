@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { loadCatalog } from "@/lib/catalog";
 import { dealerErrorText } from "@/lib/dealer-program";
 import { DEALER_SERVICE_CODES, dealerServices, SERVICE_NOTE_MAX } from "@/lib/dealer-services";
+import { isIsoDate, VISIT_NOTE_MAX, VISIT_SLOTS, visitErrorText, visitHoursPayload } from "@/lib/dealer-visits";
 import {
   type ColumnMap,
   guessColumns,
@@ -435,6 +436,65 @@ export async function setDealerServices(form: unknown): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("dealer_set_services", { p_services: dealerServices(parsed.data.services), p_note: note || null });
   if (error) return fail(error.message, "dealer_set_services");
+  done();
+  return { ok: true };
+}
+
+const VisitHoursInput = z.object({
+  hours: z.record(z.string().regex(/^[1-7]$/), z.array(z.enum(VISIT_SLOTS)).max(VISIT_SLOTS.length)),
+  note: z.string().trim().max(VISIT_NOTE_MAX).optional().default(""),
+});
+
+/** An RPC error of the visits, in words (dealer_answer_visit, dealer_mark_visit, dealer_set_visit_hours). */
+function visitFail(message: string | undefined, where: string): ActionResult {
+  const text = visitErrorText(String(message ?? "").trim());
+  if (!text) return fail(message, where);
+  console.error(`agencia ${where}:`, String(message ?? "").slice(0, 80));
+  return { error: text };
+}
+
+/** AG-02: the days and slots the agency takes visits, plus its hours in its own words. */
+export async function setDealerVisitHours(form: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = VisitHoursInput.safeParse(form);
+  if (!parsed.success) return { error: dealerErrorText(parsed.error.issues[0]?.path[0] === "note" ? "invalid_dealer:visit_hours_note" : "invalid_dealer:visit_hours") };
+  const note = parsed.data.note;
+  if (note && note.length < 2) return { error: dealerErrorText("invalid_dealer:visit_hours_note") };
+  const hours = visitHoursPayload(Object.fromEntries(Object.entries(parsed.data.hours).map(([d, s]) => [Number(d), s])));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dealer_set_visit_hours", { p_hours: hours, p_note: note || null });
+  if (error) return visitFail(error.message, "dealer_set_visit_hours");
+  done();
+  return { ok: true };
+}
+
+const AnswerInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("confirmar") }),
+  z.object({ action: z.literal("proponer"), date: z.string().refine(isIsoDate), slot: z.enum(VISIT_SLOTS) }),
+]);
+
+/** AG-02: «Confirmar» the buyer's day or «Proponer otro horario». The buyer gets an email (worker). */
+export async function answerVisit(leadId: number, form: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = AnswerInput.safeParse(form);
+  if (!Number.isInteger(leadId) || !parsed.success) return { error: visitErrorText("invalid_visit:date") ?? dealerErrorText(null) };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dealer_answer_visit", v.action === "confirmar"
+    ? { p_lead_id: leadId, p_action: "confirmar" }
+    : { p_lead_id: leadId, p_action: "proponer", p_date: v.date, p_slot: v.slot });
+  if (error) return visitFail(error.message, "dealer_answer_visit");
+  done();
+  return { ok: true };
+}
+
+/** AG-02: «Vino» / «No vino», from the visit's day on. */
+export async function markVisit(leadId: number, attended: boolean): Promise<ActionResult> {
+  await requireUser();
+  if (!Number.isInteger(leadId) || typeof attended !== "boolean") return { error: dealerErrorText(null) };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dealer_mark_visit", { p_lead_id: leadId, p_attended: attended });
+  if (error) return visitFail(error.message, "dealer_mark_visit");
   done();
   return { ok: true };
 }
