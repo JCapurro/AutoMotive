@@ -205,6 +205,14 @@ export type DealerLead = {
   created_at: string;
   /** AG-01: absent before migration 20270209120000. */
   interests?: string[];
+  /** AG-02: absent before migration 20270210120000 (every lead is a contact then). */
+  kind?: string;
+  visit_date?: string | null;
+  visit_slot?: string | null;
+  visit_status?: string | null;
+  proposed_date?: string | null;
+  proposed_slot?: string | null;
+  attended?: boolean | null;
   listings: { make: string | null; model: string | null; trim: string | null; year: number | null; title: string | null } | null;
 };
 
@@ -217,8 +225,9 @@ export async function dealerLeads(dealerId: number): Promise<DealerLead[]> {
     .eq("dealer_id", dealerId)
     .order("created_at", { ascending: false })
     .limit(300);
-  let { data, error } = await read(", interests");
-  // 42703: a database before 20270209120000 (no interests yet): the inbox as before.
+  let { data, error } = await read(", interests, kind, visit_date, visit_slot, visit_status, proposed_date, proposed_slot, attended");
+  // 42703: a database before 20270210120000 (no visits) or before 20270209120000 (no interests): as before.
+  if (error?.code === "42703") ({ data, error } = await read(", interests"));
   if (error?.code === "42703") ({ data, error } = await read(""));
   if (error) {
     console.error("dealer_leads:", error.code);

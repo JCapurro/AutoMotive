@@ -5,6 +5,7 @@ import { type InboxLead, LeadInbox } from "@/components/agencia/lead-inbox";
 import { webConfig } from "@/lib/config";
 import { channelOn } from "@/lib/dealer-program";
 import { dealerLeads, myDealer } from "@/lib/dealer-server";
+import { todayAr } from "@/lib/dealer-visits";
 import { dateTime, vehicle } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Consultas" };
@@ -25,17 +26,24 @@ export default async function LeadsPage() {
     origin: l.origin,
     status: l.status,
     interests: l.interests ?? [],
+    visit: l.kind === "visita" && l.visit_date && l.visit_slot && l.visit_status
+      ? { date: l.visit_date, slot: l.visit_slot, status: l.visit_status, proposedDate: l.proposed_date ?? null, proposedSlot: l.proposed_slot ?? null, attended: l.attended ?? null }
+      : null,
   }));
   return (
     <div className="space-y-5">
       <div>
         <h1 className="type-heading text-[1.9rem] leading-tight">Consultas</h1>
-        <p className="text-sm text-muted-foreground">Personas que tocaron «Quiero que me contacten» en uno de tus autos y aceptaron pasarte sus datos.</p>
+        <p className="text-sm text-muted-foreground">
+          {dealerProgram.visitsEnabled
+            ? "Personas que tocaron «Quiero que me contacten» o «Quiero ir a verlo» en uno de tus autos y aceptaron pasarte sus datos."
+            : "Personas que tocaron «Quiero que me contacten» en uno de tus autos y aceptaron pasarte sus datos."}
+        </p>
       </div>
       {!channelOn(dealerProgram) ? (
         <p role="status" data-testid="channel-off" className="rounded-lg bg-muted p-4 text-[15px]">El canal de venta todavía no está activo.</p>
       ) : null}
-      <LeadInbox leads={rows} />
+      <LeadInbox leads={rows} today={todayAr()} />
     </div>
   );
 }

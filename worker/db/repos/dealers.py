@@ -505,7 +505,10 @@ async def unnotified_leads(limit: int) -> list[dict[str, Any]]:
             "       coalesce(d.contact_email, (SELECT p.email FROM dealer_members m JOIN profiles p ON p.id = m.user_id "
             "                                   WHERE m.dealer_id = d.id AND p.email IS NOT NULL "
             "                                   ORDER BY m.created_at LIMIT 1)) AS email, "
-            "       l.make, l.model, l.trim, l.year, l.title "
+            "       l.make, l.model, l.trim, l.year, l.title, "
+            # AG-02: through to_jsonb, so the read works before and after 20270210120000.
+            "       coalesce(to_jsonb(k) ->> 'kind', 'contacto') AS kind, "
+            "       (to_jsonb(k) ->> 'visit_date')::date AS visit_date, to_jsonb(k) ->> 'visit_slot' AS visit_slot "
             "  FROM dealer_leads k JOIN dealers d ON d.id = k.dealer_id "
             "  LEFT JOIN listings l ON l.id = k.listing_id "
             " WHERE k.dealer_notified_at IS NULL) x "
@@ -518,6 +521,52 @@ async def mark_lead_notified(ids: Iterable[int]) -> None:
         return
     async with connection() as cx:
         await cx.execute("UPDATE dealer_leads SET dealer_notified_at = now() WHERE id = ANY(%s)", (ids,))
+
+
+# ---------------------------------------------------------------------------
+# AG-02: the agency's answer to a visit → the buyer
+# ---------------------------------------------------------------------------
+
+_visits: bool | None = None
+
+
+async def visits_ready() -> bool:
+    """Whether migration 20270210120000 (visits) is applied: a worker can run before it."""
+    global _visits
+    if _visits is None:
+        async with connection() as cx:
+            row = await (await cx.execute(
+                "SELECT to_regprocedure('public.request_dealer_visit(bigint, date, text, text, text, boolean, text, "
+                "bigint, text[])') IS NOT NULL AS ok")).fetchone()
+            _visits = bool(row["ok"])
+    return _visits
+
+
+async def visits_to_tell_buyers(limit: int) -> list[dict[str, Any]]:
+    """Visits the agency confirmed or answered with a proposal since the buyer was last told, still
+    ahead (Argentina), with the buyer's account email, the agency's name and place, and the car.
+    Buyers without an email are left out (they read the answer on the listing page)."""
+    async with connection() as cx:
+        return await (await cx.execute(
+            "SELECT k.id AS lead_id, k.listing_id, k.dealer_id, k.visit_status, k.visit_date, k.visit_slot, "
+            "       k.proposed_date, k.proposed_slot, p.email, d.name AS dealer_name, d.address_text, d.locality_label, "
+            "       l.make, l.model, l.trim, l.year, l.title "
+            "  FROM dealer_leads k JOIN dealers d ON d.id = k.dealer_id "
+            "  JOIN profiles p ON p.id = k.buyer_user_id "
+            "  LEFT JOIN listings l ON l.id = k.listing_id "
+            " WHERE k.visit_answered_at IS NOT NULL AND k.buyer_notified_at IS NULL "
+            "   AND k.kind = 'visita' AND k.visit_status IN ('confirmada', 'propuesta') "
+            "   AND coalesce(k.proposed_date, k.visit_date) >= (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date "
+            "   AND p.email IS NOT NULL "
+            " ORDER BY k.id LIMIT %s", (limit,))).fetchall()
+
+
+async def mark_visit_buyer_notified(ids: Iterable[int]) -> None:
+    ids = list(ids)
+    if not ids:
+        return
+    async with connection() as cx:
+        await cx.execute("UPDATE dealer_leads SET buyer_notified_at = now() WHERE id = ANY(%s)", (ids,))
 
 
 # ---------------------------------------------------------------------------

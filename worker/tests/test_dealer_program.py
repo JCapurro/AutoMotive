@@ -28,7 +28,7 @@ class DealerProgramTests(unittest.TestCase):
                                                   "manual_confirm_days": 7, "demand_min_count": 3,
                                                   "alerts_enabled": False, "alerts_every_hours": 24,
                                                   "photo_import_enabled": False, "photo_import_daily_limit": 5,
-                                                  "services_enabled": False})
+                                                  "services_enabled": False, "visits_enabled": False})
         for raw in (None, {}, [], "x", 3):
             with self.subTest(raw=raw):
                 self.assertEqual(dealer_program(raw), {**DEFAULT_DEALER_PROGRAM, "channel": False})
@@ -165,7 +165,8 @@ class RunDealersTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(job, "sync_manual", fake("sync_manual")), \
                 patch.object(job.repo, "touch_directo", fake("touch", 0)), \
                 patch.object(job, "match_visible", fake("match")), \
-                patch.object(job, "notify_new_leads", fake("leads", 1)):
+                patch.object(job, "notify_new_leads", fake("leads", 1)), \
+                patch.object(job, "notify_visit_answers", fake("visits", 1)):
             tick = await job.run_dealers(notifier, None)
         return tick, {k for k, v in calls.items() if v.await_count}
 
@@ -187,6 +188,13 @@ class RunDealersTests(unittest.IsolatedAsyncioTestCase):
         tick, ran = await self.run_with(raw={"enabled": True, "channel_enabled": True})
         self.assertEqual(ran, {"sweep", "sync_linked", "sync_manual", "touch", "match", "leads"})
         self.assertEqual(tick.lead_notices, 1)
+
+    async def test_visits_tell_buyers_only_with_their_switch(self):
+        tick, ran = await self.run_with(raw={"enabled": True, "channel_enabled": True, "visits_enabled": True})
+        self.assertIn("visits", ran)
+        self.assertEqual(tick.visit_notices, 1)
+        _, ran = await self.run_with(raw={"enabled": True, "visits_enabled": True})
+        self.assertNotIn("visits", ran)                           # no channel, no visits
 
 
 class ListingForTests(unittest.TestCase):
