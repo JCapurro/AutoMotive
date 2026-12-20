@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { LISTING_ROWS, ListingCard } from "@/components/app/listing-card";
 import { PhonePrompt } from "@/components/app/phone-form";
+import { PreparationViewedReport } from "@/components/app/preparation-viewed-report";
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { FreeResultLimit } from "@/components/app/free-result-limit";
 import { LowResultsNotice } from "@/components/app/low-results-notice";
@@ -29,6 +30,7 @@ import { accessDate, freeResultQuota, includesImmediateAlerts, type PlanLimits, 
 import { describeVehicle } from "@/lib/search";
 import { collectionPending } from "@/lib/search-collection";
 import { loadSearchCollection } from "@/lib/search-collection-server";
+import { preparationCount } from "@/lib/search-preparation";
 import { storedSellerTypes } from "@/lib/search-form";
 import { loadOtherVersionMatchIds } from "@/lib/other-version";
 import { effectiveSort, type Sort, sortsFor } from "@/lib/sorts";
@@ -161,6 +163,9 @@ export default async function SearchResultsPage({ params, searchParams }: PagePr
   const reach = limit.cap != null ? Math.min(PAGE_SIZE * page, limit.cap) : PAGE_SIZE * page;
   const more = rows.length > reach && reach === PAGE_SIZE * page;
   const shown = rows.slice(0, reach);
+  // A first preparation says how many published listings already pass the filters, so the wait
+  // isn't an empty page (the form's count; null without one). Not on a re-preparation: its list is there.
+  const matching = pending && !profile.bootstrapped_at ? await preparationCount(supabase, profile) : null;
   // Trim blando: the cards of another version than the search names carry a short tag.
   const otherVersion = await loadOtherVersionMatchIds(supabase, shown.map((card) => card.match_id));
   // Aviso de zona's switch (app_config.zone_notice): off, the page neither counts nor shows it.
@@ -232,8 +237,10 @@ export default async function SearchResultsPage({ params, searchParams }: PagePr
 
       {quota && fullQuota && checkoutConfig ? <FreeResultLimit profileId={profileId} limit={quota.limit} opportunities={count.opportunities_count ?? 0} offer={checkoutConfig.proOffer} pro={checkoutConfig.planLimits.pro} automatic={checkoutConfig.automaticPayments} pilot={checkoutConfig.commercialPilot} /> : null}
 
+      {pending ? <PreparationViewedReport profileId={profileId} matching={matching} shown={shown.length} /> : null}
       {pending ? (
         <SearchPreparation
+          matching={matching}
           email={user.email}
           trialEnds={access?.state === "trial" && access.expires_at ? accessDate(access.expires_at) : null}
           trialFull={quota?.reached ? quota.limit : null}

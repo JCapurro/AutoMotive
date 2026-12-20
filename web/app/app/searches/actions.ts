@@ -30,6 +30,7 @@ import {
   toFilters,
 } from "@/lib/search-form";
 import { loadSearchCollection } from "@/lib/search-collection-server";
+import { cleanPreparationViewed } from "@/lib/search-preparation";
 import { type RelaxSuggestion, applyRelax, bestSuggestions, relaxVariants } from "@/lib/search-relax";
 import type { Filter } from "@/lib/result-filters";
 import type { Sort } from "@/lib/sorts";
@@ -469,6 +470,29 @@ export async function previewSearch(raw: SearchInput): Promise<Preview | null> {
   });
   if (error || !data) return null;
   return data as unknown as Preview;
+}
+
+/**
+ * search_preparation_viewed: a search's page was open while it was being
+ * prepared (components/app/preparation-viewed-report.tsx). Only to the events
+ * table, never to Pixel or GA. Never throws: an event must not break the page.
+ */
+export async function trackPreparationViewed(profileId: number, matching: number | null, shown: number): Promise<void> {
+  const clean = cleanPreparationViewed(profileId, matching, shown);
+  if (!clean) return;
+  try {
+    const user = await requireUser();
+    const supabase = await createClient();
+    const { data: own } = await supabase.from("search_profiles").select("id").eq("id", clean.profileId).eq("user_id", user.id).maybeSingle();
+    if (!own) return;
+    await track(supabase, user.id, "search_preparation_viewed", {
+      search_profile_id: clean.profileId,
+      ...(clean.matching != null ? { matching: clean.matching } : {}),
+      shown: clean.shown,
+    });
+  } catch (error) {
+    console.error("search preparation event not recorded:", error);
+  }
 }
 
 export async function setSearchEnabled(id: number, enabled: boolean): Promise<SaveResult> {

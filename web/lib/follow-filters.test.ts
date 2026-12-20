@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   results: [] as { listing_id: number }[],
 }));
 vi.mock("server-only", () => ({}));
+// It imports the searches' server actions, which are server-only (its own test: lib/search-preparation.test.ts).
+vi.mock("@/components/app/preparation-viewed-report", () => ({ PreparationViewedReport: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "account" }) }));
 vi.mock("@/lib/config", () => ({ webConfig: async () => ({ proOffer: {}, automaticPayments: false, commercialPilot: false, planLimits: { pro: { dealerMargin: true } }, zoneNotice: { enabled: true } }) }));
 vi.mock("@/lib/search-collection-server", () => ({ loadSearchCollection: async () => [] }));

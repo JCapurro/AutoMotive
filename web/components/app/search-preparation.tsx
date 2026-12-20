@@ -2,6 +2,7 @@ import { BellRing, Check, Loader2 } from "lucide-react";
 
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { Button } from "@/components/ui/button";
+import { thousands } from "@/lib/format";
 
 export function SearchLoadingButton() {
   return (
@@ -18,8 +19,10 @@ export function SearchLoadingButton() {
  * pass as the whole value and nobody feels they must watch the page.
  * `email`: where its alerts go. `trialEnds`: the free trial's end, already formatted.
  */
-export function SearchPreparation({ email = null, trialEnds = null, trialFull = null, immediate = true }: {
+export function SearchPreparation({ email = null, trialEnds = null, trialFull = null, immediate = true, matching = null }: {
   email?: string | null; trialEnds?: string | null;
+  /** Published listings that already pass the search's filters (lib/search-preparation.ts); null: no number to say. */
+  matching?: number | null;
   /** The plan includes immediate alerts (lib/pro.ts includesImmediateAlerts); without them, only the daily digest. */
   immediate?: boolean;
   /** The trial's quota, once used up: no new listing is announced (docs/PRUEBA_HONESTA.md). */
@@ -35,8 +38,20 @@ export function SearchPreparation({ email = null, trialEnds = null, trialFull = 
             <li className="flex gap-3">
               <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span>
-                <strong className="font-semibold">Ahora:</strong> revisamos lo publicado en los últimos 30 días. Lleva{" "}
-                <strong className="font-semibold">al menos 2 minutos</strong> y esta página se actualiza sola.
+                <strong className="font-semibold">Ahora:</strong>{" "}
+                {matching != null ? (
+                  <span data-testid="preparation-matching">
+                    ya encontramos{" "}
+                    <strong className="font-semibold">{matching === 1 ? "1 publicación que coincide" : `${thousands(matching)} publicaciones que coinciden`}</strong>{" "}
+                    con lo que pediste. {matching === 1 ? "La estamos revisando" : "Las estamos revisando una por una"}: {matching === 1 ? "suele aparecer" : "las primeras suelen aparecer"} acá en{" "}
+                    <strong className="font-semibold">uno o dos minutos</strong> y esta página se actualiza sola.
+                  </span>
+                ) : (
+                  <>
+                    revisamos lo publicado en los últimos 30 días. Lleva{" "}
+                    <strong className="font-semibold">al menos 2 minutos</strong> y esta página se actualiza sola.
+                  </>
+                )}
               </span>
             </li>
             <li className="flex gap-3">

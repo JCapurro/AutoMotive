@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ profile: {} as Record<string, unknown>, results: [] as Record<string, unknown>[],
+  preview: null as unknown, previewArgs: [] as unknown[],
   collectionState: "done" as "done" | "loading" | "waiting" | "failed" | "unknown" }));
 // PAR-01: the cards' total cost line has its own tests (lib/cost-estimate.test.ts).
 // An async server component (it reads the profile): these pages render synchronously here.
@@ -30,6 +31,11 @@ vi.mock("@/components/app/sort-select", () => ({ SortSelect: () => null }));
 vi.mock("@/components/app/pro-cta", () => ({ ProBanner: () => null, VisibleResultsReport: () => null }));
 // Valor justo §6.3: it imports the searches' server actions, which are server-only.
 vi.mock("@/components/app/results-viewed-report", () => ({ ResultsViewedReport: () => null }));
+// search_preparation_viewed: the reporter imports server actions; here, what the page hands it.
+vi.mock("@/components/app/preparation-viewed-report", () => ({
+  PreparationViewedReport: ({ profileId, matching, shown }: { profileId: number; matching: number | null; shown: number }) =>
+    createElement("span", { "data-preparation-viewed": `${profileId}:${matching}:${shown}` }),
+}));
 // The expiry panel starts a payment: server actions; its own test is lib/expired-missed.test.ts.
 vi.mock("@/components/app/expired-missed", () => ({ ExpiredMissed: () => null }));
 vi.mock("@/components/app/listing-card", () => ({
@@ -50,7 +56,8 @@ vi.mock("@/lib/supabase/server", () => ({
       };
       return builder;
     },
-    rpc: async (name: string) => ({ data: name === "search_results" ? state.results
+    rpc: async (name: string, args?: unknown) => ({ data: name === "search_results" ? state.results
+      : name === "preview_search" ? (state.previewArgs.push(args), state.preview)
       : name === "search_result_counts" ? [{ all_count: state.results.length }]
       : name === "dashboard_summary" ? [{ profile_id: 1, name: "Mi Fiesta", filters: {}, enabled: state.profile.enabled,
           pending: !state.profile.bootstrapped_at || Boolean(state.profile.rematch_requested_at), new_this_week: 0, opportunities_this_week: 0 }]
@@ -61,6 +68,7 @@ vi.mock("@/lib/supabase/server", () => ({
 import SearchResultsPage from "@/app/app/searches/[id]/page";
 import Dashboard from "@/app/app/page";
 import { SearchPreparation } from "@/components/app/search-preparation";
+import { cleanPreparationViewed } from "@/lib/search-preparation";
 
 const now = Date.parse("2026-10-06T15:00:00Z");
 beforeEach(() => {
@@ -68,6 +76,8 @@ beforeEach(() => {
     created_at: new Date(now - 30_000).toISOString(), bootstrapped_at: null, rematch_requested_at: null };
   state.results = [];
   state.collectionState = "done";
+  state.preview = null;
+  state.previewArgs = [];
 });
 
 async function resultsHtml() {
@@ -120,6 +130,39 @@ describe("first search preparation", () => {
     expect(html).not.toContain("No hay publicaciones");
     expect(html).not.toContain('data-testid="result-filters"');
     expect(html).not.toContain("Buscando…");
+  });
+  it("says how many published listings already match while the first pass runs, and reports the wait", async () => {
+    state.profile = { ...state.profile, filters: { make: "Ford", model: "Fiesta" }, origin_lat: -34.6, origin_lon: -58.4 };
+    state.preview = { count: 1234, sample: [] };
+    const html = await resultsHtml();
+    expect(html).toContain('data-testid="preparation-matching"');
+    expect(html).toContain("1.234 publicaciones que coinciden");
+    expect(html).toContain("uno o dos minutos");
+    expect(html).not.toContain("al menos 2 minutos");
+    expect(html).toContain('data-preparation-viewed="1:1234:0"');
+    expect(state.previewArgs).toEqual([{ p_filters: { make: "Ford", model: "Fiesta" }, p_origin_lat: -34.6, p_origin_lon: -58.4, p_radius_km: 30 }]);
+  });
+  it("keeps the text without a number when the count fails or finds nothing, and still reports the wait", async () => {
+    for (const preview of [null, { count: 0 }, { count: "x" }]) {
+      state.preview = preview;
+      const html = await resultsHtml();
+      expect(html).not.toContain('data-testid="preparation-matching"');
+      expect(html).toContain("al menos 2 minutos");
+      expect(html).toContain('data-preparation-viewed="1:null:0"');
+    }
+  });
+  it("asks for no count when edited filters are being recalculated, or once the search is ready", async () => {
+    state.preview = { count: 9 };
+    state.profile.bootstrapped_at = new Date(now - 86_400_000).toISOString();
+    state.profile.rematch_requested_at = new Date(now - 20_000).toISOString();
+    state.results = [{ listing_id: 1 }];
+    const again = await resultsHtml();
+    expect(again).toContain('data-preparation-viewed="1:null:1"');
+    expect(again).not.toContain('data-testid="preparation-matching"');
+    state.profile.rematch_requested_at = null;
+    const ready = await resultsHtml();
+    expect(ready).not.toContain("data-preparation-viewed");
+    expect(state.previewArgs).toEqual([]);
   });
   it("shows a true empty result only after processing finishes", async () => {
     state.profile.bootstrapped_at = new Date(now).toISOString();
@@ -194,4 +237,21 @@ it("renders an accessible loading state with brief guidance and no timer", () =>
   expect(html).toContain("al menos 2 minutos");
   expect(html).not.toContain("Tiempo transcurrido");
   expect(html).not.toContain("Acá van a aparecer");
+});
+
+it("says one matching listing in the singular", () => {
+  const html = renderToStaticMarkup(SearchPreparation({ matching: 1 }));
+  expect(html).toContain("1 publicación que coincide");
+  expect(html).toContain("La estamos revisando");
+  expect(html).not.toContain("publicaciones");
+});
+
+describe("search_preparation_viewed's check", () => {
+  it("takes a search id, a count or none, and the cards shown; nothing else", () => {
+    expect(cleanPreparationViewed(7, 120, 0)).toEqual({ profileId: 7, matching: 120, shown: 0 });
+    expect(cleanPreparationViewed(7, null, 3)).toEqual({ profileId: 7, matching: null, shown: 3 });
+    for (const bad of [[0, 1, 0], [1.5, 1, 0], ["7", 1, 0], [7, -1, 0], [7, 1.5, 0], [7, 100_001, 0], [7, undefined, 0], [7, 1, -1], [7, 1, "0"]]) {
+      expect(cleanPreparationViewed(bad[0], bad[1], bad[2])).toBeNull();
+    }
+  });
 });

@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({ used: 50, count: 50, plan: "free" as PlanLimit
 // PAR-01: the cards' total cost line has its own tests (lib/cost-estimate.test.ts).
 vi.mock("@/lib/cost-estimate-data", () => ({ costLinesFor: async () => new Map() }));
 vi.mock("@/lib/margin-data", () => ({ marginAccess: async () => null, marginLinesFor: async () => new Map(), marginTeasersFor: async () => new Set() }));
+// It imports the searches' server actions, which are server-only (its own test: lib/search-preparation.test.ts).
+vi.mock("@/components/app/preparation-viewed-report", () => ({ PreparationViewedReport: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "account" }) }));
 vi.mock("@/lib/config", () => ({ webConfig: async () => ({ proOffer: {}, automaticPayments: true, commercialPilot: true, planLimits: { pro: { dealerMargin: true } }, zoneNotice: { enabled: true } }) }));
 vi.mock("@/lib/search-collection-server", () => ({ loadSearchCollection: async () => [] }));
