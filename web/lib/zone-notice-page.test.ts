@@ -21,6 +21,8 @@ vi.mock("@/lib/margin-data", () => ({ marginAccess: async () => null, marginLine
 vi.mock("@/lib/search-collection-server", () => ({
   loadSearchCollection: async () => [{ id: "mercadolibre", name: "MercadoLibre", enabled: true, collectionState: "done", firstRead: state.firstRead }],
 }));
+// It imports the searches' server actions, which are server-only (its own test: lib/search-preparation.test.ts).
+vi.mock("@/components/app/preparation-viewed-report", () => ({ PreparationViewedReport: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "user", email: "persona@example.com" }) }));
 vi.mock("@/lib/config", () => ({ webConfig: async () => ({ zoneNotice: state.zoneSwitch }) }));
 vi.mock("@/components/app/auto-refresh", () => ({ AutoRefresh: ({ every }: { every?: number }) => createElement("i", { "data-refresh": every }) }));
