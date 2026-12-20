@@ -14,7 +14,7 @@ import { sourcesCopy } from "@/lib/home-sources";
 import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { currentUser } from "@/lib/auth";
 import { money } from "@/lib/format";
-import { webConfig } from "@/lib/config";
+import { publicFounderOffer, webConfig } from "@/lib/config";
 import { siteUrl } from "@/lib/env";
 import { jsonLdScript } from "@/lib/guides";
 import { landingFeed } from "@/lib/landing-feed";
@@ -75,7 +75,7 @@ const HERO_SHORT_LINE = "Varios portales juntos, precios comparados.";
 const WRAP = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-10";
 
 export default async function Landing({ searchParams }: PageProps<"/">) {
-  const [user, params, cfg, store] = await Promise.all([currentUser(), searchParams, webConfig(), cookies()]);
+  const [user, params, cfg, store, founder] = await Promise.all([currentUser(), searchParams, webConfig(), cookies(), publicFounderOffer()]);
   // The hero test (lib/landing-hero.ts): b is the hero built by tapping, a the one of today.
   const bucket = store.get(HERO_COOKIE)?.value;
   // In development, /?hero=b shows the new hero without touching the switch.
@@ -178,7 +178,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <h2 className="type-heading text-[1.75rem] leading-tight text-balance md:text-4xl">Un plan para tu forma de buscar</h2>
             <p className="mt-3 max-w-3xl text-base text-pretty text-muted-foreground">Probá gratis por 3 días y elegí cuántas búsquedas querés seguir.</p>
             <div className="mt-8">
-              <PublicPlans cfg={cfg} signedIn={Boolean(user)} compact />
+              <PublicPlans cfg={cfg} signedIn={Boolean(user)} compact founder={founder} />
             </div>
           </div>
         </section>

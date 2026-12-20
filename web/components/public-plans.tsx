@@ -3,10 +3,11 @@ import { Check } from "lucide-react";
 
 import { PLAN_CARD, PlanFeatures } from "@/components/plan-card-parts";
 import { PassCard, PlanCarousel, type PassVariant } from "@/components/public-plans-client";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { WebConfig } from "@/lib/config";
+import type { PublicFounder, WebConfig } from "@/lib/config";
 import { trialNoticeMode } from "@/lib/trial-reserve";
-import { alertsText, CUSTOM_PLAN, inWords, type PassOffer, modelLessText, OFFER_DAYS, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, PLAN_NAMES, planFeatures, planPrice, resultsText, searchesText } from "@/lib/pro";
+import { alertsText, CUSTOM_PLAN, founderOfferTerms, inWords, type PassOffer, modelLessText, OFFER_DAYS, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, PLAN_NAMES, planFeatures, planPrice, resultsText, searchesText } from "@/lib/pro";
 import { cn } from "@/lib/utils";
 
 type PricingConfig = Pick<WebConfig, "proOffer" | "planLimits" | "automaticPayments" | "commercialPilot"> & Partial<Pick<WebConfig, "trialReserve">>;
@@ -16,6 +17,10 @@ type PublicPlan = {
   price: string;
   /** Paid plans: the price's currency, shown small next to it. */
   currency?: string;
+  /** A sticker next to the name (the founder price). */
+  badge?: string;
+  /** The regular price, struck through next to a founder price. */
+  was?: string;
   period: string;
   pitch: string;
   features: string[];
@@ -30,14 +35,15 @@ type PublicPlan = {
  * current offer and every limit comes from app_config.plan_limits, as the
  * backend applies it. `pass` picks the duration Particular opens on: 30 days
  * unless a link asks for another (/planes?plan=pass_7, the «Pase 7» ad).
+ * `founder`: Pro's founder price for agencies, shown on the
+ * Pro card at that price, its button going to /fundador/<code>.
  * `compact` (the landing): the cards and what a search is, then a link to
  * /planes for Custom and the fine print.
  */
-export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false }: { cfg: PricingConfig; signedIn: boolean; pass?: PassOffer; compact?: boolean }) {
+export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, founder = null }: { cfg: PricingConfig; signedIn: boolean; pass?: PassOffer; compact?: boolean; founder?: PublicFounder | null }) {
   // The trial needs only an email: signed out, it starts at the landing's form.
   const start = signedIn ? "/app/searches/new" : "/#crear-busqueda";
   const destination = (plan: string) => signedIn ? `/app/pro?plan=${plan}` : `/login?next=${encodeURIComponent(`/app/pro?plan=${plan}`)}`;
-  const verb = cfg.automaticPayments ? "Contratar" : cfg.commercialPilot ? "Solicitar" : "Lista de espera:";
   const trial = cfg.planLimits.free;
   const passCaps = cfg.planLimits.pass;
   const proCaps = cfg.planLimits[OFFER_TIER.pro_monthly];
@@ -63,22 +69,24 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false }
       : "Para probar una semana con todo.",
     terms: plan === "pass_30" ? "Sin renovación automática. Si todavía no lo encontraste, extendés 30 días con un clic."
       : "Sin renovación automática. Si te sirve, seguís con 30 días cuando quieras.",
-    cta: `${verb} ${OFFER_DAYS[plan]} días`,
+    cta: `Suscribirme ${OFFER_DAYS[plan]} días`,
     href: destination(plan),
   }));
   const proPlan: PublicPlan = {
     id: "pro_monthly",
     name: PLAN_COPY.pro_monthly.name,
-    price: planPrice(cfg.proOffer.pro_monthly.amount),
+    price: planPrice(founder ? founder.amount : cfg.proOffer.pro_monthly.amount),
+    badge: founder ? "Precio founder" : undefined,
+    was: founder ? planPrice(founder.regular ?? cfg.proOffer.pro_monthly.amount) : undefined,
     currency: "ARS",
-    period: PLAN_COPY.pro_monthly.period,
+    period: founder ? `${PLAN_COPY.pro_monthly.period} · precio promocional` : PLAN_COPY.pro_monthly.period,
     pitch: PLAN_COPY.pro_monthly.pitch,
     features: planFeatures(proCaps),
-    terms: cfg.automaticPayments ? "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado."
+    terms: `${founder ? `${founderOfferTerms(founder)} Quedan ${founder.left} de ${founder.slots} lugares. ` : ""}${cfg.automaticPayments ? "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado."
       : cfg.commercialPilot ? "Durante el piloto: períodos de 30 días con renovación manual. Si pagás con una suscripción de Mercado Pago, la cancelás ahí."
-        : "Durante el piloto: períodos de 30 días con renovación manual.",
-    cta: `${verb} ${PLAN_COPY.pro_monthly.name}`,
-    href: destination("pro_monthly"),
+        : "Durante el piloto: períodos de 30 días con renovación manual."}`,
+    cta: `Suscribirme ${PLAN_COPY.pro_monthly.name}`,
+    href: founder ? founder.href : destination("pro_monthly"),
   };
 
   return (
@@ -140,9 +148,16 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false }
 function PlanCard({ plan }: { plan: PublicPlan }) {
   return (
     <article aria-label={plan.name} className={cn(PLAN_CARD, plan.id === "trial" && "bg-muted/40")}>
-      <h3 className="text-lg font-bold">{plan.name}</h3>
+      {plan.badge ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-bold">{plan.name}</h3>
+          {/* Badge merges with the default cn, which reads text-meta as a colour (app/globals.css). */}
+          <Badge className="text-(length:--text-meta)">{plan.badge}</Badge>
+        </div>
+      ) : <h3 className="text-lg font-bold">{plan.name}</h3>}
       <div aria-hidden />
       <p className="mt-4 text-3xl font-bold"><span data-plan-price>{plan.price}</span>
+        {plan.was ? <span className="ml-2 text-ui font-medium text-muted-foreground line-through">{plan.was}</span> : null}
         {plan.currency ? <span className="ml-1.5 text-ui font-medium text-muted-foreground">{plan.currency}</span> : null}</p>
       <p className="mt-1 text-ui text-muted-foreground">{plan.period}</p>
       <p className="mt-4 text-base text-pretty text-muted-foreground">{plan.pitch}</p>
