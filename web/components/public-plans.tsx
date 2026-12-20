@@ -16,6 +16,8 @@ type PublicPlan = {
   price: string;
   /** Paid plans: the price's currency, shown small next to it. */
   currency?: string;
+  /** The regular price, struck through next to a founder price. */
+  was?: string;
   period: string;
   pitch: string;
   features: string[];
@@ -30,8 +32,8 @@ type PublicPlan = {
  * current offer and every limit comes from app_config.plan_limits, as the
  * backend applies it. `pass` picks the duration Particular opens on: 30 days
  * unless a link asks for another (/planes?plan=pass_7, the «Pase 7» ad).
- * `founder`: Pro's founder price for agencies, shown under the cards with a
- * button to its checkout (/fundador/<code>).
+ * `founder`: Pro's founder price for agencies, shown on the
+ * Pro card at that price, its button going to /fundador/<code>.
  * `compact` (the landing): the cards and what a search is, then a link to
  * /planes for Custom and the fine print.
  */
@@ -39,7 +41,6 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
   // The trial needs only an email: signed out, it starts at the landing's form.
   const start = signedIn ? "/app/searches/new" : "/#crear-busqueda";
   const destination = (plan: string) => signedIn ? `/app/pro?plan=${plan}` : `/login?next=${encodeURIComponent(`/app/pro?plan=${plan}`)}`;
-  const verb = cfg.automaticPayments ? "Contratar" : cfg.commercialPilot ? "Solicitar" : "Lista de espera:";
   const trial = cfg.planLimits.free;
   const passCaps = cfg.planLimits.pass;
   const proCaps = cfg.planLimits[OFFER_TIER.pro_monthly];
@@ -65,22 +66,23 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
       : "Para probar una semana con todo.",
     terms: plan === "pass_30" ? "Sin renovación automática. Si todavía no lo encontraste, extendés 30 días con un clic."
       : "Sin renovación automática. Si te sirve, seguís con 30 días cuando quieras.",
-    cta: `${verb} ${OFFER_DAYS[plan]} días`,
+    cta: `Suscribirme ${OFFER_DAYS[plan]} días`,
     href: destination(plan),
   }));
   const proPlan: PublicPlan = {
     id: "pro_monthly",
     name: PLAN_COPY.pro_monthly.name,
-    price: planPrice(cfg.proOffer.pro_monthly.amount),
+    price: planPrice(founder ? founder.amount : cfg.proOffer.pro_monthly.amount),
+    was: founder ? planPrice(founder.regular ?? cfg.proOffer.pro_monthly.amount) : undefined,
     currency: "ARS",
     period: PLAN_COPY.pro_monthly.period,
     pitch: PLAN_COPY.pro_monthly.pitch,
     features: planFeatures(proCaps),
-    terms: cfg.automaticPayments ? "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado."
+    terms: `${founder ? `${founderOfferTerms(founder)} Quedan ${founder.left} de ${founder.slots} lugares. ` : ""}${cfg.automaticPayments ? "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado."
       : cfg.commercialPilot ? "Durante el piloto: períodos de 30 días con renovación manual. Si pagás con una suscripción de Mercado Pago, la cancelás ahí."
-        : "Durante el piloto: períodos de 30 días con renovación manual.",
-    cta: `${verb} ${PLAN_COPY.pro_monthly.name}`,
-    href: destination("pro_monthly"),
+        : "Durante el piloto: períodos de 30 días con renovación manual."}`,
+    cta: `Suscribirme ${PLAN_COPY.pro_monthly.name}`,
+    href: founder ? founder.href : destination("pro_monthly"),
   };
 
   return (
@@ -90,8 +92,6 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
         <PassCard name={PLAN_NAMES.pass} badge="Para tu próximo auto" variants={passes} features={planFeatures(passCaps)} guarantee={PASS_GUARANTEE} initial={pass} />
         <PlanCard plan={proPlan} />
       </PlanCarousel>
-
-      {founder ? <FounderStrip founder={founder} verb={verb} /> : null}
 
       {compact ? null : (
         <section aria-labelledby="plan-custom" className="mt-5 grid gap-5 rounded-lg bg-muted p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,14rem)] lg:items-center">
@@ -147,6 +147,7 @@ function PlanCard({ plan }: { plan: PublicPlan }) {
       <h3 className="text-lg font-bold">{plan.name}</h3>
       <div aria-hidden />
       <p className="mt-4 text-3xl font-bold"><span data-plan-price>{plan.price}</span>
+        {plan.was ? <span className="ml-2 text-ui font-medium text-muted-foreground line-through">{plan.was}</span> : null}
         {plan.currency ? <span className="ml-1.5 text-ui font-medium text-muted-foreground">{plan.currency}</span> : null}</p>
       <p className="mt-1 text-ui text-muted-foreground">{plan.period}</p>
       <p className="mt-4 text-base text-pretty text-muted-foreground">{plan.pitch}</p>
@@ -158,25 +159,5 @@ function PlanCard({ plan }: { plan: PublicPlan }) {
         </Button>
       </div>
     </article>
-  );
-}
-
-/** Pro's founder price for agencies, under the cards: what it is, how many places are left, the button to its checkout. */
-function FounderStrip({ founder, verb }: { founder: PublicFounder; verb: string }) {
-  return (
-    <section data-testid="founder-strip" aria-labelledby="plan-founder" className="mt-5 grid gap-4 rounded-lg bg-warn-soft p-5 ring-1 ring-warn/40 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-      <div>
-        <h3 id="plan-founder" className="text-lg font-bold">Pro con precio fundador para agencias</h3>
-        <p className="mt-1">
-          <span className="text-2xl font-bold" data-founder-price>{planPrice(founder.amount)}</span>
-          <span className="ml-1.5 text-ui font-medium text-muted-foreground">ARS por mes</span>
-          {founder.regular ? <span className="ml-3 text-ui text-muted-foreground line-through">{planPrice(founder.regular)}</span> : null}
-        </p>
-        <p className="mt-2 text-ui text-pretty text-muted-foreground">{founderOfferTerms(founder)} Quedan {founder.left} de {founder.slots} lugares.</p>
-      </div>
-      <Button asChild variant="outline" className="h-auto min-h-10 whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
-        <Link href={founder.href}>{verb} a precio fundador</Link>
-      </Button>
-    </section>
   );
 }

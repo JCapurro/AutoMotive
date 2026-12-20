@@ -95,17 +95,19 @@ it("on the landing (compact) shows the cards and what a search is, and sends Cus
   expect(html).not.toContain("Pagás en Mercado Pago.");
 });
 
-it("shows Pro's founder price under the cards only when an offer with places is passed, with a button to the founder link", () => {
+it("puts Pro's founder price on the Pro card, regular price struck through, button to the founder link", () => {
   const cfg = { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true };
   const without = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false, compact: true }));
-  expect(without).not.toContain("founder-strip");
+  expect(without).not.toContain("line-through");
+  expect(without).not.toContain("/fundador/");
   const html = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false, compact: true, founder: { amount: 50000, months: 3, slots: 10, left: 7, regular: 100000, href: "/fundador/abc123def456" } }));
-  expect(html).toContain("founder-strip");
-  expect(html).toContain(planPrice(50000));
+  expect(html).toContain(`<span data-plan-price="true">${planPrice(50000)}</span>`);
+  expect(html).toMatch(new RegExp(`line-through[^>]*>${planPrice(100000).replace(/\$/g, "\\$")}</span>`));
   expect(html).toContain("Quedan 7 de 10 lugares.");
   expect(html).toContain("fijo por 3 meses");
   expect(html).toContain('href="/fundador/abc123def456"');
-  expect(html).toContain("Contratar a precio fundador");
+  expect(html).toContain(">Suscribirme Pro<");
+  expect(html).not.toContain("founder-strip");
 });
 
 it("describes the same negotiated Custom scope on public and acquisition pages", () => {
@@ -136,7 +138,7 @@ it("shows the plan cards with the limits and features the backend applies", () =
   // Pase de 7 días and the guarantee (Juan, 05/11/2026): one card with a 7 | 30 days toggle, 30 first.
   expect(html).toMatch(/aria-pressed="false"[^>]*>7 días<\/button>/);
   expect(html).toMatch(/aria-pressed="true"[^>]*>30 días<\/button>/);
-  for (const copy of [planPrice(5000), "por 7 días · pago único", "Si te sirve, seguís con 30 días cuando quieras.", ">Contratar 7 días<", ">Contratar 30 días<"]) expect(html).toContain(copy);
+  for (const copy of [planPrice(5000), "por 7 días · pago único", "Si te sirve, seguís con 30 días cuando quieras.", ">Suscribirme 7 días<", ">Suscribirme 30 días<"]) expect(html).toContain(copy);
   expect(html).toContain('href="/login?next=%2Fapp%2Fpro%3Fplan%3Dpass_7"');
   expect(html).toContain('href="/login?next=%2Fapp%2Fpro%3Fplan%3Dpass_30"');
   expect(html.match(/si durante el pase no aparece ningún auto para tus búsquedas, te devolvemos el 100 %/g)).toHaveLength(1);
