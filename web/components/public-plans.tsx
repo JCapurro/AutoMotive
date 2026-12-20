@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 
 import { PLAN_CARD, PlanFeatures } from "@/components/plan-card-parts";
 import { PassCard, PlanCarousel, type PassVariant } from "@/components/public-plans-client";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { PublicFounder, WebConfig } from "@/lib/config";
 import { trialNoticeMode } from "@/lib/trial-reserve";
@@ -16,6 +17,8 @@ type PublicPlan = {
   price: string;
   /** Paid plans: the price's currency, shown small next to it. */
   currency?: string;
+  /** A sticker next to the name (the founder price). */
+  badge?: string;
   /** The regular price, struck through next to a founder price. */
   was?: string;
   period: string;
@@ -73,9 +76,10 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
     id: "pro_monthly",
     name: PLAN_COPY.pro_monthly.name,
     price: planPrice(founder ? founder.amount : cfg.proOffer.pro_monthly.amount),
+    badge: founder ? "Precio founder" : undefined,
     was: founder ? planPrice(founder.regular ?? cfg.proOffer.pro_monthly.amount) : undefined,
     currency: "ARS",
-    period: PLAN_COPY.pro_monthly.period,
+    period: founder ? `${PLAN_COPY.pro_monthly.period} · precio promocional` : PLAN_COPY.pro_monthly.period,
     pitch: PLAN_COPY.pro_monthly.pitch,
     features: planFeatures(proCaps),
     terms: `${founder ? `${founderOfferTerms(founder)} Quedan ${founder.left} de ${founder.slots} lugares. ` : ""}${cfg.automaticPayments ? "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado."
@@ -144,7 +148,13 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
 function PlanCard({ plan }: { plan: PublicPlan }) {
   return (
     <article aria-label={plan.name} className={cn(PLAN_CARD, plan.id === "trial" && "bg-muted/40")}>
-      <h3 className="text-lg font-bold">{plan.name}</h3>
+      {plan.badge ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-bold">{plan.name}</h3>
+          {/* Badge merges with the default cn, which reads text-meta as a colour (app/globals.css). */}
+          <Badge className="text-(length:--text-meta)">{plan.badge}</Badge>
+        </div>
+      ) : <h3 className="text-lg font-bold">{plan.name}</h3>}
       <div aria-hidden />
       <p className="mt-4 text-3xl font-bold"><span data-plan-price>{plan.price}</span>
         {plan.was ? <span className="ml-2 text-ui font-medium text-muted-foreground line-through">{plan.was}</span> : null}

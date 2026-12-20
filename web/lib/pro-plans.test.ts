@@ -103,6 +103,9 @@ it("puts Pro's founder price on the Pro card, regular price struck through, butt
   const html = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false, compact: true, founder: { amount: 50000, months: 3, slots: 10, left: 7, regular: 100000, href: "/fundador/abc123def456" } }));
   expect(html).toContain(`<span data-plan-price="true">${planPrice(50000)}</span>`);
   expect(html).toMatch(new RegExp(`line-through[^>]*>${planPrice(100000).replace(/\$/g, "\\$")}</span>`));
+  expect(html).toContain("Precio founder</span>");
+  expect(html).toContain("por mes · precio promocional");
+  expect(without).not.toContain("Precio founder");
   expect(html).toContain("Quedan 7 de 10 lugares.");
   expect(html).toContain("fijo por 3 meses");
   expect(html).toContain('href="/fundador/abc123def456"');
