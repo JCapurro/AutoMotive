@@ -4,9 +4,9 @@ import { Check } from "lucide-react";
 import { PLAN_CARD, PlanFeatures } from "@/components/plan-card-parts";
 import { PassCard, PlanCarousel, type PassVariant } from "@/components/public-plans-client";
 import { Button } from "@/components/ui/button";
-import type { WebConfig } from "@/lib/config";
+import type { PublicFounder, WebConfig } from "@/lib/config";
 import { trialNoticeMode } from "@/lib/trial-reserve";
-import { alertsText, CUSTOM_PLAN, inWords, type PassOffer, modelLessText, OFFER_DAYS, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, PLAN_NAMES, planFeatures, planPrice, resultsText, searchesText } from "@/lib/pro";
+import { alertsText, CUSTOM_PLAN, founderOfferTerms, inWords, type PassOffer, modelLessText, OFFER_DAYS, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, PLAN_NAMES, planFeatures, planPrice, resultsText, searchesText } from "@/lib/pro";
 import { cn } from "@/lib/utils";
 
 type PricingConfig = Pick<WebConfig, "proOffer" | "planLimits" | "automaticPayments" | "commercialPilot"> & Partial<Pick<WebConfig, "trialReserve">>;
@@ -30,10 +30,12 @@ type PublicPlan = {
  * current offer and every limit comes from app_config.plan_limits, as the
  * backend applies it. `pass` picks the duration Particular opens on: 30 days
  * unless a link asks for another (/planes?plan=pass_7, the «Pase 7» ad).
+ * `founder`: Pro's founder price for agencies, shown under the cards with a
+ * button to its checkout (/fundador/<code>).
  * `compact` (the landing): the cards and what a search is, then a link to
  * /planes for Custom and the fine print.
  */
-export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false }: { cfg: PricingConfig; signedIn: boolean; pass?: PassOffer; compact?: boolean }) {
+export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, founder = null }: { cfg: PricingConfig; signedIn: boolean; pass?: PassOffer; compact?: boolean; founder?: PublicFounder | null }) {
   // The trial needs only an email: signed out, it starts at the landing's form.
   const start = signedIn ? "/app/searches/new" : "/#crear-busqueda";
   const destination = (plan: string) => signedIn ? `/app/pro?plan=${plan}` : `/login?next=${encodeURIComponent(`/app/pro?plan=${plan}`)}`;
@@ -88,6 +90,8 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false }
         <PassCard name={PLAN_NAMES.pass} badge="Para tu próximo auto" variants={passes} features={planFeatures(passCaps)} guarantee={PASS_GUARANTEE} initial={pass} />
         <PlanCard plan={proPlan} />
       </PlanCarousel>
+
+      {founder ? <FounderStrip founder={founder} verb={verb} /> : null}
 
       {compact ? null : (
         <section aria-labelledby="plan-custom" className="mt-5 grid gap-5 rounded-lg bg-muted p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,14rem)] lg:items-center">
@@ -154,5 +158,25 @@ function PlanCard({ plan }: { plan: PublicPlan }) {
         </Button>
       </div>
     </article>
+  );
+}
+
+/** Pro's founder price for agencies, under the cards: what it is, how many places are left, the button to its checkout. */
+function FounderStrip({ founder, verb }: { founder: PublicFounder; verb: string }) {
+  return (
+    <section data-testid="founder-strip" aria-labelledby="plan-founder" className="mt-5 grid gap-4 rounded-lg bg-warn-soft p-5 ring-1 ring-warn/40 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+      <div>
+        <h3 id="plan-founder" className="text-lg font-bold">Pro con precio fundador para agencias</h3>
+        <p className="mt-1">
+          <span className="text-2xl font-bold" data-founder-price>{planPrice(founder.amount)}</span>
+          <span className="ml-1.5 text-ui font-medium text-muted-foreground">ARS por mes</span>
+          {founder.regular ? <span className="ml-3 text-ui text-muted-foreground line-through">{planPrice(founder.regular)}</span> : null}
+        </p>
+        <p className="mt-2 text-ui text-pretty text-muted-foreground">{founderOfferTerms(founder)} Quedan {founder.left} de {founder.slots} lugares.</p>
+      </div>
+      <Button asChild variant="outline" className="h-auto min-h-10 whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
+        <Link href={founder.href}>{verb} a precio fundador</Link>
+      </Button>
+    </section>
   );
 }

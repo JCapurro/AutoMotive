@@ -11,7 +11,7 @@ import { type ModelFinderConfig, modelFinderConfig } from "@/lib/model-finder";
 import { type PriceCheckConfig, priceCheckConfig } from "@/lib/price-check";
 import { type PriceLookupConfig, priceLookupConfig } from "@/lib/price-lookup";
 import { type PriceWhySwitches, priceWhySwitches } from "@/lib/price-why";
-import { type PlanLimitsConfig, planLimits, type ProOffer, proOffer } from "@/lib/pro";
+import { type FounderOffer, parseFounderOffer, type PlanLimitsConfig, planLimits, type ProOffer, proOffer } from "@/lib/pro";
 import { type RiskConfig, riskConfig } from "@/lib/risk-checklist";
 import { type SellIntentConfig, sellIntentConfig } from "@/lib/sell-intent";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -91,6 +91,22 @@ export function emailOnlySignup(raw: unknown): EmailOnlySignup {
     alertSessionsPerUserHour: count("alert_sessions_per_user_hour", 10),
   };
 }
+
+/**
+ * Pro's founder price as the public plans show it: the offer plus the
+ * /fundador/<code> link that buys it (Juan, 20/12: the plans' button goes
+ * straight to the founder checkout, so the link is public while the offer is
+ * shown). Null while the offer is closed (no code or no places) or full.
+ */
+export type PublicFounder = FounderOffer & { href: string };
+export const publicFounderOffer = cache(async (): Promise<PublicFounder | null> => {
+  const admin = createAdminClient();
+  const { data } = await admin.from("app_config").select("value").eq("key", "agency_founders").maybeSingle();
+  const code = (data?.value as { code?: unknown } | null | undefined)?.code;
+  if (typeof code !== "string" || !code) return null;
+  const offer = parseFounderOffer((await admin.rpc("founder_offer", { p_code: code })).data);
+  return offer && offer.left > 0 ? { ...offer, href: `/fundador/${code}` } : null;
+});
 
 export const webConfig = cache(async (): Promise<WebConfig> => {
   const { data, error } = await createAdminClient()

@@ -4,7 +4,7 @@ import { PublicPlans } from "@/components/public-plans";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { currentUser } from "@/lib/auth";
-import { webConfig } from "@/lib/config";
+import { publicFounderOffer, webConfig } from "@/lib/config";
 import { isPassOffer } from "@/lib/pro";
 
 const TITLE = "Planes";
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PlanesPage({ searchParams }: PageProps<"/planes">) {
-  const [user, cfg, params] = await Promise.all([currentUser(), webConfig(), searchParams]);
+  const [user, cfg, params, founder] = await Promise.all([currentUser(), webConfig(), searchParams, publicFounderOffer()]);
   // /planes?plan=pass_7 opens Particular on the 7-day pass; anything else keeps 30 days.
   const plan = Array.isArray(params.plan) ? params.plan[0] : params.plan;
   const pass = isPassOffer(plan) ? plan : undefined;
@@ -34,7 +34,7 @@ export default async function PlanesPage({ searchParams }: PageProps<"/planes">)
         <p className="mt-5 mb-10 max-w-2xl text-lg text-muted-foreground">Empezá con una prueba gratis. Después, elegí un plan para tu próximo auto, para buscar habitualmente o una propuesta Custom a convenir.</p>
         <section aria-labelledby="plans-list">
           <h2 id="plans-list" className="sr-only">Compará los planes</h2>
-          <PublicPlans cfg={cfg} signedIn={Boolean(user)} pass={pass} />
+          <PublicPlans cfg={cfg} signedIn={Boolean(user)} pass={pass} founder={founder} />
         </section>
       </main>
       <SiteFooter />

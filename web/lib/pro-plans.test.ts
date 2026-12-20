@@ -95,6 +95,19 @@ it("on the landing (compact) shows the cards and what a search is, and sends Cus
   expect(html).not.toContain("Pagás en Mercado Pago.");
 });
 
+it("shows Pro's founder price under the cards only when an offer with places is passed, with a button to the founder link", () => {
+  const cfg = { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true };
+  const without = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false, compact: true }));
+  expect(without).not.toContain("founder-strip");
+  const html = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false, compact: true, founder: { amount: 50000, months: 3, slots: 10, left: 7, regular: 100000, href: "/fundador/abc123def456" } }));
+  expect(html).toContain("founder-strip");
+  expect(html).toContain(planPrice(50000));
+  expect(html).toContain("Quedan 7 de 10 lugares.");
+  expect(html).toContain("fijo por 3 meses");
+  expect(html).toContain('href="/fundador/abc123def456"');
+  expect(html).toContain("Contratar a precio fundador");
+});
+
 it("describes the same negotiated Custom scope on public and acquisition pages", () => {
   const internal = renderToStaticMarkup(createElement(ProPlans, { offer: DEFAULT_PRO_OFFER, limits: DEFAULT_PLAN_LIMITS, current: null, placement: "plans", recommended: "custom" }));
   const publicHtml = renderToStaticMarkup(createElement(PublicPlans, { cfg: { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: false, commercialPilot: true }, signedIn: false }));
