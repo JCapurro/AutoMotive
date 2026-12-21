@@ -346,6 +346,17 @@ class MercadoPagoTests(PostgresTestCase):
         [due] = await self.rows("SELECT extract(epoch from plan_expires_at)::bigint::text AS k FROM profiles WHERE id=%s", self.user)
         [row] = await self.rows("SELECT pass_expiry_eligible(%s,'pass_expiring',%s) AS v", self.user, due['k'])
         self.assertFalse(row['v'])
+        # Its own notice is 2 days before the end (20270211120000_pass_renewal.sql), and only then.
+        for left, expected in (("2 days 1 hour", False), ("1 day 23 hours", True), ("1 day 1 hour", True), ("23 hours", False)):
+            await self.rows(f"UPDATE commercial_payments SET period_start=now()+interval '{left}'-interval '7 days', "
+                            f"period_end=now()+interval '{left}' WHERE reference='421'")
+            await self.rows(f"UPDATE profiles SET plan_expires_at=now()+interval '{left}' WHERE id=%s", self.user)
+            [key] = await self.rows("SELECT extract(epoch from plan_expires_at)::bigint::text AS k FROM profiles WHERE id=%s", self.user)
+            [row] = await self.rows("SELECT pass_expiry_eligible(%s,'pass_expiring',%s) AS v", self.user, key['k'])
+            self.assertEqual(row['v'], expected, left)
+        await self.rows("UPDATE commercial_payments SET period_start=now()-interval '2 days 1 hour', "
+                        "period_end=now()+interval '4 days 23 hours' WHERE reference='421'")
+        await self.rows("UPDATE profiles SET plan_expires_at=now()+interval '4 days 23 hours' WHERE id=%s", self.user)
         # A 30-day pass at the same point still gets it.
         await self.rows("UPDATE commercial_payments SET period_start=now()-interval '25 days 1 hour' WHERE reference='421'")
         [row] = await self.rows("SELECT pass_expiry_eligible(%s,'pass_expiring',%s) AS v", self.user, due['k'])

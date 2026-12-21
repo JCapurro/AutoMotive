@@ -6,7 +6,7 @@ Son los mails de la fase 2 de [planes](PLANES_2026-10.md), los que llevan a paga
 | --- | --- | --- |
 | 2.1 Prueba sin coincidencias | 24 h después de activar la prueba, sin ninguna coincidencia nueva desde la activación | Listo |
 | 2.2 Fin de la prueba | Al terminar las 72 h, si la cuenta nunca compró | Listo |
-| 2.3 Vencimiento de Particular | 5 días antes y el día que vence el pase | Listo |
+| 2.3 Vencimiento de Particular | 5 días antes (2 en un pase de 10 días o menos) y el día que vence el pase | Listo |
 | 2.5 Conteo después de vencer | El primero de los días 7, 14 o 21 después del vencimiento en que haya algo; una sola vez por cuenta | Listo |
 | Bienvenida | 45 minutos después de la primera búsqueda de la cuenta | Listo |
 | Remarketing 1A o 1B | Cuentas sin búsqueda: 24 h después de pedirla o de registrarse; una sola vez por cuenta, sin seguimiento | Listo, apagado |
@@ -44,13 +44,15 @@ Son los mails de la fase 2 de [planes](PLANES_2026-10.md), los que llevan a paga
 - **A quién.** Cuentas con Particular vigente y el checkout abierto.
 - **Cuándo.**
   - «Te quedan 5 días de Ese Auto»: cuando faltan entre 5 y 4 días.
+  - «Te quedan 2 días de Ese Auto»: en un pase cuya cadena dura 10 días o menos (el de 7 días), cuando faltan entre 2 y 1 días. Ese pase no recibe el de 5 días, que llegaría 2 días después de comprar.
   - «Hoy vence tu acceso a Ese Auto»: el día calendario argentino del vencimiento.
 - **Una vez por vencimiento.** La clave del evento es la fecha de fin del pase. Si se extiende, el fin nuevo tiene sus dos mails y el viejo no manda ninguno: si ya estaba reservado, queda `skipped`.
 - **Cuerpo.** «Desde que activaste Particular encontramos {X} autos, {Y} por debajo de comparables. Si todavía no lo encontraste, extendé 30 días más: se suman a tu vencimiento.» El del último día agrega: «Desde mañana dejamos de buscar y de avisarte. Tu historial y tus favoritos quedan guardados.»
   - X cuenta desde el inicio de la cadena de pases (una extensión empieza donde termina el anterior).
   - Si X o Y dan 0, su frase no aparece.
 - **Pase que venció de madrugada.** El mail del último día igual sale a las 9, pero sin «Desde mañana dejamos de buscar» ni «se suman a tu vencimiento»: comprar después de vencer cuenta 30 días desde el pago.
-- **Botón.** «Extender 30 días», a `/app/pro?plan=pass_30`.
+- **Qué pase ofrece.** El del último pago de la cadena (`current_pass_offer`, en `payload.offer`). Si fue el de 7 días, la frase es «Si todavía no lo encontraste, extendé 7 días más por $5.000, o 30 por $15.000: se suman a tu vencimiento.», con los precios de `app_config.pro_offer`. Si alguno de los dos no sirve, queda la frase de 30 días sin precio.
+- **Botón.** «Extender 30 días», a `/app/pro?plan=pass_30`. Con un pase de 7 días, «Extender 7 días», a `/app/pro?plan=pass_7`.
 
 ## 2.5 Conteo después de vencer
 

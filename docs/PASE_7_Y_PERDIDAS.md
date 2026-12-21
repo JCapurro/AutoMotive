@@ -10,8 +10,18 @@ Migración: [`20261211120000_pass_7.sql`](../supabase/migrations/20261211120000_
 - Se suma a un pase vigente en cualquier combinación: 7 sobre 30, 30 sobre 7, 7 sobre 7. Se devuelve igual, del más nuevo al más viejo.
 - En la base, `is_pass_offer()` define la familia de pases y `offer_days()` los días de cada oferta.
 - Mercado Pago: la preferencia se titula «Ese Auto · Particular · 7 días» y su item id es `pass_7`.
-- Mails: el pase de 7 días no recibe «te quedan 5 días», que llegaría 2 días después de comprar. Sí recibe «hoy vence» (`pass_expiry_eligible`).
+- Mails: el pase de 7 días no recibe «te quedan 5 días», que llegaría 2 días después de comprar. Recibe «te quedan 2 días» y «hoy vence» (`pass_expiry_eligible`), y los dos le ofrecen primero 7 días más (ver «Renovación»).
 - La versión de la oferta (`ars-pro-2026-10`) no cambia, así que las contrataciones abiertas siguen valiendo. Cambiar un importe pide una versión nueva, también el de 7 días.
+
+## Renovación
+
+Juan lo pidió el 21/12/2026. De los primeros 7 pases que vencieron, 2 se renovaron. Hasta entonces el pase de 7 días tenía un solo aviso, el día del vencimiento, y los dos mails ofrecían solo 30 días más.
+Migración: [`20270211120000_pass_renewal.sql`](../supabase/migrations/20270211120000_pass_renewal.sql).
+
+- **Aviso 2 días antes** para un pase cuya cadena dura 10 días o menos: «Te quedan 2 días de Ese Auto». Los más largos siguen con el de 5 días.
+- **Ofrecen el pase que la cuenta venía pagando.** Con un pase de 7 días, la frase nombra los dos precios (7 primero) y el botón «Extender 7 días» lleva a `/app/pro?plan=pass_7`.
+- **Sin tipo ni interruptor nuevo.** Los prenden y apagan `lifecycle_emails.kinds.pass_expiring` y `.pass_expires_today`, como antes: al aplicar la migración, el aviso de 2 días empieza a salir.
+- **No incluye** un mail después del vencimiento. Ese lugar es del conteo 2.5, que sale una sola vez por cuenta (decisión del 26/10).
 
 ## Pantalla de vencimiento (punto 3)
 
