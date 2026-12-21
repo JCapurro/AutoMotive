@@ -341,6 +341,42 @@ class PassExpiryEmailTests(unittest.TestCase):
             "Desde mañana dejamos de buscar y de avisarte. Tu historial y tus favoritos quedan guardados.",
         ])
 
+    def test_a_7_day_pass_two_days_before_offers_the_same_pass_first(self):
+        msg = email("pass_expiring", {"found": 6, "below": 1, "ended": False, "offer": "pass_7", "days_left": 2})
+        self.assertEqual(msg.subject, "Te quedan 2 días de Ese Auto")
+        self.assertEqual(self.lines(msg), [
+            "Te quedan 2 días de Ese Auto",
+            "Desde que activaste Particular encontramos 6 autos, 1 por debajo de comparables.",
+            "Si todavía no lo encontraste, extendé 7 días más por $5.000, o 30 por $15.000: se suman a tu vencimiento.",
+            "Extender 7 días: https://automotive.app/m/41",
+        ])
+
+    def test_a_7_day_pass_on_its_last_day_and_once_it_ended(self):
+        msg = email("pass_expires_today", {"found": 6, "below": 0, "ended": False, "offer": "pass_7"})
+        self.assertEqual(msg.subject, "Hoy vence tu acceso a Ese Auto")
+        self.assertEqual(self.lines(msg)[2:], [
+            "Si todavía no lo encontraste, extendé 7 días más por $5.000, o 30 por $15.000: se suman a tu vencimiento.",
+            "Desde mañana dejamos de buscar y de avisarte. Tu historial y tus favoritos quedan guardados.",
+            "Extender 7 días: https://automotive.app/m/41",
+        ])
+        ended = email("pass_expires_today", {"found": 0, "below": 0, "ended": True, "offer": "pass_7"})
+        self.assertEqual(self.lines(ended)[1], "Si todavía no lo encontraste, extendé 7 días más por $5.000, o 30 por $15.000.")
+
+    def test_the_30_day_pass_and_an_unusable_offer_keep_the_30_day_text(self):
+        month = email("pass_expiring", {"found": 18, "below": 4, "ended": False, "offer": "pass_30", "days_left": 5})
+        self.assertEqual(month.text, email("pass_expiring", {"found": 18, "below": 4, "ended": False}).text)
+        self.assertEqual(month.subject, "Te quedan 5 días de Ese Auto")
+        # Never a wrong price: without both passes readable, no price at all.
+        for offer in (None, {"pass_30": OFFER["pass_30"]}, {**OFFER, "pass_7": {"amount": 0, "currency": "ARS", "days": 7}}):
+            msg = email("pass_expiring", {"found": 6, "below": 0, "ended": False, "offer": "pass_7", "days_left": 2}, offer=offer)
+            self.assertEqual(msg.subject, "Te quedan 2 días de Ese Auto")
+            self.assertIn("extendé 30 días más: se suman a tu vencimiento.", msg.text)
+            self.assertIn("Extender 30 días: ", msg.text)
+            self.assertNotIn("$", msg.text.split("\n—\n")[0])
+        # A days_left that isn't a count of days falls back to the fixed subject.
+        for days in (True, "2", 1, 0, None):
+            self.assertEqual(email("pass_expiring", {"found": 1, "days_left": days}).subject, "Te quedan 5 días de Ese Auto")
+
     def test_nothing_found_and_a_pass_that_already_ended_that_morning(self):
         msg = email("pass_expires_today", {"found": 0, "below": 0, "ended": True})
         self.assertEqual(self.lines(msg)[1:3], ["Si todavía no lo encontraste, extendé 30 días más.",

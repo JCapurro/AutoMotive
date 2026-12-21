@@ -654,6 +654,8 @@ TRIAL_COMPLETE_OFFER = ("Para seguir recibiendo, Particular sale {price_7} por {
 
 PASS_SUBJECT = {"pass_expiring": "Te quedan 5 días de Ese Auto",
                 "pass_expires_today": "Hoy vence tu acceso a Ese Auto"}
+# A short pass's notice (payload.days_left, docs/PASE_7_Y_PERDIDAS.md): 2 days before.
+PASS_SUBJECT_DAYS = "Te quedan {days} días de Ese Auto"
 PASS_FOUND = "Desde que activaste Particular encontramos {found}{below}."
 PASS_BELOW = ", {n} por debajo de comparables"
 PASS_EXTEND = "Si todavía no lo encontraste, extendé 30 días más: se suman a tu vencimiento."
@@ -662,6 +664,12 @@ PASS_EXTEND_ENDED = "Si todavía no lo encontraste, extendé 30 días más."
 PASS_LAST_DAY = "Desde mañana dejamos de buscar y de avisarte. Tu historial y tus favoritos quedan guardados."
 PASS_KEEP = "Tu historial y tus favoritos quedan guardados."
 PASS_CTA = "Extender 30 días"
+# Renewing a 7-day pass (payload.offer = pass_7): the same pass first, with both
+# prices from app_config.pro_offer. Without both usable, the lines above.
+PASS_EXTEND_WEEK = ("Si todavía no lo encontraste, extendé {days_7} días más por {price_7}, "
+                    "o {days_30} por {price_30}: se suman a tu vencimiento.")
+PASS_EXTEND_WEEK_ENDED = "Si todavía no lo encontraste, extendé {days_7} días más por {price_7}, o {days_30} por {price_30}."
+PASS_CTA_DAYS = "Extender {days} días"
 
 # 2.5: the best car that appeared since access ended (payload.car, picked by
 # public.missed_car), «la oportunidad que te perdiste»; without one, the count.
@@ -914,11 +922,22 @@ def lifecycle_content(kind: str, payload: Mapping[str, Any], url: str, *,
         found, below = _count(payload.get("found")), _count(payload.get("below"))
         ended = payload.get("ended") is True
         lines = [PASS_FOUND.format(found=_cars(found), below=PASS_BELOW.format(n=below) if below else "")] if found else []
-        lines.append(PASS_EXTEND_ENDED if ended else PASS_EXTEND)
+        # The pass it would renew (the claim's payload.offer): the 7-day one names both prices.
+        week, month = _pass(offer, "pass_7"), _pass(offer, "pass_30")
+        cta = PASS_CTA
+        if payload.get("offer") == "pass_7" and week and month:
+            lines.append((PASS_EXTEND_WEEK_ENDED if ended else PASS_EXTEND_WEEK).format(
+                price_7=week[0], days_7=week[1], price_30=month[0], days_30=month[1]))
+            cta = PASS_CTA_DAYS.format(days=week[1])
+        else:
+            lines.append(PASS_EXTEND_ENDED if ended else PASS_EXTEND)
         if kind == "pass_expires_today":
             lines.append(PASS_KEEP if ended else PASS_LAST_DAY)
-        subject = PASS_SUBJECT[kind]
-        return Content(subject, subject, lines=lines, link=Link(PASS_CTA, url)), subject
+        days = payload.get("days_left")
+        subject = (PASS_SUBJECT_DAYS.format(days=days)
+                   if kind == "pass_expiring" and isinstance(days, int) and not isinstance(days, bool) and days > 1
+                   else PASS_SUBJECT[kind])
+        return Content(subject, subject, lines=lines, link=Link(cta, url)), subject
     if kind == "count_after_expiry":
         found, below = _count(payload.get("found")), _count(payload.get("below"))
         if not found:

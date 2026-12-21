@@ -394,11 +394,64 @@ class PassExpiryTests(LifecycleCase):
         [ends] = await self.rows("SELECT extract(epoch from plan_expires_at)::bigint::text AS key FROM profiles WHERE id = %s", user)
         self.assertEqual((row["event_key"], row["target"], row["payload"]["found"], row["payload"]["below"], row["payload"]["ended"]),
                          (ends["key"], "/app/pro?plan=pass_30", 2, 1, False))
+        self.assertEqual((row["payload"]["offer"], row["payload"]["days_left"]), ("pass_30", 5))
         [body] = self.emails()
         self.assertEqual(body["subject"], "Te quedan 5 días de Ese Auto")
         self.assertIn("Desde que activaste Particular encontramos 2 autos, 1 por debajo de comparables.", body["text"])
         self.assertIn(f"Extender 30 días: https://automotive.app/m/{row['id']}", body["text"])
         self.assertEqual(await self.send(), 0)
+
+    async def week_pass(self, ends_sql: str) -> str:
+        """A 7-day pass that was paid for, ending at `ends_sql`."""
+        user = await self.pass_user(ends_sql)
+        await self.rows("INSERT INTO commercial_payments (user_id, offer, offer_version, amount, currency, provider, "
+                        "  reference, paid_at, period_start, period_end) "
+                        f"SELECT id, 'pass_7', 'v', 5000, 'ARS', 'Mercado Pago', 'tx-' || id, plan_expires_at - interval '7 days', "
+                        "        plan_expires_at - interval '7 days', plan_expires_at FROM profiles WHERE id = %s", user)
+        return user
+
+    async def test_a_7_day_pass_two_days_before_offers_7_more(self):
+        user = await self.week_pass("now() + interval '1 day 20 hours'")
+        profile = await self.search(user, "Corolla", "Toyota")
+        for level, hours in (("high", 30), ("good", 20), ("high", 300)):      # the last one is before the pass
+            await self.match(profile, level=level, hours_ago=hours)
+
+        self.assertEqual(await self.send(), 1)
+        row = await self.ledger(user, "pass_expiring")
+        self.assertEqual((row["target"], row["payload"]["offer"], row["payload"]["days_left"], row["payload"]["found"],
+                          row["payload"]["below"]), ("/app/pro?plan=pass_7", "pass_7", 2, 2, 1))
+        [body] = self.emails()
+        self.assertEqual(body["subject"], "Te quedan 2 días de Ese Auto")
+        self.assertIn("extendé 7 días más por $5.000, o 30 por $15.000: se suman a tu vencimiento.", body["text"])
+        self.assertIn(f"Extender 7 días: https://automotive.app/m/{row['id']}", body["text"])
+        self.assertEqual(await self.send(), 0)
+
+    async def test_a_7_day_pass_gets_it_neither_five_days_before_nor_on_its_last_full_day(self):
+        early = await self.week_pass("now() + interval '4 days 20 hours'")
+        late = await self.week_pass("now() + interval '23 hours'")
+        await self.send()               # the late one may get «hoy vence», never this one
+        for user in (early, late):
+            self.assertIsNone(await self.ledger(user, "pass_expiring"))
+
+    async def test_the_last_day_of_a_7_day_pass_leads_to_the_same_pass(self):
+        user = await self.week_pass("(date_trunc('day', now() at time zone 'America/Argentina/Buenos_Aires') "
+                                    " + interval '23 hours 59 minutes') at time zone 'America/Argentina/Buenos_Aires'")
+        await self.send()
+        row = await self.ledger(user, "pass_expires_today")
+        self.assertEqual((row["target"], row["payload"]["offer"]), ("/app/pro?plan=pass_7", "pass_7"))
+        self.assertNotIn("days_left", row["payload"])
+
+    async def test_a_30_day_pass_extended_with_7_days_keeps_its_five_days_and_offers_7(self):
+        user = await self.pass_user("now() + interval '4 days 20 hours'")
+        await self.rows("INSERT INTO commercial_payments (user_id, offer, offer_version, amount, currency, provider, "
+                        "  reference, paid_at, period_start, period_end) "
+                        "SELECT id, o.offer, 'v', 1, 'ARS', 'Mercado Pago', 'tx-' || o.offer, o.s, o.s, o.e FROM profiles p, "
+                        "LATERAL (VALUES ('pass_30', p.plan_expires_at - interval '37 days', p.plan_expires_at - interval '7 days'), "
+                        "                ('pass_7', p.plan_expires_at - interval '7 days', p.plan_expires_at)) o(offer, s, e) "
+                        "WHERE p.id = %s", user)
+        self.assertEqual(await self.send(), 1)
+        row = await self.ledger(user, "pass_expiring")
+        self.assertEqual((row["target"], row["payload"]["offer"], row["payload"]["days_left"]), ("/app/pro?plan=pass_7", "pass_7", 5))
 
     async def test_not_too_early_nor_too_late_and_never_for_agencia(self):
         early = await self.pass_user("now() + interval '6 days'")
