@@ -187,12 +187,12 @@ class TrialEndedTests(LifecycleCase):
         self.assertEqual(body["headers"], {
             "List-Unsubscribe": f"<https://automotive.app/api/baja?t={profile['token']}>",
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
-        self.assertIn(f"Seguir con Particular: https://automotive.app/m/{row['id']}", body["text"])
-        self.assertIn("Particular sale $15.000 por 30 días, con 3 búsquedas y pago único.", body["text"])
+        self.assertIn(f"Seguir por $5.000: https://automotive.app/m/{row['id']}", body["text"])
+        self.assertIn("Particular sale $5.000 por 7 días o $15.000 por 30, pago único.", body["text"])
         self.assertIn(f"Dejar de recibir estos emails: https://automotive.app/baja?t={profile['token']}", body["text"])
 
         self.assertEqual((row["status"], row["provider_id"], row["attempts"], row["error"], row["target"]),
-                         ("sent", "email_1", 1, None, "/app/pro?plan=pass_30"))
+                         ("sent", "email_1", 1, None, "/app/pro?plan=pass_7"))
         self.assertEqual(await self.events(user, "lifecycle_email_sent"),
                          [{"email_id": row["id"], "kind": "trial_ended", "search_profile_id": None}])
 
@@ -206,7 +206,7 @@ class TrialEndedTests(LifecycleCase):
         self.assertEqual(await self.send(), 1)
         row = await self.ledger(user)
         self.assertEqual((row["search_profile_id"], row["payload"]),
-                         (profile, {"model": "Ford Focus", "found": 3, "below": 2, "hidden": 0}))
+                         (profile, {"model": "Ford Focus", "found": 3, "below": 2, "hidden": 0, "offer": "pass_7"}))
         [body] = self.emails()
         self.assertEqual(body["subject"], "Terminó tu prueba: encontramos 3 autos para tu búsqueda")
         self.assertIn("En 3 días encontramos 3 autos para tu búsqueda de Ford Focus, y 2 estaban por debajo "
@@ -227,12 +227,30 @@ class TrialEndedTests(LifecycleCase):
         self.assertEqual(await self.send(), 1)
         row = await self.ledger(user)
         self.assertEqual((row["search_profile_id"], row["payload"]),
-                         (shown, {"model": "Ford Focus", "found": 2, "below": 1, "hidden": 4}))
+                         (shown, {"model": "Ford Focus", "found": 2, "below": 1, "hidden": 4, "offer": "pass_7"}))
         [body] = self.emails()
         self.assertEqual(body["subject"], "Terminó tu prueba: encontramos 2 autos para tu búsqueda")
         self.assertIn("En 3 días encontramos 2 autos para tu búsqueda de Ford Focus, y 1 estaba por debajo de "
                       "publicaciones comparables.\nHay 4 más que coincidían y tu prueba no mostraba: podés verlas "
                       "con Particular.", body["text"])
+
+    async def test_leads_to_the_7_day_pass_only_while_it_is_on_sale(self):
+        # 20270212120000_post_trial_week.sql: without a usable 7-day pass, the 30-day copy and target.
+        with_week = await self.account(trial_ended_hours_ago=2)
+        self.assertEqual(await self.send(), 1)
+        row = await self.ledger(with_week)
+        self.assertEqual((row["target"], row["payload"]["offer"]), ("/app/pro?plan=pass_7", "pass_7"))
+        self.assertIn("Particular sale $5.000 por 7 días o $15.000 por 30, pago único.", self.emails()[0]["text"])
+
+        await self.rows("UPDATE app_config SET value = value - 'pass_7' WHERE key = 'pro_offer'")
+        app_config.clear_config_cache()
+        without = await self.account(trial_ended_hours_ago=1)
+        self.assertEqual(await self.send(), 1)
+        row = await self.ledger(without)
+        self.assertEqual((row["target"], "offer" in row["payload"]), ("/app/pro?plan=pass_30", False))
+        text = self.emails()[-1]["text"]
+        self.assertIn("Particular sale $15.000 por 30 días, con 3 búsquedas y pago único.", text)
+        self.assertIn(f"Seguir con Particular: https://automotive.app/m/{row['id']}", text)
 
     async def test_never_twice_not_even_after_a_restart(self):
         user = await self.account()
@@ -530,14 +548,14 @@ class CountAfterExpiryTests(LifecycleCase):
         self.assertEqual(await self.send(), 1)
         row = await self.ledger(user, "count_after_expiry")
         self.assertEqual((row["event_key"], row["search_profile_id"], row["target"]),
-                         (await self.event_key(user, 7), profile, "/app/pro?plan=pass_30"))
+                         (await self.event_key(user, 7), profile, "/app/pro?plan=pass_7"))
         self.assertEqual({k: row["payload"][k] for k in ("model", "found", "below", "stage")},
                          {"model": "Ford Fiesta", "found": 3, "below": 1, "stage": 7})
         [body] = self.emails()
         self.assertEqual(body["subject"], "Aparecieron 3 autos nuevos para tu búsqueda de Ford Fiesta")
         self.assertIn("Desde que venció tu acceso aparecieron 3 autos nuevos que coinciden con tu búsqueda, "
                       "y 1 está por debajo de comparables.", body["text"])
-        self.assertIn(f"Reactivar por $15.000: https://automotive.app/m/{row['id']}", body["text"])
+        self.assertIn(f"Reactivar desde $5.000: https://automotive.app/m/{row['id']}", body["text"])
         self.assertEqual(await self.send(), 0)                  # once per stage
 
     async def test_nothing_counted_means_no_email_until_something_appears_that_day(self):
@@ -778,7 +796,7 @@ class MeasuringTests(LifecycleCase):
         self.assertEqual(await self.send(), 1)
         row = await self.ledger(user)
         [click] = await self.rows("SELECT track_lifecycle_click(%s) AS target", row["id"])
-        self.assertEqual(click["target"], "/app/pro?plan=pass_30")
+        self.assertEqual(click["target"], "/app/pro?plan=pass_7")
         await self.rows("SELECT track_lifecycle_click(%s)", row["id"])
         self.assertIsNotNone((await self.ledger(user))["clicked_at"])
         self.assertEqual(await self.events(user, "lifecycle_email_clicked"),
@@ -1222,7 +1240,7 @@ class BonusTrialTests(LifecycleCase):
         self.requests.clear()
         self.assertEqual(await self.send(), 1)
         ended = await self.ledger(user, "bonus_trial_ended")
-        self.assertEqual((ended["target"], ended["payload"]["found"]), ("/app/pro?plan=pass_30", 1))
+        self.assertEqual((ended["target"], ended["payload"]["found"]), ("/app/pro?plan=pass_7", 1))
         self.assertEqual(self.emails()[0]["subject"], "Terminaron tus 7 días: encontramos 1 auto para tu búsqueda")
         [event] = await self.events(user, "bonus_trial_ended")
         self.assertEqual((event["results"], event["opportunities"], event["converted"]), (1, 1, False))

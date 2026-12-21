@@ -17,6 +17,17 @@ export async function trackProCta(action: "viewed" | "clicked", placement: Place
   await track(supabase, user.id, action === "viewed" ? "pro_cta_viewed" : "pro_cta_clicked", { placement });
 }
 
+/** plans_viewed: /app/pro was shown, with the plan it came chosen with. Never throws. */
+export async function trackPlansViewed(plan: string | null): Promise<void> {
+  try {
+    const user = await requireUser();
+    const supabase = await createClient();
+    await track(supabase, user.id, "plans_viewed", { plan: isWaitlistPlan(plan) ? plan : null });
+  } catch {
+    // An event must never break the plans page.
+  }
+}
+
 const QUOTA_POPUP_EVENTS = {
   viewed: "quota_popup_viewed",
   dismissed: "quota_popup_dismissed",
