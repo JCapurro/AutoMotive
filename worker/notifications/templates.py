@@ -641,6 +641,11 @@ TRIAL_ENDED_OFFER = ("Para seguir recibiendo avisos, Particular sale {price} por
 TRIAL_ENDED_OFFER_FALLBACK = "Para seguir recibiendo avisos, elegí Particular."
 TRIAL_ENDED_KEEP = "Tu historial y tus favoritos quedan guardados."
 TRIAL_ENDED_CTA = "Seguir con Particular"
+# With payload.offer 'pass_7' (20270212120000_post_trial_week.sql) the button
+# lands on the 7-day pass: the email names both prices and the button the lower one.
+TRIAL_ENDED_OFFER_WEEK = ("Para seguir recibiendo avisos, Particular sale {price_7} por {days_7} días "
+                          "o {price_30} por {days_30}, pago único.")
+TRIAL_ENDED_CTA_WEEK = "Seguir por {price}"
 
 # trial_complete (docs/PRUEBA_COMPLETA.md): once, an hour after the trial used
 # its publicaciones (payload.total, the account's limit). shown and hidden are
@@ -693,6 +698,7 @@ COUNT_BELOW = {1: ", y 1 está por debajo de comparables", "n": ", y {n} están 
 COUNT_REACTIVATE = {1: "Reactivá para verlo.", "n": "Reactivá para verlos."}
 COUNT_CTA = "Reactivar por {price}"
 COUNT_CTA_FALLBACK = "Reactivar"
+COUNT_CTA_WEEK = "Reactivar desde {price}"
 
 # The extra 7-day trial: once per account, on day 7 after the 72 h trial ended.
 BONUS_SUBJECT = "Te damos 7 días más para tu búsqueda de {model}"
@@ -796,6 +802,13 @@ def trial_complete_offer(offer: Mapping[str, Any] | None, limits: Mapping[str, A
     if week and month:
         return TRIAL_COMPLETE_OFFER.format(price_7=week[0], days_7=week[1], price_30=month[0], days_30=month[1])
     return particular_offer(offer, limits)
+
+
+def _week_offer(payload: Mapping[str, Any], offer: Mapping[str, Any] | None) -> tuple[tuple[str, int], tuple[str, int]] | None:
+    """Both passes when the email's button lands on the 7-day one (payload.offer)
+    and both prices are usable; None keeps the 30-day copy."""
+    week, month = _pass(offer, "pass_7"), _pass(offer, "pass_30")
+    return (week, month) if payload.get("offer") == "pass_7" and week and month else None
 
 
 def _missed(car: Any, found: int, below: int, link: Link) -> tuple[Content, str] | None:
@@ -907,9 +920,16 @@ def lifecycle_content(kind: str, payload: Mapping[str, Any], url: str, *,
                 lines.append(_plural(TRIAL_ENDED_HIDDEN, hidden))
         elif hidden:
             lines.append(_plural(TRIAL_ENDED_ONLY_HIDDEN, hidden, model=f" de {model}" if model else ""))
-        lines += [particular_offer(offer, limits), TRIAL_ENDED_KEEP]
+        cta = TRIAL_ENDED_CTA
+        if both := _week_offer(payload, offer):
+            (price_7, days_7), (price_30, days_30) = both
+            lines.append(TRIAL_ENDED_OFFER_WEEK.format(price_7=price_7, days_7=days_7, price_30=price_30, days_30=days_30))
+            cta = TRIAL_ENDED_CTA_WEEK.format(price=price_7)
+        else:
+            lines.append(particular_offer(offer, limits))
+        lines.append(TRIAL_ENDED_KEEP)
         subject = TRIAL_ENDED_SUBJECT.format(found=_cars(found)) if found else TRIAL_ENDED_TITLE
-        return Content(TRIAL_ENDED_TITLE, subject, lines=lines, link=Link(TRIAL_ENDED_CTA, url)), TRIAL_ENDED_TITLE
+        return Content(TRIAL_ENDED_TITLE, subject, lines=lines, link=Link(cta, url)), TRIAL_ENDED_TITLE
     if kind == "trial_complete":
         total, hidden = _count(payload.get("total")), _count(payload.get("hidden"))
         if not total:
@@ -944,6 +964,8 @@ def lifecycle_content(kind: str, payload: Mapping[str, Any], url: str, *,
             raise ValueError("count_after_expiry without new listings")
         price_label = particular_price(offer)
         cta = COUNT_CTA.format(price=price_label) if price_label else COUNT_CTA_FALLBACK
+        if both := _week_offer(payload, offer):
+            cta = COUNT_CTA_WEEK.format(price=both[0][0])
         if (missed := _missed(payload.get("car"), found, below, Link(cta, url))) is not None:
             return missed
         subject = _plural(COUNT_SUBJECT, found, model=f" de {model}" if model else "")
@@ -969,7 +991,9 @@ def lifecycle_content(kind: str, payload: Mapping[str, Any], url: str, *,
         line = (BONUS_ENDED_FOUND.format(found=_cars(found), model=f" de {model}" if model else "")
                 if found else BONUS_ENDED_NONE)
         subject = BONUS_ENDED_SUBJECT.format(found=_cars(found)) if found else BONUS_ENDED_TITLE
-        return Content(BONUS_ENDED_TITLE, subject, lines=[line], link=Link(TRIAL_ENDED_CTA, url)), BONUS_ENDED_TITLE
+        both = _week_offer(payload, offer)
+        cta = TRIAL_ENDED_CTA_WEEK.format(price=both[0][0]) if both else TRIAL_ENDED_CTA
+        return Content(BONUS_ENDED_TITLE, subject, lines=[line], link=Link(cta, url)), BONUS_ENDED_TITLE
     raise ValueError(f"unknown plan email kind: {kind}")
 
 

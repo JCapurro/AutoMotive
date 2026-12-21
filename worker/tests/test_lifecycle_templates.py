@@ -273,6 +273,28 @@ class TrialEndedEmailTests(unittest.TestCase):
             "Seguir con Particular: https://automotive.app/m/41",
         ])
 
+    def test_the_7_day_pass_first_when_the_button_leads_to_it(self):
+        # payload.offer (20270212120000_post_trial_week.sql): both prices, and the button names the lower one.
+        msg = email("trial_ended", {"model": "Ford Focus", "found": 12, "below": 3, "offer": "pass_7"})
+        self.assertEqual(self.lines(msg)[2:], [
+            "Para seguir recibiendo avisos, Particular sale $5.000 por 7 días o $15.000 por 30, pago único.",
+            "Tu historial y tus favoritos quedan guardados.",
+            "Seguir por $5.000: https://automotive.app/m/41",
+        ])
+        self.assertIn("Seguir por $5.000: https://automotive.app/m/41",
+                      email("bonus_trial_ended", {"model": "Ford Ka", "found": 3, "offer": "pass_7"}).text)
+        self.assertIn("Reactivar desde $5.000: https://automotive.app/m/41",
+                      email("count_after_expiry", {"found": 3, "below": 0, "offer": "pass_7"}).text)
+        self.assertIn("Reactivar desde $5.000: https://automotive.app/m/41",
+                      email("count_after_expiry", {**MISSED, "offer": "pass_7"}).text)
+        # Without a usable 7-day price, the 30-day copy: never a button that names a price it can't charge.
+        no_week = {k: v for k, v in OFFER.items() if k != "pass_7"}
+        old = email("trial_ended", {"found": 2, "offer": "pass_7"}, offer=no_week).text
+        self.assertIn("Particular sale $15.000 por 30 días, con 3 búsquedas y pago único.", old)
+        self.assertIn("Seguir con Particular: https://automotive.app/m/41", old)
+        self.assertIn("Reactivar por $15.000: https://automotive.app/m/41",
+                      email("count_after_expiry", {"found": 3, "below": 0, "offer": "pass_7"}, offer=no_week).text)
+
     def test_a_number_that_is_zero_takes_its_sentence_with_it(self):
         none_below = email("trial_ended", {"model": "Ford Focus", "found": 4, "below": 0})
         self.assertIn("En 3 días encontramos 4 autos para tu búsqueda de Ford Focus.", none_below.text)

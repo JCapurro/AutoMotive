@@ -37,7 +37,7 @@ Son los mails de la fase 2 de [planes](PLANES_2026-10.md), los que llevan a paga
   - X son las coincidencias de la búsqueda de la prueba hasta el fin de la prueba; Y, las de nivel `high`.
   - El precio sale de `app_config.pro_offer` y las búsquedas de `plan_limits.pass`. Si la oferta no sirve, la frase nombra Particular sin precio: nunca un precio equivocado.
 - **Lo que la prueba ocultó** (docs/PRUEBA_HONESTA.md). X cuenta solo lo que la prueba mostró. Si ocultó coincidencias que siguen publicadas, sigue la línea «Hay {N} más que coincidían y tu prueba no mostraba: podés verlas con Particular.». Si no mostró ninguna: «En 3 días encontramos {N} autos para tu búsqueda de {modelo} que tu prueba no mostraba: podés verlos con Particular.»
-- **Botón.** «Seguir con Particular», a `/app/pro?plan=pass_30`: la pantalla de planes con Particular elegido, a un clic de Mercado Pago.
+- **Botón.** «Seguir por $5.000», a `/app/pro?plan=pass_7`: la pantalla de planes con el pase de 7 días elegido, a un clic de Mercado Pago. Con ese destino la frase de precio pasa a ser «Para seguir recibiendo avisos, Particular sale $5.000 por 7 días o $15.000 por 30, pago único.» (ver «Secuencia post-prueba»). Sin un pase de 7 días válido en `pro_offer`: «Seguir con Particular», a `/app/pro?plan=pass_30`, con la frase de 30 días.
 
 ## 2.3 Vencimiento de Particular
 
@@ -71,7 +71,7 @@ Son los mails de la fase 2 de [planes](PLANES_2026-10.md), los que llevan a paga
   - **Días publicado.** Desde la publicación (o la primera vez que se vio) hasta la última vez que se vio; solo cuando ya no está.
   - La foto lleva al mismo destino que el botón.
 - **Sin auto para mostrar.** Si ninguno tiene precio completo, el mail sale con el conteo: asunto «Aparecieron {N} autos nuevos para tu búsqueda de {modelo}» (con uno solo, «Apareció 1 auto nuevo…») y el cuerpo «Desde que venció tu acceso aparecieron {N} autos nuevos que coinciden con tu búsqueda, y {M} están por debajo de comparables. Reactivá para verlos.» Si M da 0, la frase termina en «tu búsqueda».
-- **Botón.** «Reactivar por $15.000», a `/app/pro?plan=pass_30`. El precio sale de `pro_offer`; si no sirve, el botón dice «Reactivar».
+- **Botón.** «Reactivar desde $5.000», a `/app/pro?plan=pass_7` (ver «Secuencia post-prueba»). Sin un pase de 7 días válido: «Reactivar por $15.000», a `/app/pro?plan=pass_30`; si ese precio tampoco sirve, el botón dice «Reactivar».
 - **Una vez por etapa.** La clave del evento es `<vencimiento>:<día>`. Un vencimiento nuevo, después de otro pase, arranca su propio ciclo.
 - **Al reactivar.** Comprar Particular reactiva las búsquedas (2.4). En el siguiente rastreo aparecen las publicaciones que siguen activas.
 
@@ -154,11 +154,30 @@ Para las pruebas de 72 h que terminaron sin compra: una vez por cuenta, 7 días 
   - **Botón.** «Activar mis 7 días», a `/app/bonus` ([página](../web/app/app/bonus/page.tsx)). Abrirla no cambia nada: la prueba arranca con el botón de la página (`start_my_bonus_trial`). Reactivar sin que lo pidan mandaría alertas a quien no las quiere.
 - **Cómo funciona.** `profiles.bonus_trial_started_at` marca el inicio. `plan_limits_for` responde `trial` durante 7 días (`free_trial_end`), así que búsquedas, alertas y límites son los del plan gratis, como en la primera prueba. Al activarla vuelven las búsquedas que pausó el vencimiento, hasta el cupo del plan gratis. Se registra `bonus_trial_started`.
 - **Día 5 (`bonus_trial_ending`).** «Te quedan 2 días gratis para tu búsqueda de {modelo}», con la línea «Ya encontramos {N} autos. El {día} tu búsqueda se pausa.» y el botón «Ver mis resultados».
-- **Al terminar (`bonus_trial_ended`).** «Terminaron tus 7 días: encontramos {X} para tu búsqueda», con la línea «Encontramos {X} para tu búsqueda de {modelo}.» y el botón «Seguir con Particular». El evento `bonus_trial_ended` guarda `results`, `opportunities`, `alerts_sent`, `alerts_clicked` y `converted`.
+- **Al terminar (`bonus_trial_ended`).** «Terminaron tus 7 días: encontramos {X} para tu búsqueda», con la línea «Encontramos {X} para tu búsqueda de {modelo}.» y el botón «Seguir por $5.000», a `/app/pro?plan=pass_7` (sin pase de 7 días válido, «Seguir con Particular»). El evento `bonus_trial_ended` guarda `results`, `opportunities`, `alerts_sent`, `alerts_clicked` y `converted`.
 - **Después.** El 2.5 cuenta desde el fin de la prueba extra (`count_after_expiry_end`): un ciclo más de 7, 14 y 21 días.
 - **Pruebas que ya terminaron.** `bonus_trial.backfill_since` (por defecto 1/10/2026): al prender la oferta, las pruebas cuyo día 7 cae después de esa fecha la reciben aunque sea más viejo que `window_hours`.
 - **Apagados.** Los tres tipos nacen en `false` en `lifecycle_emails.kinds`.
 - **Código.** [`20261111120000_bonus_trial.sql`](../supabase/migrations/20261111120000_bonus_trial.sql): las funciones anteriores quedan como `*_remarketing` y las nuevas las llaman.
+
+## Secuencia post-prueba
+
+Lo que recibe una prueba que terminó sin compra: el fin de la prueba (2.2), a los 7 días la oferta de la prueba extra si mostró interés, y el conteo (2.5) el primero de los días 7, 14 o 21 en que haya algo.
+
+- **Medido del 22/11 al 21/12/2026.**
+
+  | Mail | Enviados | Clics | Eligieron plan | Pagos |
+  | --- | --- | --- | --- | --- |
+  | Fin de la prueba (2.2) | 571 | 29 | 0 | 0 |
+  | Conteo (2.5) | 689 | 12 | 0 | 0 |
+  | Oferta de la prueba extra | 612 | 17 (11 la activaron) | 0 | 0 |
+  | Prueba completa, durante la prueba | 208 | 11 | – | 2 |
+
+  Los tres de después de la prueba ofrecían solo el pase de 30 días a $15.000. De los 11 primeros pagos hasta esa fecha, 8 fueron el pase de 7 días, y el único mail que lo nombraba primero (prueba completa) es el único que trajo pagos.
+- **El pase de 7 días primero (21/12/2026).** El fin de la prueba, el fin de la prueba extra y el conteo llevan a `/app/pro?plan=pass_7` y nombran ese precio en el botón. La reserva marca `payload.offer = "pass_7"` mientras `pro_offer` tenga un pase de 7 días válido; el worker cambia el texto solo con esa marca, así que un mail reservado antes sale como antes.
+- **`plans_viewed`.** La página de planes no registraba que la vieran: un clic que no elegía plan no dejaba rastro. Ahora registra `plans_viewed` con `plan` (el que vino elegido), una vez por pestaña y plan.
+- **Prueba extra.** Sigue como estaba. Apagar `kinds.bonus_trial_offer` deja el conteo del día 7 en su lugar; `bonus_trial_ending` y `bonus_trial_ended` tienen que seguir prendidos para las que ya la activaron.
+- **Código.** [`20270212120000_post_trial_week.sql`](../supabase/migrations/20270212120000_post_trial_week.sql): `claim_lifecycle_emails` anterior queda como `claim_lifecycle_emails_renewal`.
 
 ## Clics y eventos
 

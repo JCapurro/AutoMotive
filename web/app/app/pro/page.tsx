@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 
+import { PlansViewedReport } from "@/components/app/plans-viewed-report";
 import { ProPlans } from "@/components/app/pro-plans";
 import { BillingStatus } from "@/components/app/billing-status";
 import { FounderOfferCard } from "@/components/app/founder-offer";
@@ -30,6 +31,7 @@ export default async function ProPage({ searchParams }: PageProps<"/app/pro">) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      <PlansViewedReport plan={isWaitlistPlan(plan) ? plan : null} />
       <header className="space-y-2">
         <p className="text-sm font-medium text-warn">Planes de Ese Auto</p>
         <h1 className="text-2xl font-semibold tracking-tight">Elegí cuánto querés buscar</h1>
