@@ -245,6 +245,24 @@ class StockReadsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["record"].await_args.kwargs, {"complete": False})
         self.assertIn("tried_at", r["set_stock"].await_args.kwargs)
 
+    async def test_a_due_48_hour_read_waits_after_a_partial_one(self):
+        recent = int(time.time()) - 3600
+        r = await self.reads(dict(TARGET, last_full_read_at=None, query={**TARGET["query"], "_stock_tried": recent}))
+        self.assertIs(r["blocked"], False)
+        r["scraper"].return_value.stock_read.assert_not_awaited()
+        r["full_read"].assert_not_awaited()
+        r["record"].assert_not_awaited()
+        r["set_stock"].assert_not_awaited()
+        self.assertNotIn("mercadolibre", crawl._full_reads)                   # the source's slot stays free
+
+    async def test_a_due_48_hour_read_runs_once_the_wait_is_over(self):
+        old = int(time.time()) - (crawl.STOCK_RETRY_HOURS + 1) * 3600
+        target = dict(TARGET, last_full_read_at=None, query={**TARGET["query"], "_stock_tried": old})
+        r = await self.reads(target, [stock_result([card("MLA1")], listed={"MLA1"})])
+        r["scraper"].return_value.stock_read.assert_awaited_once_with(FULL)
+        self.assertEqual(r["record"].await_args.kwargs, {"complete": True})
+        self.assertIn("covered", r["set_stock"].await_args.kwargs)
+
     async def test_a_wall_pauses_the_source(self):
         r = await self.reads(dict(TARGET, last_full_read_at=None), [CollectorBlocked("login required")])
         self.assertTrue(r["blocked"])

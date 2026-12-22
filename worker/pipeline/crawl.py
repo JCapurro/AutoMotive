@@ -630,10 +630,19 @@ async def full_read(target: dict[str, Any]) -> bool:
     return False
 
 
-# A stock read that ended partial is tried again this long after, at the
-# earliest (query._stock_tried): what it read is stored, and a model too big
-# for Mercado Libre's 42 pages ends partial every time.
+# A stock read that ended partial, the 48-hour one included, is tried again
+# this long after, at the earliest (query._stock_tried): what it read is
+# stored, and a model too big for Mercado Libre's 42 pages ends partial every
+# time.
 STOCK_RETRY_HOURS = 6
+
+
+def _tried_recently(target: dict[str, Any], *, now: float | None = None) -> bool:
+    """Whether a stock read of the target ended partial (query._stock_tried)
+    less than STOCK_RETRY_HOURS ago."""
+    tried = (target.get("query") or {}).get("_stock_tried")
+    now = time.time() if now is None else now
+    return isinstance(tried, (int, float)) and now - tried < STOCK_RETRY_HOURS * 3600
 
 
 def stock_switched_on(target: dict[str, Any]) -> bool:
@@ -680,7 +689,7 @@ def stock_missing(target: dict[str, Any], *, now: float | None = None) -> list[d
       - a wider km (or none now): the whole range again;
       - wider years: only the years missing at each side, one read each.
     Nothing while a partial one is less than STOCK_RETRY_HOURS old
-    (query._stock_tried)."""
+    (_tried_recently)."""
     q = target.get("query") or {}
     full = stock_filters(target)
     cov = q.get("_stock")
@@ -696,11 +705,7 @@ def stock_missing(target: dict[str, Any], *, now: float | None = None) -> list[d
         if hi > c_hi:
             piece = {k: v for k, v in full.items() if k != "anio_max"}
             missing.append({**piece, "anio_min": int(c_hi) + 1, **({"anio_max": int(hi)} if hi < math.inf else {})})
-    tried = q.get("_stock_tried")
-    now = time.time() if now is None else now
-    if missing and isinstance(tried, (int, float)) and now - tried < STOCK_RETRY_HOURS * 3600:
-        return []
-    return missing
+    return [] if _tried_recently(target, now=now) else missing
 
 
 def stock_coverage(target: dict[str, Any], read: list[dict[str, Any]], *, now: float | None = None
@@ -747,7 +752,8 @@ def _fresh(item: Listing, watermarks: dict[int, int], since: datetime) -> bool:
 
 async def stock_reads(target: dict[str, Any], run: TargetRun, on_batch: BatchHandler | None) -> bool:
     """The target's stock reads, if due (stock_missing, or on Mercado Libre
-    full_read_due), one long read per source every FULL_READ_SPACING_SECONDS:
+    full_read_due), one long read per source every FULL_READ_SPACING_SECONDS
+    and none within STOCK_RETRY_HOURS of a partial one (_tried_recently):
     the collector's stock_read of each missing range (by isolated_call when
     the collector is ISOLATED), ingested as old stock (news.mark_stock) and
     handed to `on_batch` as a stock batch, so that every search of the model,
@@ -758,6 +764,8 @@ async def stock_reads(target: dict[str, Any], run: TargetRun, on_batch: BatchHan
     query._stock, a partial one _stock_tried. Never fails the run. Returns
     True if the source blocked it (and is paused)."""
     source = target["source"]
+    if _tried_recently(target):
+        return False
     full_due = full_read_due(target)
     pieces = [stock_filters(target)] if full_due else stock_missing(target)
     if not pieces or not (full_due or _spaced(source)):
