@@ -414,3 +414,71 @@ class KavakModelSearchTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KavakCashPriceTests(unittest.IsolatedAsyncioTestCase):
+    """A card that shows only the financed price takes the cash one from the car's page (26/12/2026)."""
+
+    CAR = "https://www.kavak.com/ar/venta/ford-focus_iii-20_se-hatchback-2016"
+
+    def setUp(self):
+        kv._CASH_BY_CARD.clear()
+        self.addCleanup(kv._CASH_BY_CARD.clear)
+
+    @classmethod
+    def catalog(cls, price: str = "15.400.000") -> str:
+        card = (f'<a data-testid="card-product-577627" href="{cls.CAR}"><div><div>Nuevo ingreso</div></div>'
+                '<h3>Ford • Focus III</h3><p>2016 • 134.000 km • 2.0 SE • Manual</p>'
+                f'<div><span>Precio desde</span><div><span>$</span><span>{price}</span></div></div>'
+                '<span>Buenos Aires</span></a>')
+        return f'<html><body>{card}<script>{{"pagination":{{"pages":1}}}}</script></body></html>'
+
+    @classmethod
+    def car_page(cls, cash: str = "15.900.000", financed: str = "15.400.000") -> str:
+        return ('<html><head><script type="application/ld+json">{"@type": "Car", "name": "Ford Focus III",'
+                f' "url": "{cls.CAR}", "offers": {{"price": {financed.replace(".", "")}, "priceCurrency": "ARS"}}}}'
+                '</script><script>{"car_id":577627}</script></head><body><p>134.000 km • Buenos Aires</p>'
+                f'<span>Precio contado</span><span>$</span><span>{cash}</span>'
+                f'<span>Precio financiando 45% o más con Kavak Crédito</span><span>$</span><span>{financed}</span>'
+                '</body></html>')
+
+    async def read(self, outcomes):
+        http = FakeHttp(outcomes)
+        with patch.object(kv, "fetch_page", http), patch.object(kv, "_page_pause", AsyncMock()), \
+                patch.object(kv.asyncio, "sleep", AsyncMock()):
+            found = await kv.KavakScraper().search({})
+        return list(found), http
+
+    async def test_the_cash_price_comes_from_the_page_once(self):
+        [c], http = await self.read([self.catalog(), self.car_page()])
+        self.assertEqual((c.precio, c.moneda), (15_900_000.0, "ARS"))
+        self.assertEqual(c.atributos, {kv.PRICE_BASIS: "contado"})
+        self.assertEqual(http.asked[1], self.CAR + "?id=577627")
+        # The next pass, same card: no page read.
+        [c], http = await self.read([self.catalog()])
+        self.assertEqual((c.precio, len(http.asked)), (15_900_000.0, 1))
+        # The financed price moved: the page is read again.
+        [c], http = await self.read([self.catalog("15.100.000"), self.car_page("15.590.000", "15.100.000")])
+        self.assertEqual((c.precio, len(http.asked)), (15_590_000.0, 2))
+
+    async def test_a_page_that_fails_leaves_the_card_without_price(self):
+        for outcome in ((500, ""), self.car_page().replace("Precio contado", "Precio"), TimeoutError()):
+            with self.subTest(outcome=outcome if isinstance(outcome, tuple) else type(outcome).__name__):
+                [c], _ = await self.read([self.catalog(), outcome])
+                self.assertIsNone(c.precio)
+                self.assertEqual(c.atributos, {})
+
+    async def test_a_blocked_page_ends_the_read_as_partial(self):
+        # As a list page blocked after the first: the read stops, partial, and the card is not kept.
+        http = FakeHttp([self.catalog(), (429, "")])
+        with patch.object(kv, "fetch_page", http), patch.object(kv, "_page_pause", AsyncMock()), \
+                patch.object(kv.asyncio, "sleep", AsyncMock()):
+            found = await kv.KavakScraper().search({})
+        self.assertEqual(len(found), 0)
+        self.assertFalse(found.complete)
+        self.assertIn("CollectorBlocked", found.reason)
+
+    async def test_past_the_limit_cards_go_without_price(self):
+        with patch.object(kv.KavakScraper, "MAX_PRICE_PAGES", 0):
+            [c], http = await self.read([self.catalog()])
+        self.assertEqual((c.precio, len(http.asked)), (None, 1))

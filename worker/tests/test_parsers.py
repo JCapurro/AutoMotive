@@ -130,15 +130,107 @@ class KavakParserTests(unittest.TestCase):
         self.assertEqual((c.anio, c.km, c.precio, c.moneda), (2018, 106_000, 16_110_000.0, "ARS"))
         self.assertEqual((c.vendedor, c.ubicacion), ("concesionaria", "Buenos Aires"))
 
-    def test_promotion_cards_take_the_current_price(self):
-        # Text of a live card (2026-09-27): struck-through "desde" price, then the current one.
-        promo = ('<a data-testid="card-product-547027" href="https://www.kavak.com/ar/venta/'
-                 'ford-fiesta_kinetic_design-16_titanium-sedan-2016"><span>Precio financiando 50%</span>'
-                 '<h3>Ford • Fiesta Kinetic Design</h3><p>2016 • 80.000 km • 1.6 TITANIUM • Manual</p>'
-                 '<span>Precio desde</span><s>$\xa015.100.000</s><span>$</span><span>14.791.000</span>'
-                 '<span>Buenos Aires</span></a>')
-        [c] = kavak.parse_search(promo)
-        self.assertEqual((c.precio, c.moneda, c.ubicacion), (14_791_000.0, "ARS", "Buenos Aires"))
+    @staticmethod
+    def _card(badges: str, price: str, car_id: str = "576903") -> str:
+        # The markup of a live card (26/12/2026), trimmed: badges, title, then the price block.
+        return (f'<a data-testid="card-product-{car_id}" href="https://www.kavak.com/ar/venta/'
+                'volkswagen-golf-14_tsi_comfortline-hatchback-2015"><div>' + "".join(
+                    f'<div><div>{b}</div></div>' for b in badges.split("|") if b) +
+                '</div><h3>Volkswagen • Golf</h3><p>2015 • 101.612 km • 1.4 TSI COMFORTLINE • Manual</p>'
+                f'<div>{price}</div><span>Buenos Aires</span></a>')
+
+    @staticmethod
+    def _price(label: str, *amounts: str) -> str:
+        *struck, main = amounts
+        return (f'<span>{label}' + "".join(f'<span>$\xa0{s}</span>' for s in struck) + '</span>'
+                f'<div><span>$</span><span>{main}</span></div>')
+
+    def card(self, badges: str, label: str, *amounts: str):
+        [c] = kavak.parse_search(self._card(badges, self._price(label, *amounts)))
+        return c
+
+    def test_a_single_cash_price(self):
+        c = self.card("Nuevo ingreso", "Precio de contado", "16.110.000")
+        self.assertEqual((c.precio, c.moneda, c.ubicacion), (16_110_000.0, "ARS", "Buenos Aires"))
+        self.assertEqual(c.atributos, {kavak.PRICE_BASIS: "contado"})
+
+    def test_a_cash_promotion_takes_the_current_price(self):
+        # Outlet: the struck list price, then the cash price it sells at.
+        c = self.card("Outlet|Nuevo ingreso", "Precio de contado", "12.906.029", "11.732.754")
+        self.assertEqual(c.precio, 11_732_754.0)
+        self.assertNotIn(kavak.FINANCED_ONLY, c.atributos)
+
+    def test_a_financing_promotion_takes_the_cash_price(self):
+        # "Precio desde" is the price financing 45 % or more; struck before it, the cash one.
+        for badge in ("Precio financiando desde 45%|Nuevo ingreso", "¡Entrega Inmediata!"):
+            c = self.card(badge, "Precio desde", "22.895.885", "22.205.885")
+            self.assertEqual(c.precio, 22_895_885.0, badge)
+            self.assertEqual(c.atributos, {kavak.PRICE_BASIS: "contado"})
+
+    def test_a_card_without_the_cash_price_is_flagged(self):
+        # A single "Precio desde" (new arrivals) and an Outlet's "Precio desde", whose struck price is
+        # the old list price, not the cash promotion: only the car's page says the cash price.
+        for badges, amounts in (("Nuevo ingreso", ("15.400.000",)),
+                                ("Outlet", ("9.000.000", "7.655.105"))):
+            c = self.card(badges, "Precio desde", *amounts)
+            self.assertEqual(c.atributos.get(kavak.FINANCED_ONLY), "1", badges)
+            self.assertNotIn(kavak.PRICE_BASIS, c.atributos)   # the financed price carries no basis
+
+    def test_a_price_under_an_unknown_label_is_not_taken_for_cash(self):
+        # Kavak renaming "Precio desde": the financed price must not come in as a cash one (a false drop on
+        # every car). Its page says, and the run logs how many cards.
+        with self.assertLogs("collectors.kavak", "WARNING") as logs:
+            c = self.card("Precio financiando desde 45%", "Precio con crédito", "22.895.885", "22.205.885")
+        self.assertEqual(c.atributos, {kavak.FINANCED_ONLY: "1"})
+        self.assertIn("1 cards show a price under no known label", logs.output[0])
+
+    def test_entering_or_leaving_financing_keeps_the_cash_price(self):
+        # The same car, same cash price: listed plain, then with the financing promotion, then
+        # back. The stored price must not move, or it reads as a rise or a drop.
+        plain = self.card("", "Precio de contado", "22.895.885")
+        promo = self.card("Precio financiando desde 45%", "Precio desde", "22.895.885", "22.205.885")
+        back = self.card("Nuevo ingreso", "Precio de contado", "22.895.885")
+        self.assertEqual({plain.precio, promo.precio, back.precio}, {22_895_885.0})
+
+    def test_entering_financing_is_no_price_change_on_ingest(self):
+        from pipeline.ingest import merge, price_drop_pct, published_view
+        stored = {"price": 22_895_885.0, "currency": "ARS", "price_usd": 15_000.0,
+                  "price_published": 22_895_885.0, "price_published_currency": "ARS", "attributes": {}}
+        promo = self.card("Precio financiando desde 45%", "Precio desde", "22.895.885", "22.205.885")
+        incoming = {"price": promo.precio, "currency": promo.moneda, "price_usd": 15_000.0,
+                    "price_published": promo.precio, "price_published_currency": promo.moneda,
+                    "attributes": {}}
+        values, changes = merge(stored, incoming, detail=False)
+        self.assertNotIn("price", changes)
+        self.assertEqual(values["price"], 22_895_885.0)
+        self.assertIn(price_drop_pct(published_view(stored), published_view(values)), (None, 0.0))
+
+    def test_the_old_cards_still_read(self):
+        # Until ~10/2026 a single price was "Precio de contado", a promotion "Precio desde" with
+        # the cash price struck (2026-09-27).
+        cards = kavak.parse_search(html("kavak_search.html"))
+        self.assertEqual([c.precio for c in cards], [16_110_000.0, 12_670_000.0, 12_790_000.0])
+        self.assertFalse(any(kavak.FINANCED_ONLY in c.atributos for c in cards))
+
+    def test_detail_reads_the_cash_price_not_the_offer(self):
+        # Live page (26/12/2026), trimmed: the JSON-LD offer is the financed price.
+        url = "https://www.kavak.com/ar/venta/peugeot-307-16_xs-hatchback-2011?id=575194"
+        page = ('<html><head><script type="application/ld+json">{"@type": "Car", "name": "Peugeot 307",'
+                ' "url": "https://www.kavak.com/ar/venta/peugeot-307-16_xs-hatchback-2011",'
+                ' "offers": {"@type": "Offer", "price": 7655105, "priceCurrency": "ARS"}}</script>'
+                '<script>{"car_id":575194}</script></head><body><h1>Peugeot 307 1.6 XS</h1>'
+                '<p>98.000 km • Buenos Aires</p><div><span>Precio contado</span><s>$ 9.000.000</s>'
+                '<span>$</span><span>7.965.105</span><span>ᴬ</span></div>'
+                '<div><span>Precio financiando 45% o más con Kavak Crédito</span><s>$ 8.690.000</s>'
+                '<span>$</span><span>7.655.105</span></div></body></html>')
+        d = kavak.parse_detail(page, url)
+        self.assertFalse(d.gone)
+        self.assertEqual((d.listing.precio, d.listing.moneda), (7_965_105.0, "ARS"))
+        self.assertEqual(d.listing.atributos.get(kavak.PRICE_BASIS), "contado")
+        # Without the block (pages before 10/2026): the offer, with no basis.
+        old = kavak.parse_detail(page.replace("Precio contado", "Precio"), url).listing
+        self.assertEqual(old.precio, 7_655_105.0)
+        self.assertNotIn(kavak.PRICE_BASIS, old.atributos)
 
     def test_detail(self):
         url = "https://www.kavak.com/ar/venta/ford-fiesta_kinetic_design-16_se-hatchback-2018?id=549997"

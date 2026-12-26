@@ -13,6 +13,7 @@ import { dealerBadges } from "@/lib/dealer-server";
 import { marginAccess, marginLinesFor, marginTeasersFor } from "@/lib/margin-data";
 import { FOLLOW_EMPTY, FOLLOW_FILTERS, FOLLOW_LABEL, type FollowFilter, type InteractionStatus, type Level } from "@/lib/copy";
 import { daysSince, dayMonth, money, pct } from "@/lib/format";
+import { sinceRestate } from "@/lib/price-check";
 import { strictSellerFilterOn, strictSellerUnknown } from "@/lib/seller";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -209,7 +210,8 @@ function watchEvents(
 ): { text: string; tone: string }[] {
   const out: { text: string; tone: string }[] = [];
   if (listing.status === "gone") out.push({ text: "Ya no está disponible", tone: "font-medium text-destructive" });
-  const prices = snapshots.filter((s) => s.price != null);
+  // From the last 'restate' on: before it the price was stored on another basis (docs/KAVAK_PRECIO_CONTADO.md).
+  const prices = sinceRestate(snapshots).filter((s) => s.price != null);
   if (prices.length >= 2) {
     const first = prices[0];
     const last = prices[prices.length - 1];
@@ -224,7 +226,7 @@ function watchEvents(
       out.push({ text: `Subió de precio el ${dayMonth(last.observed_at)}`, tone: "text-muted-foreground" });
     }
   }
-  const edits = snapshots.filter((s) => s.change_kind !== "new" && s.change_kind !== "price");
+  const edits = snapshots.filter((s) => !["new", "price", "restate"].includes(s.change_kind));
   if (edits.length) {
     out.push({ text: `La publicación cambió el ${dayMonth(edits[edits.length - 1].observed_at)}`, tone: "text-muted-foreground" });
   }

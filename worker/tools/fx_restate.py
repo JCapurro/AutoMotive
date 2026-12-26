@@ -12,7 +12,7 @@ the last N days.
 --dry-run only reads: one READ ONLY transaction, today's blue as stored in fx_rates (no network), nothing written.
 --restore writes, in batches of ids, and refuses while app_config.fx_restate.enabled is true (the loop would convert
 them again): switch it off first. It forgets the last applied rate, so switching it on again reconverts. The source is the
-last snapshot with change_kind 'new' or 'price' whose price and currency are the listing's: the price_usd of the day
+last snapshot with change_kind 'new', 'price' or 'restate' whose price and currency are the listing's: the price_usd of the day
 its price was seen. A listing with none is left as it is, and counted.
 """
 from __future__ import annotations
@@ -32,13 +32,13 @@ from db.repos import fx
 from intelligence.config import fx_restate as parse_config
 from pipeline import fx_restate as job
 
-# Where a listing goes back to: its last snapshot of a price change (change_kind 'new' or 'price') whose price and
+# Where a listing goes back to: its last snapshot of a price change (change_kind 'new', 'price' or 'restate') whose price and
 # currency are the listing's own. That is the price_usd of the day its price was seen, the behavior before the
 # reconversion. Snapshots of photos or description also copy the listing's price_usd (so after the reconversion
 # they carry the converted one) and are not a source.
 SNAPSHOTS = ("WITH snap AS (SELECT DISTINCT ON (s.listing_id) s.listing_id, s.price_usd "
              "  FROM listing_snapshots s JOIN listings x ON x.id = s.listing_id "
-             " WHERE s.listing_id = ANY(%(ids)s) AND s.change_kind IN ('new', 'price') "
+             " WHERE s.listing_id = ANY(%(ids)s) AND s.change_kind IN ('new', 'price', 'restate') "
              "   AND s.price_usd IS NOT NULL AND s.price = x.price AND s.currency = x.currency "
              " ORDER BY s.listing_id, s.observed_at DESC, s.id DESC) ")
 COUNT = (SNAPSHOTS + "SELECT count(*) FILTER (WHERE snap.listing_id IS NULL) AS no_source, "

@@ -14,6 +14,9 @@ Item pages are server-rendered with schema.org JSON-LD and read with a plain
 GET. When a car is sold Kavak serves another car of the same model at that
 URL, so fetch_detail compares the page's canonical slug with the one asked for.
 
+Prices are the cash price (26/12/2026; before, the financed one, lower): see
+FINANCED_ONLY for how cards and pages show each.
+
 A target by body type (docs/CARROCERIA.md) reads `/ar/usados/{carroceria}`
 the same way.
 
@@ -107,14 +110,7 @@ def _parse_card(a) -> Listing | None:
     version = rest[0] if rest else None
 
     lines = [ln.strip() for ln in a.get_text("\n").splitlines() if ln.strip()]
-    text = "\n".join(lines)
-    # "Precio de contado $ 16.110.000", or on promotions a struck-through
-    # "Precio desde $ 15.100.000" followed by the current "$ 14.791.000": the last one counts.
-    precio = moneda = None
-    if prices := _PRICE_RE.findall(text.replace("\n", " ")):
-        sym, num = prices[-1]
-        moneda = "USD" if "us" in sym.lower() else "ARS"
-        precio = float(_to_int(num) or 0) or None
+    precio, moneda, cash_known = _card_price(lines)
     location = lines[-1] if lines and not _PRICE_RE.search(lines[-1]) and not _to_int(lines[-1]) else None
 
     title = " ".join(p for p in (marca, modelo, version, str(anio) if anio else None) if p) \
@@ -139,17 +135,89 @@ def _parse_card(a) -> Listing | None:
         vendedor_nombre="Kavak",
         published_at=publication_date(a),
         imagenes=[img["src"]] if img and img.get("src") else [],
+        atributos=({PRICE_BASIS: CASH} if precio is not None else {}) if cash_known else {FINANCED_ONLY: "1"},
     )
+
+
+# Kavak publishes two prices per car: cash ("Precio contado") and with 45 % or
+# more financed by Kavak Crédito, usually ~3 % lower. We store the cash price
+# (26/12/2026; before, the lower one): the financed one makes Kavak look cheaper
+# than it is and a promotion that changes it looks like a price move.
+#
+# The card's label says which one it shows (26/12/2026, 9 cars checked against
+# their pages):
+#   "Precio de contado" [struck $ A] $ B   cash; B is the current one (Outlet).
+#   "Precio desde" $ A $ B (no Outlet)     financed B; the struck A is the cash
+#                                          price ("Precio financiando desde 45%",
+#                                          "¡Entrega Inmediata!").
+#   "Precio desde" $ B                     financed B; the card doesn't show the
+#                                          cash price (new arrivals): only the page.
+#   "Outlet" "Precio desde" $ A $ B        financed B; A is the old list price,
+#                                          not the cash promotion: only the page.
+# (Until ~10/2026 a single price was labeled "Precio de contado".) A card whose
+# cash price is only on its page carries FINANCED_ONLY: the collector reads the
+# page (_cash_price_of) before the card goes anywhere.
+FINANCED_ONLY = "_kavak_financed_only"
+# Every cash price read carries attributes._price_basis = "contado": the rows stored before it hold the
+# financed one, and pipeline/ingest stores the first cash price of each as a 'restate', not a rise.
+PRICE_BASIS, CASH = "_price_basis", "contado"
+_CASH_LABEL, _FROM_LABEL = "precio de contado", "precio desde"
+
+
+def _amount(sym: str, num: str) -> tuple[float | None, str]:
+    return float(_to_int(num) or 0) or None, "USD" if "us" in sym.lower() else "ARS"
+
+
+def _card_price(lines: list[str]) -> tuple[float | None, str | None, bool]:
+    """(price, currency, whether it is the cash price) of a card's text lines."""
+    labels = [i for i, ln in enumerate(lines) if ln.lower().startswith((_CASH_LABEL, _FROM_LABEL))]
+    start = labels[-1] if labels else 0
+    prices = _PRICE_RE.findall(" ".join(lines[start:]))
+    if not prices:
+        return None, None, True
+    if not labels:
+        # A price under a label we don't know (Kavak renaming "Precio desde"): not taken for cash, or every
+        # financed price would come in as a cash one, a ~3 % drop on each. Its page says (FINANCED_ONLY).
+        return (*_amount(*prices[-1]), False)
+    label = lines[start].lower()
+    if label.startswith(_CASH_LABEL):
+        return (*_amount(*prices[-1]), True)
+    outlet = any(ln.lower() == "outlet" for ln in lines[:start])
+    if len(prices) >= 2 and not outlet:
+        return (*_amount(*prices[0]), True)
+    return (*_amount(*prices[-1]), False)
+
+
+def cash_price(doc) -> tuple[float | None, str | None]:
+    """The page's "Precio contado $ [struck] $ current" block: its last amount,
+    before "Precio financiando …". (None, None) when the page has no such block."""
+    text = doc.get_text("\n", strip=True)
+    start = text.find("Precio contado")
+    if start < 0:
+        return None, None
+    end = text.find("Precio financiando", start)
+    block = text[start:end if end > start else start + 200].replace("\n", " ")
+    prices = _PRICE_RE.findall(block)
+    return _amount(*prices[-1]) if prices else (None, None)
 
 
 def parse_search(html: str) -> list[Listing]:
     doc = BeautifulSoup(html, "lxml")
     out: dict[str, Listing] = {}
+    unlabeled = 0
     for a in doc.select(_CARD_SELECTOR):
         listing = _parse_card(a)
         if listing and listing.listing_id not in out:
             out[listing.listing_id] = listing
+            unlabeled += listing.precio is not None and not _labeled(a)
+    if unlabeled:
+        log.warning("kavak: %d cards show a price under no known label (%r, %r): their cash price comes "
+                    "from their pages", unlabeled, _CASH_LABEL, _FROM_LABEL)
     return list(out.values())
+
+
+def _labeled(a) -> bool:
+    return any(ln.strip().lower().startswith((_CASH_LABEL, _FROM_LABEL)) for ln in a.get_text("\n").splitlines())
 
 
 def _shows_car(html: str, car_id: str) -> bool:
@@ -180,13 +248,20 @@ def parse_detail(html: str, url: str, status: int = 200) -> ListingDetail:
         if " km • " in line:
             location = line.split("•", 1)[1].strip()
             break
+    # The JSON-LD offer is the financed price (26/12/2026): the cash one is the
+    # "Precio contado" block, as the card's (see FINANCED_ONLY). Pages without it: the offer.
+    precio, moneda = cash_price(doc)
+    basis = {PRICE_BASIS: CASH} if precio is not None else {}
+    if precio is None:
+        precio = float(offer["price"]) if offer.get("price") else None
+        moneda = {"ARS": "ARS", "USD": "USD"}.get(str(offer.get("priceCurrency") or "").upper())
     return ListingDetail(url, listing=Listing(
         source="kavak",
         listing_id=car_id or asked,
         titulo=str(car.get("name") or asked),
         url=url,
-        precio=float(offer["price"]) if offer.get("price") else None,
-        moneda={"ARS": "ARS", "USD": "USD"}.get(str(offer.get("priceCurrency") or "").upper()),
+        precio=precio,
+        moneda=moneda,
         marca=brand.get("name") if isinstance(brand, dict) else brand,
         modelo=car.get("model"),
         version=car.get("vehicleConfiguration"),
@@ -202,8 +277,8 @@ def parse_detail(html: str, url: str, status: int = 200) -> ListingDetail:
         # The last JSON-LD image is a promotional banner, not the car.
         imagenes=dedupe([i for i in (images if isinstance(images, list) else [images])
                          if "BANNER" not in str(i).upper()]),
-        atributos={k: str(car[k]) for k in ("bodyType", "color", "vehicleConfiguration")
-                   if car.get(k)},
+        atributos={**{k: str(car[k]) for k in ("bodyType", "color", "vehicleConfiguration")
+                      if car.get(k)}, **basis},
     ))
 
 
@@ -257,8 +332,55 @@ async def _page_pause() -> None:
     await asyncio.sleep(random.uniform(2.0, 4.0))
 
 
+# The cash price of each car whose card shows only the financed one, by (car
+# id, card price): the page is read once per car and price, not on every pass.
+# In memory: a restart reads them again (~90 pages, 26/12/2026).
+_CASH_BY_CARD: dict[tuple[str, float], tuple[float, str | None]] = {}
+
+
+async def _cash_price_of(listing: Listing) -> tuple[float, str | None] | None:
+    """The cash price on the car's page, or None when it can't be read (the
+    page fails, shows another car or has no "Precio contado")."""
+    key = (listing.listing_id, listing.precio or 0.0)
+    if key in _CASH_BY_CARD:
+        return _CASH_BY_CARD[key]
+    page = await fetch_page(listing.url)
+    if page.status in (403, 429):
+        raise CollectorBlocked(f"kavak detail: HTTP {page.status}; destination={listing.url}")
+    if page.status >= 400:
+        return None
+    detail = parse_detail(page.html, listing.url, page.status)
+    if detail.gone or not detail.listing or detail.listing.precio is None \
+            or cash_price(soup(page.html))[0] is None:
+        return None
+    _CASH_BY_CARD[key] = (detail.listing.precio, detail.listing.moneda)
+    return _CASH_BY_CARD[key]
+
+
+async def resolve_cash_price(listing: Listing) -> bool:
+    """A card that carries FINANCED_ONLY gets its page's cash price, or no
+    price at all (a missing price never erases the stored one: pipeline/ingest.merge),
+    so the financed one is never stored. Whether a page was read for it."""
+    if not listing.atributos.pop(FINANCED_ONLY, None):
+        return False
+    cached = (listing.listing_id, listing.precio or 0.0) in _CASH_BY_CARD
+    try:
+        cash = await _cash_price_of(listing)
+    except CollectorBlocked:
+        raise
+    except Exception as exc:  # a page that fails costs the price of this pass, not the run
+        log.warning("kavak: cash price of %s: %s: %s", listing.listing_id, type(exc).__name__, exc)
+        cash = None
+    if cash is None:
+        listing.precio = listing.moneda = None
+    else:
+        listing.precio, listing.moneda = cash
+        listing.atributos[PRICE_BASIS] = CASH
+    return not cached
+
+
 class KavakScraper(BaseScraper):
-    DETAIL_PARSER_VERSION = 2
+    DETAIL_PARSER_VERSION = 3  # 3: the cash price ("Precio contado"), not the JSON-LD offer (financed)
     name = "kavak"
     SITE = "https://www.kavak.com"
     BODY_TYPES = frozenset(BODY_TYPE_SLUGS)
@@ -276,6 +398,10 @@ class KavakScraper(BaseScraper):
     # 06/11/2026, 47 on 15/10/2026; SUV 15 (422 cars). A catalog past it is a
     # partial read: raise it.
     MAX_PAGES = 80
+    # Car pages a run reads at most for cash prices the cards don't show
+    # (FINANCED_ONLY): ~90 after a restart, a few a pass after that (26/12/2026).
+    # Past it a card goes without price this pass (the stored one stays).
+    MAX_PRICE_PAGES = 150
 
     @staticmethod
     def matches_filters(item: Listing, f: dict) -> bool:
@@ -316,7 +442,7 @@ class KavakScraper(BaseScraper):
         path = f"/ar/usados/{slug}" if slug else "/ar/usados"
         results = SearchResults()
         seen: set[str] = set()
-        page, pages = 0, None
+        page, pages, price_pages = 0, None, 0
         try:
             while pages is None or page < pages:
                 if page >= self.MAX_PAGES:
@@ -344,6 +470,13 @@ class KavakScraper(BaseScraper):
                     break
                 for listing in fresh:
                     seen.add(listing.listing_id)
+                    if FINANCED_ONLY in listing.atributos:
+                        if price_pages >= self.MAX_PRICE_PAGES:
+                            listing.atributos.pop(FINANCED_ONLY)
+                            listing.precio = listing.moneda = None
+                        elif await resolve_cash_price(listing):
+                            price_pages += 1
+                            await asyncio.sleep(random.uniform(1.0, 2.0))
                     if code and body_type.from_source(listing.carroceria) is None:
                         listing.carroceria = code
                     self.annotate_partial_price(listing)

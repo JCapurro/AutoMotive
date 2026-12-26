@@ -14,6 +14,7 @@ import {
   priceCheckSummary,
   pricePoints,
   publicPriceGap,
+  sinceRestate,
   shareText,
   whatsappHref,
 } from "@/lib/price-check";
@@ -157,6 +158,31 @@ describe("the price history", () => {
       { at: at(1), price: 15900, currency: "USD" },
       { at: at(13), price: 14900, currency: "USD" },
     ]);
+  });
+});
+
+describe("the history since the last restate", () => {
+  const at = (d: number) => `2026-12-${String(d).padStart(2, "0")}T12:00:00Z`;
+  const snaps = [
+    { observed_at: at(1), price: 15_400_000, currency: "ARS", price_usd: 10_000, change_kind: "new" },
+    { observed_at: at(5), price: 15_100_000, currency: "ARS", price_usd: 9_800, change_kind: "price" },
+    { observed_at: at(26), price: 15_590_000, currency: "ARS", price_usd: 10_120, change_kind: "restate" },
+    { observed_at: at(27), price: 15_590_000, currency: "ARS", price_usd: 10_120, change_kind: "images" },
+    { observed_at: at(28), price: 15_200_000, currency: "ARS", price_usd: 9_870, change_kind: "price" },
+  ];
+
+  it("starts at the last restate: the prices before it were on another basis", () => {
+    expect(sinceRestate(snaps).map((s) => s.change_kind)).toEqual(["restate", "images", "price"]);
+    expect(pricePoints(snaps)).toEqual([
+      { at: at(26), price: 15_590_000, currency: "ARS" },
+      { at: at(28), price: 15_200_000, currency: "ARS" },
+    ]);
+  });
+
+  it("is the whole history without a restate", () => {
+    const plain = snaps.slice(0, 2);
+    expect(sinceRestate(plain)).toEqual(plain);
+    expect(pricePoints(plain)).toHaveLength(2);
   });
 });
 
