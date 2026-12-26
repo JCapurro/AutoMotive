@@ -157,7 +157,7 @@ export type Pick = {
   /** Listings of that band on sale, in the visitor's zone (nearby) or the whole country. */
   active: number;
   nearby: boolean;
-  /** Median days until listings of that band stopped being published; null without data. */
+  /** Median days until listings of that band stopped being published; null without data or below MIN_TRUSTED_DAYS. */
   days: number | null;
   /** One positive line: why this one. */
   reason: string;
@@ -256,6 +256,27 @@ export function yearlyDrop(bands: MarketBand[]): number | null {
   return 1 - Math.exp(-num / den);
 }
 
+/**
+ * Below this, a band's median days says more about how it is measured than
+ * about the car: few cases, only listings that already ended, and Mercado
+ * Libre's private listings expiring at day 28–30 whether sold or not (on
+ * 2026-12-26, 7 bands said 0 days and 15 under 10, all with fewer than 30
+ * cases). Such a band counts as having no data: no line, no points.
+ */
+export const MIN_TRUSTED_DAYS = 10;
+
+/** The band's days when they can be trusted, else null. */
+export function trustedDays(days: number | null | undefined): number | null {
+  return days != null && Number.isFinite(days) && days >= MIN_TRUSTED_DAYS ? days : null;
+}
+
+/**
+ * The «venta» strength, without a number: the median days cannot promise how
+ * long one car takes, and a listing that ended was not necessarily sold.
+ * Pending Juan's approval on screen.
+ */
+export const VENTA_LINE = "sus avisos duran menos publicados que la mayoría";
+
 type Candidate = {
   m: MarketModel;
   band: MarketBand;
@@ -320,7 +341,7 @@ export function recommend(
       m,
       band,
       nearby: near != null,
-      days: sameYear?.days ?? band.days ?? null,
+      days: trustedDays(sameYear?.days) ?? trustedDays(band.days),
       drop: yearlyDrop(bands),
       total: country.reduce((s, b) => s + b.active, 0),
       electric: m.fuels.length > 0 && m.fuels.every((f) => f === "electrico"),
@@ -412,7 +433,7 @@ function strength(
 ): string | null {
   const good = 0.6;
   if (p === "valor") return c.drop != null && s.valor[i] >= good ? "pierde poco valor por año" : null;
-  if (p === "venta") return c.days != null && s.venta[i] >= good ? `sale rápido: dura unos ${Math.round(c.days)} días publicado` : null;
+  if (p === "venta") return c.days != null && s.venta[i] >= good ? VENTA_LINE : null;
   if (p === "mantenimiento") {
     if (s.chain === 1) return "distribución por cadena";
     return s.common >= good ? "repuestos y talleres en todos lados" : null;
