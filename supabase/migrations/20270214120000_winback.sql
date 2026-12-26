@@ -55,7 +55,7 @@ on conflict (key) do nothing;
 -- the first admin; a test database without one gets no row).
 insert into public.admin_config_audit (target_type, target_key, actor_id, actor_email, before_value, after_value)
 select 'app_config', 'winback', p.id,
-       coalesce(p.email, '') || ' (migración 20270213120000_winback: llave nueva winback, sin send_at; '
+       coalesce(p.email, '') || ' (migración 20270214120000_winback: llave nueva winback, sin send_at; '
          || 'programar el envío es decisión de Juan)',
        'null'::jsonb, '{"send_at": null, "hours": 24}'::jsonb
   from public.profiles p
@@ -67,7 +67,7 @@ select 'app_config', 'winback', p.id,
 
 insert into public.admin_config_audit (target_type, target_key, actor_id, actor_email, before_value, after_value)
 select 'app_config', 'lifecycle_emails', p.id,
-       coalesce(p.email, '') || ' (migración 20270213120000_winback: kinds.winback_seen_car y kinds.winback_found '
+       coalesce(p.email, '') || ' (migración 20270214120000_winback: kinds.winback_seen_car y kinds.winback_found '
          || 'nuevos, apagados)',
        (c.value #- '{kinds,winback_seen_car}') #- '{kinds,winback_found}', c.value
   from public.profiles p cross join public.app_config c
