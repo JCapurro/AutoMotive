@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from html import escape
 from datetime import datetime, time, timezone
 from pathlib import Path
 
@@ -35,7 +36,7 @@ ALL_ON = {"trial_no_matches": True, "trial_ended": True, "pass_expiring": True, 
           "count_after_expiry": True, "search_activated": True,
           "search_abandoned": False, "search_not_started": False, "search_feedback": False,
           "bonus_trial_offer": False, "bonus_trial_ending": False, "bonus_trial_ended": False,
-          "trial_complete": False}
+          "trial_complete": False, "winback_seen_car": False, "winback_found": False}
 
 
 def render(msg: templates.EmailMessage) -> str:
@@ -70,6 +71,14 @@ WELCOME_CARS = [{"listing_id": 2, "title": "Ford Focus SE 2017", "make": "Ford",
                 {"listing_id": 3, "title": "Ford Focus Titanium 2016", "make": "Ford", "model": "Focus",
                  "year": 2016, "price": 21500000, "currency": "ARS", "km": 91000, "level": "good"},
                 {"listing_id": 4, "title": "Ford Focus S 2015", "level": "match"}]
+
+
+# payload of winback_seen_car (public.winback_car): Juan's approved mock-up, with a drop.
+SEEN_CAR = {"listing_id": 54891, "make": "Volkswagen", "model": "Golf", "trim": "Comfortline", "year": 2018,
+            "title": "Volkswagen Golf Comfortline 2018", "km": 98500, "location": "Capital Federal",
+            "images": ["https://img.example/golf-1.jpg", "https://img.example/golf-2.jpg"],
+            "price": 17800, "currency": "USD", "old_price": 19500}
+SEEN_CAR_SAME = {k: v for k, v in SEEN_CAR.items() if k != "old_price"}
 
 
 BONUS = {"model": "Ford Ka", "found": 652, "new": 41, "below": 5,
@@ -116,6 +125,9 @@ class PlanEmailSnapshotTests(unittest.TestCase):
                                                                {"model": "Ford Ka", "found": 12, "below": 1}),
                           "lifecycle_trial_complete": email("trial_complete",
                                                             {"model": "Ford Focus", "total": 50, "shown": 50, "hidden": 23}),
+                          "lifecycle_winback_seen_car_drop": email("winback_seen_car", SEEN_CAR),
+                          "lifecycle_winback_seen_car": email("winback_seen_car", SEEN_CAR_SAME),
+                          "lifecycle_winback_found": email("winback_found", {"model": "Golf"}),
                           "lifecycle_search_activated_trial_notice": email(
                               "search_activated", {"model": "Ford Focus", "found": 40, "below": 2, "hidden": 38,
                                                    "trial_limit": 50, "trial_left": 10, "trial_notice": True}),
@@ -722,6 +734,86 @@ class BonusTrialEmailTests(unittest.TestCase):
     def test_no_banned_or_forbidden_words(self):
         for kind, payload in (("bonus_trial_offer", BONUS), ("bonus_trial_ending", {"found": 3, "below": 1}),
                               ("bonus_trial_ended", {"found": 3, "below": 1})):
+            msg = email(kind, payload)
+            text = normalize_text(f"{msg.subject} {msg.text} {msg.html}")
+            for term in BANNED + FORBIDDEN_TERMS:
+                self.assertNotRegex(text, rf"\b{normalize_text(term)}\b", term)
+
+
+class WinbackEmailTests(unittest.TestCase):
+    """Reactivación, campaigns 1 and 5 (docs/MAILS_DE_PLAN.md): the texts Juan approved on 26/12/2026."""
+
+    def lines(self, msg: templates.EmailMessage) -> list[str]:
+        return msg.text.split("\n—\n")[0].splitlines()
+
+    def test_a_drop_says_how_much_since_they_looked(self):
+        msg = email("winback_seen_car", SEEN_CAR)
+        self.assertEqual(msg.subject, "Bajó de precio el Golf Comfortline 2018 que miraste")
+        self.assertEqual(self.lines(msg), ["Bajó de precio el Golf que miraste", "Volkswagen Golf Comfortline 2018",
+                                           "Antes: USD 19.500", "USD 17.800", "Bajó USD 1.700 desde que lo miraste.",
+                                           "98.500 km · Capital Federal",
+                                           "Ver si está bien de precio: https://automotive.app/m/41"])
+        self.assertIn("line-through", msg.html)
+        self.assertIn("https://img.example/golf-1.jpg", msg.html)
+        self.assertIn("TU BÚSQUEDA", msg.html)
+        self.assertIn(templates.WINBACK_FOOTER, msg.text)
+        self.assertIn("Dejar de recibir estos emails: https://automotive.app/baja?t=", msg.text)
+        self.assertIsNone(msg.reply_to)
+
+    def test_without_a_drop_it_is_still_published(self):
+        msg = email("winback_seen_car", SEEN_CAR_SAME)
+        self.assertEqual(msg.subject, "El Golf Comfortline 2018 que miraste sigue publicado")
+        self.assertEqual(self.lines(msg), ["El Golf que miraste sigue publicado", "Volkswagen Golf Comfortline 2018",
+                                           "USD 17.800", "98.500 km · Capital Federal",
+                                           "Ver si está bien de precio: https://automotive.app/m/41"])
+        self.assertNotIn("line-through", msg.html)
+        # A higher "old" price is no drop.
+        self.assertNotIn("Bajó", email("winback_seen_car", {**SEEN_CAR, "old_price": 15000}).subject)
+
+    def test_missing_parts_are_left_out(self):
+        car = {"listing_id": 7, "make": "Volkswagen", "model": "Golf", "price": 17800, "currency": "USD",
+               "old_price": 19500}
+        msg = email("winback_seen_car", car)
+        self.assertEqual(msg.subject, "Bajó de precio el Golf que miraste")
+        self.assertNotIn(" · ", msg.text.split("\n—\n")[0])
+        msg = email("winback_seen_car", {"listing_id": 7, "title": "Auto usado", "price": 9000, "currency": "USD"})
+        self.assertEqual(msg.subject, "El auto que miraste sigue publicado")
+
+    def test_never_without_its_car(self):
+        for payload in ({}, {"listing_id": 7}, {"price": 10}, {**SEEN_CAR, "price": 0}):
+            with self.assertRaises(ValueError):
+                email("winback_seen_car", payload)
+
+    def test_found_is_juan_asking_with_bought_as_a_small_link(self):
+        links = Links("https://automotive.app", "s" * 32)
+        row = {"id": 41, "kind": "winback_found", "payload": {"model": "Golf"}, "unsubscribe_token": TOKEN,
+               "user_id": "u-1"}
+        msg = templates.lifecycle_email(row, links, NOW, remarketing=REMARKETING)
+        self.assertEqual(msg.subject, "¿Encontraste tu Golf?")
+        bought = links.feedback(41, "bought", owner="u-1")
+        self.assertIn("/f/41?r=bought&s=", bought)
+        self.assertEqual(self.lines(msg), ["¿Encontraste tu Golf?", templates.FOUND_HELLO, templates.FOUND_REPLY,
+                                           "Sigo buscando: https://automotive.app/m/41", f"Ya compré: {bought}"])
+        self.assertIn(f'href="{escape(bought)}"', msg.html)
+        self.assertEqual(msg.reply_to, "juan@automotive.test")
+        self.assertIn(templates.WINBACK_FOOTER, msg.text)
+
+    def test_found_without_model_or_reply_to(self):
+        msg = email("winback_found", {}, remarketing={})
+        self.assertEqual(msg.subject, "¿Encontraste tu auto?")
+        self.assertNotIn(templates.FOUND_REPLY, msg.text)
+        self.assertNotIn(templates.FOUND_REPLY, msg.html)
+        self.assertIsNone(msg.reply_to)
+
+    def test_off_by_default_and_claimed_last_car_first(self):
+        from notifications.lifecycle import KINDS
+        self.assertFalse(settings({})["kinds"]["winback_seen_car"])
+        self.assertFalse(settings({})["kinds"]["winback_found"])
+        self.assertEqual(KINDS[-2:], ("winback_seen_car", "winback_found"))
+
+    def test_no_banned_or_forbidden_words(self):
+        for kind, payload in (("winback_seen_car", SEEN_CAR), ("winback_seen_car", SEEN_CAR_SAME),
+                              ("winback_found", {"model": "Golf"})):
             msg = email(kind, payload)
             text = normalize_text(f"{msg.subject} {msg.text} {msg.html}")
             for term in BANNED + FORBIDDEN_TERMS:

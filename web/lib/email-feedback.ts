@@ -6,11 +6,11 @@
  * "m": same email, same owner, only feedback and never authentication.
  */
 import { alertLinkSecrets, validAlertLinkSignature } from "@/lib/alert-session";
-import { REMARKETING_KINDS } from "@/lib/email-feedback-reasons";
+import { FEEDBACK_KINDS } from "@/lib/email-feedback-reasons";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * The sent remarketing email this link belongs to, or null. With
+ * The sent remarketing (or «¿Encontraste tu …?») email this link belongs to, or null. With
  * ALERT_LINK_SECRET the signature must check out; without it the worker
  * sends unsigned links, and those are taken as they come.
  */
@@ -20,7 +20,7 @@ export async function feedbackEmail(id: number, signature: string | null): Promi
     .select("user_id, kind, status, payload")
     .eq("id", id)
     .maybeSingle();
-  if (!data || data.status !== "sent" || !REMARKETING_KINDS.includes(data.kind)) return null;
+  if (!data || data.status !== "sent" || !FEEDBACK_KINDS.includes(data.kind)) return null;
   const secrets = alertLinkSecrets();
   if (secrets.length && !validAlertLinkSignature({ scope: "m", id, signature }, data.user_id, secrets)) return null;
   const payload = data.payload && typeof data.payload === "object" && !Array.isArray(data.payload) ? data.payload : {};

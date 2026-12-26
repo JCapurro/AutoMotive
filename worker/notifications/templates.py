@@ -1014,6 +1014,8 @@ def lifecycle_email(row: Mapping[str, Any], links: Links, now: datetime, *,
     kind = row["kind"]
     if kind in REMARKETING_KINDS:
         return remarketing_email(row, links, now, remarketing=remarketing)
+    if kind in WINBACK_KINDS:
+        return winback_email(row, links, now, remarketing=remarketing)
     c, title = lifecycle_content(kind, row.get("payload") or {}, links.lifecycle(row["id"], owner=row.get("user_id")),
                                  offer=offer, limits=limits)
     footer = LIFECYCLE_FOOTER[kind]
@@ -1124,3 +1126,107 @@ def remarketing_email(row: Mapping[str, Any], links: Links, now: datetime, *,
                              eyebrow=REMARKETING_EYEBROW, title=title, preheader=line,
                              open_pixel_url=links.open_pixel("m", row["id"]), secondary=feedback)
     return EmailMessage(title, "\n".join(text), html, reply_to=remarketing_settings(remarketing)["reply_to"])
+
+
+# ---------------------------------------------------------------------------
+# Reactivación (docs/MAILS_DE_PLAN.md, «Reactivación»): one-off emails for
+# trials that ended more than 22 days ago, texts approved by Juan on
+# 26/12/2026. Same brand template; the button goes through /m/<id>.
+#   winback_seen_car  a car the account looked at, still published, with its
+#                     price drop when there is one; button to its public
+#                     page /precio/<id>-<sig> (the row's target, set by the worker).
+#   winback_found     «¿Encontraste tu {modelo}?», from Juan; button to
+#                     /app/bonus and a small «Ya compré» link to /f/<id>?r=bought.
+#                     Replies go to app_config.remarketing.reply_to.
+# ---------------------------------------------------------------------------
+
+WINBACK_KINDS = ("winback_seen_car", "winback_found")
+WINBACK_EYEBROW = "TU BÚSQUEDA"
+WINBACK_FOOTER = "Recibís este email porque hubo una búsqueda activa en Ese Auto con esta dirección."
+SEEN_DROP_SUBJECT = "Bajó de precio el {car} que miraste"
+SEEN_DROP_TITLE = "Bajó de precio el {model} que miraste"
+SEEN_DROP_LINE = "Bajó {amount} desde que lo miraste."
+SEEN_SUBJECT = "El {car} que miraste sigue publicado"
+SEEN_TITLE = "El {model} que miraste sigue publicado"
+SEEN_ANY = "auto"
+SEEN_CTA = "Ver si está bien de precio"
+FOUND_TITLE = "¿Encontraste tu {model}?"
+FOUND_TITLE_ANY = "¿Encontraste tu auto?"
+FOUND_HELLO = ("Hola, soy Juan, de Ese Auto. Si seguís buscando, te reactivo la búsqueda 7 días gratis, "
+               "sin tarjeta.")
+FOUND_REPLY = "Y si querés contarme cómo te fue, respondé este mail."
+FOUND_CTA = "Sigo buscando"
+FOUND_BOUGHT = "Ya compré"
+
+
+def _amount(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _text(value: Any) -> str | None:
+    return str(value).strip() or None if isinstance(value, (str, int)) and not isinstance(value, bool) else None
+
+
+def winback_seen_car_content(payload: Mapping[str, Any], url: str) -> tuple[Content, str]:
+    """Campaign 1: the car (public.winback_car) with its drop, or that it is still published."""
+    now_price = _amount(payload.get("price"))
+    if now_price is None or not isinstance(payload.get("listing_id"), int):
+        raise ValueError("winback_seen_car without its car")
+    model = _text(payload.get("model"))
+    car = " ".join(x for x in (model, _text(payload.get("trim")), _text(payload.get("year"))) if x) if model else None
+    currency = payload.get("currency") if isinstance(payload.get("currency"), str) else None
+    listing = {"make": payload.get("make"), "model": payload.get("model"), "trim": payload.get("trim"),
+               "year": payload.get("year"), "title": payload.get("title"), "price": now_price,
+               "currency": currency, "mileage_km": payload.get("km")}
+    old = _amount(payload.get("old_price"))
+    drop = old - now_price if old is not None and old > now_price else None
+    lines = [SEEN_DROP_LINE.format(amount=copy.money(drop, currency))] if drop else []
+    where = " · ".join(x for x in (km(listing), _text(payload.get("location"))) if x)
+    if where:
+        lines.append(where)
+    if drop:
+        subject, title = (SEEN_DROP_SUBJECT.format(car=car or SEEN_ANY),
+                          SEEN_DROP_TITLE.format(model=model or SEEN_ANY))
+    else:
+        subject, title = SEEN_SUBJECT.format(car=car or SEEN_ANY), SEEN_TITLE.format(model=model or SEEN_ANY)
+    c = Content(title, subject, vehicle=vehicle(listing), lines=lines, link=Link(SEEN_CTA, url),
+                images=image_urls(payload.get("images")), price=price(listing),
+                previous_price=copy.money(old, currency) if drop else None)
+    return c, title
+
+
+def winback_email(row: Mapping[str, Any], links: Links, now: datetime, *,
+                  remarketing: Mapping[str, Any] | None = None) -> EmailMessage:
+    """One winback email for a lifecycle_emails row (id, kind, payload, user_id, unsubscribe_token)."""
+    kind, payload = row["kind"], row.get("payload") or {}
+    action = links.lifecycle(row["id"], owner=row.get("user_id"))
+    reply_to = None
+    secondary = None
+    if kind == "winback_seen_car":
+        c, title = winback_seen_car_content(payload, action)
+    elif kind == "winback_found":
+        model = _text(payload.get("model"))
+        title = FOUND_TITLE.format(model=model) if model else FOUND_TITLE_ANY
+        reply_to = remarketing_settings(remarketing)["reply_to"]
+        c = Content(title, title, lines=[FOUND_HELLO, *([FOUND_REPLY] if reply_to else [])],
+                    link=Link(FOUND_CTA, action))
+        secondary = Link(FOUND_BOUGHT, links.feedback(row["id"], "bought", owner=row.get("user_id")))
+    else:
+        raise ValueError(f"unknown winback kind: {kind}")
+
+    unsubscribe = links.unsubscribe(row.get("unsubscribe_token"))
+    text = [title, *[x for x in (c.vehicle, f"Antes: {c.previous_price}" if c.previous_price else None, c.price) if x],
+            *c.lines, f"{c.link.label}: {c.link.url}"]
+    if secondary:
+        text.append(f"{secondary.label}: {secondary.url}")
+    text += ["", "—", WINBACK_FOOTER]
+    if unsubscribe:
+        text.append(f"{UNSUBSCRIBE}: {unsubscribe}")
+    html = render_email_html(c, kind=kind, now=now, day=None, detail_url=None, app_url=None,
+                             unsubscribe_url=unsubscribe, footer=WINBACK_FOOTER, unsubscribe_label=UNSUBSCRIBE,
+                             eyebrow=WINBACK_EYEBROW, title=title, preheader=c.lines[0] if c.lines else title,
+                             open_pixel_url=links.open_pixel("m", row["id"]), secondary=secondary)
+    return EmailMessage(c.subject, "\n".join(text), html, reply_to=reply_to)

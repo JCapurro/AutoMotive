@@ -45,6 +45,9 @@ export const LIFECYCLE_KINDS = {
   bonus_trial_ended: { label: "Fin de la prueba adicional", enabled: false },
   // Prueba de 50 publicaciones (docs/PRUEBA_COMPLETA.md): sent only with trial_reserve.notice_since.
   trial_complete: { label: "Prueba completa", enabled: false },
+  // Reactivación (one-off, docs/MAILS_DE_PLAN.md): sent only inside app_config.winback's window.
+  winback_seen_car: { label: "Reactivación: el auto que miraste", enabled: false },
+  winback_found: { label: "Reactivación: ¿encontraste tu auto?", enabled: false },
 } as const;
 export const LIFECYCLE_DEFAULTS = { enabled: true, send_from: "09:00", send_until: "21:00", window_hours: 48, max_per_day: 30 };
 const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Usá un horario HH:MM entre 00:00 y 23:59.");

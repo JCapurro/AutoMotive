@@ -8,8 +8,9 @@ import { feedbackEmail } from "@/lib/email-feedback";
 import {
   FEEDBACK_COMMENT_MAX,
   FEEDBACK_REASONS,
+  chosenReason,
+  feedbackCopy,
   feedbackEmailId,
-  feedbackReason,
   offeredReasons,
 } from "@/lib/email-feedback-reasons";
 
@@ -20,16 +21,16 @@ export const dynamic = "force-dynamic";
 
 /**
  * The feedback link of a remarketing email (docs/MAILS_DE_PLAN.md,
- * «Remarketing»). Opening it records nothing — mail scanners open links
- * too —; the button does. A link with ?r= comes with that reason marked.
+ * «Remarketing»), and «Ya compré» of «¿Encontraste tu …?» («Reactivación»).
+ * Opening it records nothing — mail scanners open links too —; the button
+ * does. A link with ?r= comes with that reason marked.
  */
 export default async function FeedbackPage({ params, searchParams }: PageProps<"/f/[emailId]">) {
   const [{ emailId }, query] = await Promise.all([params, searchParams]);
   const id = feedbackEmailId(emailId);
   const signature = typeof query.s === "string" ? query.s : null;
   const email = id == null ? null : await feedbackEmail(id, signature);
-  const done = query.listo === "1";
-  const chosen = feedbackReason(query.r);
+  const done = query.listo === "1" || query.listo === "compro";
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
@@ -38,16 +39,20 @@ export default async function FeedbackPage({ params, searchParams }: PageProps<"
         {done ? (
           <CardHeader>
             <CardTitle className="text-lg">Gracias por contarnos</CardTitle>
-            <CardDescription>
-              Lo leemos todo. Si en algún momento querés probar, <Link href="/app/searches/new" className="underline">
-              armá tu búsqueda acá</Link>.
-            </CardDescription>
+            {query.listo === "compro" ? (
+              <CardDescription>Lo leemos todo.</CardDescription>
+            ) : (
+              <CardDescription>
+                Lo leemos todo. Si en algún momento querés probar, <Link href="/app/searches/new" className="underline">
+                armá tu búsqueda acá</Link>.
+              </CardDescription>
+            )}
           </CardHeader>
         ) : email && id != null ? (
           <>
             <CardHeader>
-              <CardTitle className="text-lg">¿Qué te frenó?</CardTitle>
-              <CardDescription>Elegí lo que más se acerque. Si querés, sumá unas palabras.</CardDescription>
+              <CardTitle className="text-lg">{feedbackCopy(email.kind).title}</CardTitle>
+              <CardDescription>{feedbackCopy(email.kind).description}</CardDescription>
             </CardHeader>
             <CardContent>
               <form action={sendFeedback} className="space-y-4">
@@ -57,7 +62,7 @@ export default async function FeedbackPage({ params, searchParams }: PageProps<"
                   <legend className="sr-only">Motivo</legend>
                   {offeredReasons(email.kind, email.after).map((reason) => (
                     <label key={reason} className="flex items-center gap-2 text-sm">
-                      <input type="radio" name="r" value={reason} defaultChecked={reason === chosen} required />
+                      <input type="radio" name="r" value={reason} defaultChecked={reason === chosenReason(email.kind, query.r)} required />
                       {FEEDBACK_REASONS[reason]}
                     </label>
                   ))}
