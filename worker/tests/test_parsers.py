@@ -51,6 +51,34 @@ class MercadoLibreParserTests(unittest.TestCase):
         self.assertEqual(l.atributos["Tipo de carrocería"], "SUV")
         self.assertIsNotNone(l.published_at)       # "Publicado hace 7 meses"
 
+    def test_seller_type_from_the_label(self):
+        # Mercado Libre's page since 16/12/2026: the seller box's label says it.
+        url = "https://auto.mercadolibre.com.ar/MLA-1675249827-toyota-corolla-cross-18-hev-seg-ecvt-_JM"
+        page = html("mercadolibre_detail_seller_label.html")
+        l = mercadolibre.parse_detail(page, url).listing
+        self.assertEqual((l.vendedor, l.vendedor_nombre), ("concesionaria", "Toyota Jorge Ferro"))
+
+        private = page.replace("Concesionaria con identidad verificada",
+                               "Vendedor particular con identidad verificada")
+        self.assertEqual(mercadolibre.parse_detail(private, url).listing.vendedor, "particular")
+
+    def test_seller_type_from_the_old_header(self):
+        url = "https://auto.mercadolibre.com.ar/MLA-1675249827-toyota-corolla-cross-18-hev-seg-ecvt-_JM"
+        page = html("mercadolibre_detail.html")
+        self.assertEqual(mercadolibre.parse_detail(page, url).listing.vendedor, "concesionaria")
+        private = page.replace("Información de la concesionaria", "Información del particular")
+        self.assertNotEqual(private, page)
+        self.assertEqual(mercadolibre.parse_detail(private, url).listing.vendedor, "particular")
+        store = page.replace("Información de la concesionaria", "Información de la tienda")
+        self.assertEqual(mercadolibre.parse_detail(store, url).listing.vendedor, "concesionaria")
+
+    def test_seller_type_unknown_without_label(self):
+        # «Ver más vehículos del vendedor» is in the box, not the seller's type.
+        url = "https://auto.mercadolibre.com.ar/MLA-1675249827-toyota-corolla-cross-18-hev-seg-ecvt-_JM"
+        page = html("mercadolibre_detail_seller_label.html").replace(
+            "Concesionaria con identidad verificada", "")
+        self.assertIsNone(mercadolibre.parse_detail(page, url).listing.vendedor)
+
     def test_detail_gone(self):
         self.assertEqual(mercadolibre.parse_detail("", "u", status=404).gone_reason, "404")
         paused = "<html><body><p>Publicación pausada</p></body></html>"

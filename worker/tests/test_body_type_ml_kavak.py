@@ -127,7 +127,7 @@ class MercadoLibreBodyTypeTests(unittest.TestCase):
                              flags=re.S)
         self.assertNotIn("Tipo de carrocer", without_row)
         self.assertEqual(ml.parse_detail(without_row, url).listing.carroceria, "SUV")
-        self.assertEqual(ml.MercadoLibreScraper.DETAIL_PARSER_VERSION, 3)
+        self.assertGreaterEqual(ml.MercadoLibreScraper.DETAIL_PARSER_VERSION, 3)
 
 
 class MercadoLibreBodyTypeSearchTests(unittest.IsolatedAsyncioTestCase):

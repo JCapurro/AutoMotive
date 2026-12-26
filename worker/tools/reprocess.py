@@ -39,6 +39,7 @@ from db.repos.fx import quote_for_today
 from intelligence.copy import money
 from normalization.description_facts import DescriptionFacts, parse, resolve_price
 from normalization import color as paint
+from normalization import transmission as tx
 from normalization.listing import stored_body_type, stored_color_update
 from normalization.price_check import keyword_partial
 from normalization.vehicle import CatalogModel, resolve_trim
@@ -173,6 +174,7 @@ async def reprocess_raw(*, dry_run: bool, source: str | None = None, outdated: b
     """--raw. Stored pages → parse_detail() → ingest, without marking anything seen."""
     below = {name: cls.DETAIL_PARSER_VERSION for name, cls in REGISTRY.items()} if outdated else None
     total = IngestResult()
+    sellers = {"recovered": 0, "changed": 0, "lost": 0}   # --dry-run: seller_type vs stored
     async for page in raw_pages.iter_for_reparse(source=source, below_version=below):
         if page.source not in REGISTRY:
             continue
@@ -184,15 +186,26 @@ async def reprocess_raw(*, dry_run: bool, source: str | None = None, outdated: b
             continue
         async with db.connection() as cx:
             row = await (await cx.execute(
-                "SELECT id, source, external_id, url, make, model, status FROM listings WHERE id = %s",
+                "SELECT id, source, external_id, url, make, model, status, seller_type::text AS seller_type "
+                "  FROM listings WHERE id = %s",
                 (page.listing_id,))).fetchone()
         if row is None or row["status"] != "active":
             continue
         if dry_run:
             found = None if detail.gone else paint.source_color(detail.listing.atributos)
+            seller = None if detail.gone else tx.seller_type(detail.listing.vendedor)
+            if not detail.gone:
+                stored = row["seller_type"]
+                if seller and not stored:
+                    sellers["recovered"] += 1
+                elif seller and seller != stored:
+                    sellers["changed"] += 1
+                elif stored and not seller:
+                    sellers["lost"] += 1
             what = "ya no está" if detail.gone else \
                 f"descripción de {len(detail.listing.descripcion or '')} caracteres" + \
-                (f" · color {found[0]} ({found[1]})" if found else "")
+                (f" · color {found[0]} ({found[1]})" if found else "") + \
+                (f" · vendedor {seller} (guardado: {row['seller_type'] or '—'})" if seller or row["seller_type"] else "")
             print(f"#{page.listing_id:<6} {page.source:<12} {what}")
             continue
         result = await ingest_detail(dict(row), detail, stage="reprocess", seen=False)
@@ -200,6 +213,9 @@ async def reprocess_raw(*, dry_run: bool, source: str | None = None, outdated: b
         await raw_pages.mark_parsed(page.listing_id, scraper.DETAIL_PARSER_VERSION)
         for e in result.events:
             print(f"#{e.listing_id:<6} {page.source:<12} {e.kind}: {', '.join(e.changes) or '—'}")
+    if dry_run:
+        print(f"tipo de vendedor: {sellers['recovered']} lo recuperarían, {sellers['changed']} cambiarían, "
+              f"{sellers['lost']} lo perderían (el ingreso no borra uno guardado)")
     return total
 
 

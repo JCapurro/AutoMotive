@@ -398,8 +398,16 @@ def parse_detail(html: str, url: str, status: int = 200) -> ListingDetail:
     subtitle = text_of(doc.select_one(".ui-pdp-subtitle, .ui-pdp-header__subtitle")) or ""
     published = re.search(r"publicad[oa]\s+(.+)$", subtitle, re.IGNORECASE)
 
-    seller_header = _plain(text_of(doc.select_one(".ui-vip-seller-profile__header")) or "")
-    vendedor = ("concesionaria" if "concesionaria" in seller_header or "tienda oficial" in seller_header
+    # Since 16/12/2026 the seller box says it in a label («Vendedor particular
+    # con identidad verificada» / «Concesionaria con identidad verificada»);
+    # before, in its header («Información del particular» / «… de la
+    # concesionaria»). Only the label's text: the box also says «Ver más
+    # vehículos del vendedor».
+    seller_header = _plain(
+        text_of(doc.select_one(".ui-vip-seller-profile .ui-vip-profile-info__label"))
+        or text_of(doc.select_one(".ui-vip-seller-profile__header")) or "")
+    # «Información de la tienda»: an official store, always a dealer.
+    vendedor = ("concesionaria" if "concesionaria" in seller_header or "tienda" in seller_header
                 else "particular" if "vendedor" in seller_header or "particular" in seller_header
                 else None)
     seller_name = text_of(doc.select_one(".ui-pdp-seller-validated__title"))
@@ -557,7 +565,8 @@ def _searched_body_type(filters: dict) -> str | None:
 
 
 class MercadoLibreScraper(BaseScraper):
-    DETAIL_PARSER_VERSION = 3  # 3: Listing.carroceria ("Tipo de carrocería", JSON-LD bodyType)
+    DETAIL_PARSER_VERSION = 4  # 3: Listing.carroceria ("Tipo de carrocería", JSON-LD bodyType)
+                               # 4: seller type from the profile label (ML's 16/12/2026 page)
     name = "mercadolibre"
     BODY_TYPES = frozenset(code for code, ids in IDS_BY_BODY_TYPE.items() if ids)
 
