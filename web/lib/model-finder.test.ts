@@ -8,13 +8,16 @@ import {
   finderCookieValue,
   type MarketBand,
   type MarketModel,
+  MIN_TRUSTED_DAYS,
   modelFinderConfig,
   parseAnswers,
   parseFinderCookie,
   pickBand,
   recommend,
   searchPrompt,
+  trustedDays,
   trustedBands,
+  VENTA_LINE,
   yearlyDrop,
 } from "@/lib/model-finder";
 
@@ -170,13 +173,38 @@ describe("recommend", () => {
   it("sells fast only with data: a model without days is neither preferred nor dropped", () => {
     const market = [
       car("A", "SinDato", { bands: [band(2020, 13_000, 50)] }),
-      car("B", "Rapido", { bands: [band(2020, 13_000, 50, "todas", 9)] }),
+      car("B", "Rapido", { bands: [band(2020, 13_000, 50, "todas", 14)] }),
       car("C", "Lento", { bands: [band(2020, 13_000, 50, "todas", 60)] }),
     ];
     const picks = recommend(market, answers({ priorities: ["venta"] }), opts).picks;
     expect(picks.map((p) => p.model)).toEqual(["Rapido", "SinDato", "Lento"]);
-    expect(picks[0].reason).toMatch(/^Sale rápido: dura unos 9 días publicado/);
+    expect(picks[0].reason).toBe(`${VENTA_LINE.charAt(0).toUpperCase()}${VENTA_LINE.slice(1)} y hay 50 a la venta en el país`);
     expect(picks[1].days).toBeNull();
+  });
+
+  it("a band of 0 days (or under the floor) counts as no data: no line, no points", () => {
+    const market = [
+      car("Ford", "Ranger", { body_types: ["pickup"], bands: [band(2020, 13_000, 50, "todas", 0)] }),
+      car("Toyota", "Hilux", { body_types: ["pickup"], bands: [band(2020, 13_000, 50, "todas", MIN_TRUSTED_DAYS - 0.5)] }),
+      car("VW", "Amarok", { body_types: ["pickup"], bands: [band(2020, 13_000, 50, "todas", 25)] }),
+      car("Nissan", "Frontier", { body_types: ["pickup"], bands: [band(2020, 13_000, 50, "todas", 40)] }),
+    ];
+    const picks = recommend(market, answers({ use: "trabajo", priorities: ["venta"] }), opts).picks;
+    expect(picks.find((p) => p.model === "Ranger")?.days).toBeNull();
+    expect(picks.find((p) => p.model === "Hilux")?.days).toBeNull();
+    // 0 days no longer puts the Ranger first: the trusted fast one leads, the unknown ones sit in the middle.
+    expect(picks.map((p) => p.model)).toEqual(["Amarok", "Ranger", "Hilux", "Frontier"]);
+    for (const p of picks) expect(p.reason).not.toMatch(/\d+ días|0 días/);
+    expect(picks[0].reason).toMatch(new RegExp(`^${VENTA_LINE.charAt(0).toUpperCase()}`));
+    expect(picks.find((p) => p.model === "Ranger")?.reason).not.toMatch(/avisos duran/);
+  });
+
+  it("an untrusted country band falls back to a trusted zone band, never to 0", () => {
+    const market = [car("A", "Uno", { bands: [band(2020, 13_000, 50, "todas", 0), band(2020, 13_000, 20, "amba", 18)] })];
+    expect(recommend(market, answers(), { ...opts, zone: "amba" }).picks[0].days).toBe(18);
+    expect(trustedDays(0)).toBeNull();
+    expect(trustedDays(null)).toBeNull();
+    expect(trustedDays(MIN_TRUSTED_DAYS)).toBe(MIN_TRUSTED_DAYS);
   });
 
   it("cheap maintenance prefers a chain", () => {
