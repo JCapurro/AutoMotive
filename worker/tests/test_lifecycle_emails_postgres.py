@@ -1249,3 +1249,351 @@ class BonusTrialTests(LifecycleCase):
                                 user, user)
         self.assertEqual((row["fresh"], row["n"]), (True, 1))
         self.assertEqual((await self.bonus(user))["state"], "unavailable")    # once per account
+
+
+SECRET_LINKS = Links("https://automotive.app", "w" * 32)
+
+
+class WinbackTests(LifecycleCase):
+    """Reactivación, campaigns 1 and 5 (docs/MAILS_DE_PLAN.md, «Reactivación»): one-off,
+    app_config.winback's window, one of the two per account, re-checked before sending."""
+
+    WINBACK_ON = {"winback_seen_car": True, "winback_found": True}
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        async with db.connection() as cx:
+            self.saved += await (await cx.execute(
+                "SELECT key, value FROM app_config WHERE key IN ('winback', 'remarketing')")).fetchall()
+        # Only the winback kinds, so the other plan emails of these old trials stay out of the way.
+        await self.config(kinds={**{k: False for k in DEFAULTS["kinds"]}, **self.WINBACK_ON})
+        await self.window(hours_ago=1)
+
+    async def window(self, *, hours_ago: float | None, hours: object = 24) -> None:
+        """app_config.winback: send_at that long ago (None: null)."""
+        if hours_ago is None:
+            send_at = None
+        else:
+            [row] = await self.rows("SELECT to_char((now() - make_interval(secs => %s)) AT TIME ZONE "
+                                    "'America/Argentina/Buenos_Aires', 'YYYY-MM-DD\"T\"HH24:MI:SS') || '-03:00' AS t",
+                                    hours_ago * 3600)
+            send_at = row["t"]
+        await self.rows("INSERT INTO app_config (key, value) VALUES ('winback', %s) "
+                        "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                        Jsonb({"send_at": send_at, "hours": hours}))
+        app_config.clear_config_cache()
+
+    async def old_trial(self, days: float = 30) -> str:
+        """An account whose 72 h trial ended `days` ago and never paid."""
+        return await self.account(trial_ended_hours_ago=days * 24)
+
+    async def car(self, *, price: float = 17800, currency: str = "USD", seen_hours_ago: float = 2,
+                  status: str = "active", partial: bool = False) -> int:
+        ref = uuid4().hex[:10]
+        async with db.connection() as cx:
+            await cx.execute("SET LOCAL session_replication_role = replica")
+            [row] = await (await cx.execute(
+                "INSERT INTO listings (source, external_id, url, title, make, model, trim, year, price, currency, "
+                "                      mileage_km, location_text, images, status, price_partial, last_seen_at, "
+                "                      first_seen_at) "
+                "VALUES ('mercadolibre', %s, %s, 'Volkswagen Golf Comfortline 2018', 'Volkswagen', 'Golf', "
+                "        'Comfortline', 2018, %s, %s, 98500, 'Capital Federal', '[\"https://img.example/golf-1.jpg\"]', "
+                "        %s, %s, now() - make_interval(secs => %s), now() - interval '40 days') RETURNING id",
+                (ref, f"https://example.test/{ref}", price, currency, status, partial, seen_hours_ago * 3600))).fetchall()
+        return row["id"]
+
+    async def snapshot(self, listing: int, price: float, *, days_ago: float, currency: str = "USD") -> None:
+        await self.rows("INSERT INTO listing_snapshots (listing_id, observed_at, price, currency, attrs_hash, change_kind) "
+                        "VALUES (%s, now() - make_interval(secs => %s), %s, %s, 'h', 'price')",
+                        listing, days_ago * 86400, price, currency)
+
+    async def event(self, user: str, name: str, listing: object = None, *, days_ago: float = 3) -> None:
+        props = {} if listing is None else {"listing_id": listing}
+        async with db.connection() as cx:
+            await cx.execute("SET LOCAL session_replication_role = replica")
+            await cx.execute("INSERT INTO events (user_id, name, props, created_at) "
+                             "VALUES (%s, %s, %s, now() - make_interval(secs => %s))",
+                             (user, name, Jsonb(props), days_ago * 86400))
+
+    async def viewed(self, user: str, *, then: float = 19500, now_price: float = 17800, days_ago: float = 3,
+                     name: str = "listing_detail_viewed", **kw) -> int:
+        """A car the account looked at `days_ago`, priced `then` at the time and `now_price` today."""
+        listing = await self.car(price=now_price, **kw)
+        await self.snapshot(listing, then, days_ago=days_ago + 5, currency=kw.get("currency", "USD"))
+        await self.event(user, name, listing, days_ago=days_ago)
+        return listing
+
+    async def found_audience(self, user: str, *, model: str = "Golf") -> int:
+        """Campaign 5: went out to a listing (one no longer active), a search that found something."""
+        gone = await self.car(status="gone")
+        await self.event(user, "listing_outbound_clicked", gone)
+        profile = await self.search(user, model, "Volkswagen")
+        await self.match(profile, hours_ago=30 * 24 + 5)
+        return profile
+
+    async def send(self, now: datetime | None = None, *, links: Links = SECRET_LINKS, channel="default") -> int:
+        return await super().send(now, links=links, channel=channel)
+
+    # -- the window and the switches ------------------------------------------
+
+    async def test_nothing_without_an_open_window(self):
+        user = await self.old_trial()
+        await self.viewed(user)
+        for hours_ago, hours in ((None, 24), (-2, 24), (30, 24), (1, 0), (1, 500), (1, "24")):
+            with self.subTest(hours_ago=hours_ago, hours=hours):
+                await self.window(hours_ago=hours_ago, hours=hours)
+                self.assertEqual(await self.send(), 0)
+        for send_at in ("now", "tomorrow", "2026-12-27 11:30", "no"):
+            with self.subTest(send_at=send_at):
+                await self.rows("UPDATE app_config SET value = %s WHERE key = 'winback'",
+                                Jsonb({"send_at": send_at, "hours": 24}))
+                self.assertEqual(await self.send(), 0)
+        self.assertEqual(await self.rows("SELECT * FROM lifecycle_emails"), [])
+        await self.window(hours_ago=1)
+        self.assertEqual(await self.send(), 1)
+
+    async def test_off_unless_each_kind_is_explicitly_on(self):
+        user = await self.old_trial()
+        await self.viewed(user)
+        await self.config(kinds={k: False for k in DEFAULTS["kinds"]})
+        self.assertEqual(await self.send(), 0)
+        await self.rows("UPDATE app_config SET value = value #- '{kinds,winback_seen_car}' WHERE key = 'lifecycle_emails'")
+        [row] = await self.rows("SELECT count(*) AS n FROM claim_lifecycle_emails('winback_seen_car', '48 hours', 10)")
+        self.assertEqual(row["n"], 0)
+
+    async def test_the_first_tick_after_send_at_sends(self):
+        user = await self.old_trial()
+        await self.viewed(user)
+        await self.window(hours_ago=0.01)                     # 36 s ago
+        self.assertEqual(await self.send(art(11, 31)), 1)
+        self.assertEqual((await self.ledger(user, "winback_seen_car"))["status"], "sent")
+
+    # -- campaign 1 ------------------------------------------------------------
+
+    async def test_a_drop_since_they_looked_with_the_signed_public_page(self):
+        user = await self.old_trial()
+        listing = await self.viewed(user, then=19500, now_price=17800)
+        self.assertEqual(await self.send(), 1)
+        row = await self.ledger(user, "winback_seen_car")
+        self.assertEqual((row["event_key"], row["target"]),
+                         ("winback-2026-12", SECRET_LINKS.price_check_path(listing)))
+        self.assertTrue(row["target"].startswith(f"/precio/{listing}-"))
+        self.assertEqual(row["payload"], {
+            "listing_id": listing, "make": "Volkswagen", "model": "Golf", "trim": "Comfortline", "year": 2018,
+            "title": "Volkswagen Golf Comfortline 2018", "km": 98500, "location": "Capital Federal",
+            "images": ["https://img.example/golf-1.jpg"], "price": 17800, "currency": "USD", "old_price": 19500})
+        [body] = self.emails()
+        self.assertEqual(body["subject"], "Bajó de precio el Golf Comfortline 2018 que miraste")
+        self.assertIn("Bajó USD 1.700 desde que lo miraste.", body["text"])
+        self.assertIn(f"Ver si está bien de precio: https://automotive.app/m/{row['id']}", body["text"])
+        # The button records the click and leads to the public page.
+        [click] = await self.rows("SELECT track_lifecycle_click(%s) AS target", row["id"])
+        self.assertEqual(click["target"], row["target"])
+        self.assertEqual(await self.events(user, "lifecycle_email_clicked"),
+                         [{"email_id": row["id"], "kind": "winback_seen_car", "search_profile_id": None}])
+
+    async def test_no_drop_says_it_is_still_published(self):
+        for then, currency_then, label in ((17800, "USD", "same price"), (30000, "USD", "more than 35 %"),
+                                           (18000, "USD", "less than 3 %"), (19500, "ARS", "another currency")):
+            with self.subTest(label):
+                user = await self.old_trial()
+                listing = await self.car(price=17800)
+                await self.snapshot(listing, then, days_ago=8, currency=currency_then)
+                await self.event(user, "alert_clicked", listing)
+                self.requests.clear()
+                self.assertEqual(await self.send(), 1)
+                row = await self.ledger(user, "winback_seen_car")
+                self.assertNotIn("old_price", row["payload"])
+                self.assertEqual(self.emails()[0]["subject"], "El Golf Comfortline 2018 que miraste sigue publicado")
+
+    async def test_a_drop_beats_a_newer_view_then_the_newest_view(self):
+        user = await self.old_trial()
+        await self.viewed(user, then=17800, now_price=17800, days_ago=1, name="listing_saved")
+        dropped = await self.viewed(user, then=20000, now_price=18000, days_ago=9, name="listing_outbound_clicked")
+        await self.viewed(user, then=20000, now_price=19000, days_ago=5)            # a smaller drop
+        [row] = await self.rows("SELECT winback_car(%s) AS car", user)
+        self.assertEqual((row["car"]["listing_id"], row["car"]["old_price"]), (dropped, 20000))
+
+        other = await self.old_trial()
+        await self.viewed(other, then=17800, now_price=17800, days_ago=6)
+        newest = await self.viewed(other, then=17800, now_price=17800, days_ago=2)
+        [row] = await self.rows("SELECT winback_car(%s) AS car", other)
+        self.assertEqual(row["car"]["listing_id"], newest)
+
+    async def test_only_a_car_still_published_with_a_full_price(self):
+        user = await self.old_trial()
+        await self.viewed(user, status="gone")
+        await self.viewed(user, partial=True)
+        await self.viewed(user, seen_hours_ago=5 * 24)
+        discarded = await self.viewed(user)
+        await self.rows("INSERT INTO user_listing_interactions (user_id, listing_id, status) VALUES (%s, %s, 'discarded')",
+                        user, discarded)
+        await self.event(user, "listing_detail_viewed", "12abc")                     # not a numeric id
+        await self.event(user, "listing_detail_viewed", {"id": 1})
+        [row] = await self.rows("SELECT winback_car(%s) AS car", user)
+        self.assertIsNone(row["car"])
+        self.assertEqual(await self.send(), 0)
+
+    async def test_who_gets_it(self):
+        recent = await self.old_trial(days=10)                       # ended 10 days ago: too soon
+        await self.viewed(recent)
+        paid = await self.old_trial()
+        await self.viewed(paid)
+        await self.pay(paid)
+        await self.rows("UPDATE profiles SET plan = 'free', plan_expires_at = null WHERE id = %s", paid)
+        refunded = await self.old_trial()                            # a refund still counts as paid
+        await self.viewed(refunded)
+        await self.pay(refunded, "tx-002")
+        await self.rows("UPDATE commercial_payments SET refunded_at = now() WHERE user_id = %s", refunded)
+        await self.rows("UPDATE profiles SET plan = 'free', plan_expires_at = null WHERE id = %s", refunded)
+        checkout = await self.old_trial()
+        await self.viewed(checkout)
+        await self.checkout(checkout, "pending")
+        unsubscribed = await self.old_trial()
+        await self.viewed(unsubscribed)
+        await self.rows("UPDATE profiles SET default_channels = '{web}' WHERE id = %s", unsubscribed)
+        mailed = await self.old_trial()
+        await self.viewed(mailed)
+        await self.rows("INSERT INTO lifecycle_emails (user_id, kind, event_key, target, status, sent_at, created_at) "
+                        "VALUES (%s, 'count_after_expiry', 'x', '/app', 'sent', now() - interval '6 days', "
+                        "        now() - interval '6 days')", mailed)
+        bonus_recent = await self.old_trial(days=40)
+        await self.rows("UPDATE profiles SET bonus_trial_started_at = now() - interval '20 days' WHERE id = %s", bonus_recent)
+        await self.viewed(bonus_recent)
+        admin = self.admin
+        await self.started(admin, 40 * 24)
+        await self.viewed(admin)
+        ok = await self.old_trial()
+        await self.viewed(ok)
+        old_mail = await self.old_trial()
+        await self.viewed(old_mail)
+        await self.rows("INSERT INTO lifecycle_emails (user_id, kind, event_key, target, status, sent_at, created_at) "
+                        "VALUES (%s, 'count_after_expiry', 'x', '/app', 'sent', now() - interval '8 days', "
+                        "        now() - interval '8 days')", old_mail)
+
+        self.assertEqual(await self.send(), 2)
+        self.assertEqual(sorted(self.recipients()), sorted([await self.email_of(ok), await self.email_of(old_mail)]))
+
+    async def test_skipped_when_the_price_changed_or_it_is_gone_before_sending(self):
+        changed = await self.old_trial()
+        changed_car = await self.viewed(changed)
+        gone = await self.old_trial()
+        gone_car = await self.viewed(gone)
+        claimed = await repo.claim("winback_seen_car", 48, 10)
+        self.assertEqual(len(claimed), 2)
+        await self.rows("UPDATE listings SET price = 17500 WHERE id = %s", changed_car)
+        await self.rows("UPDATE listings SET status = 'gone' WHERE id = %s", gone_car)
+        self.assertEqual(await self.send(), 0)
+        for user in (changed, gone):
+            row = await self.ledger(user, "winback_seen_car")
+            self.assertEqual((row["status"], row["error"]), ("skipped", "not_eligible"))
+        self.assertEqual(self.requests, [])
+
+    async def test_skipped_when_they_pay_or_unsubscribe_before_sending(self):
+        payer = await self.old_trial()
+        await self.viewed(payer)
+        quitter = await self.old_trial()
+        await self.viewed(quitter)
+        self.assertEqual(len(await repo.claim("winback_seen_car", 48, 10)), 2)
+        await self.pay(payer)
+        await self.rows("UPDATE profiles SET default_channels = '{web}' WHERE id = %s", quitter)
+        self.assertEqual(await self.send(), 0)
+        self.assertEqual([(await self.ledger(u, "winback_seen_car"))["status"] for u in (payer, quitter)],
+                         ["skipped", "skipped"])
+
+    async def test_skipped_when_the_window_closes_before_sending(self):
+        user = await self.old_trial()
+        await self.viewed(user)
+        self.assertEqual(len(await repo.claim("winback_seen_car", 48, 10)), 1)
+        await self.window(hours_ago=None)
+        self.assertEqual(await self.send(), 0)
+        self.assertEqual((await self.ledger(user, "winback_seen_car"))["status"], "skipped")
+
+    async def test_without_a_usable_secret_nothing_is_sent(self):
+        user = await self.old_trial()
+        await self.viewed(user)
+        for links in (LINKS, Links("https://automotive.app", "short")):
+            with self.subTest(secret=links.secret):
+                await self.rows("DELETE FROM lifecycle_emails")
+                self.assertEqual(await self.send(links=links), 0)
+                row = await self.ledger(user, "winback_seen_car")
+                self.assertEqual((row["status"], row["error"], row["target"]), ("skipped", "no_secret", "/precio"))
+        self.assertEqual(self.requests, [])
+
+    # -- campaign 5 and one of the two ------------------------------------------
+
+    async def test_found_asks_and_leads_to_the_7_days(self):
+        await self.rows("INSERT INTO app_config (key, value) VALUES ('remarketing', %s) "
+                        "ON CONFLICT (key) DO UPDATE SET value = excluded.value", Jsonb({"reply_to": "juan@automotive.test"}))
+        app_config.clear_config_cache()
+        user = await self.old_trial()
+        profile = await self.found_audience(user)
+        self.assertEqual((await self.bonus(user))["state"], "unavailable")
+        self.assertEqual(await self.send(), 1)
+        row = await self.ledger(user, "winback_found")
+        self.assertEqual((row["target"], row["payload"], row["search_profile_id"]), ("/app/bonus", {"model": "Golf"}, profile))
+        [body] = self.emails()
+        self.assertEqual((body["subject"], body["reply_to"]), ("¿Encontraste tu Golf?", "juan@automotive.test"))
+        self.assertIn("Y si querés contarme cómo te fue, respondé este mail.", body["text"])
+        self.assertIn(f"Ya compré: https://automotive.app/f/{row['id']}?r=bought&s=", body["text"])
+        # «Sigo buscando»: /app/bonus offers the 7 days, once; the event names this email.
+        self.assertEqual((await self.bonus(user))["state"], "available")
+        self.assertEqual((await self.bonus(user, "start_my_bonus_trial"))["started"], True)
+        [started] = await self.events(user, "bonus_trial_started")
+        self.assertEqual(started["email_id"], row["id"])
+        # «Ya compré»: the form's button records it.
+        [answer] = await self.rows("SELECT record_email_feedback(%s, 'bought', 'Un Golf 2017') AS id", row["id"])
+        self.assertIsNotNone(answer["id"])
+        self.assertEqual(await self.events(user, "email_feedback"),
+                         [{"email_id": row["id"], "kind": "winback_found", "reason": "bought", "comment": True}])
+
+    async def test_found_needs_an_outbound_click_and_the_extra_trial_still_available(self):
+        no_click = await self.old_trial()
+        profile = await self.search(no_click, "Golf", "Volkswagen")
+        await self.match(profile, hours_ago=30 * 24 + 5)
+        await self.event(no_click, "listing_detail_viewed", 999999)
+        took_it = await self.old_trial(days=40)
+        await self.found_audience(took_it)
+        await self.rows("UPDATE profiles SET bonus_trial_started_at = now() - interval '30 days' WHERE id = %s", took_it)
+        nothing_found = await self.old_trial()
+        gone = await self.car(status="gone")
+        await self.event(nothing_found, "listing_outbound_clicked", gone)
+        self.assertEqual(await self.send(), 0)
+        self.assertEqual(await self.rows("SELECT * FROM lifecycle_emails"), [])
+
+    async def test_one_of_the_two_per_account_and_never_twice(self):
+        both = await self.old_trial()
+        await self.found_audience(both)
+        await self.viewed(both)
+        only_found = await self.old_trial()
+        await self.found_audience(only_found, model="Vento")
+        self.assertEqual(await self.send(), 2)
+        self.assertIsNotNone(await self.ledger(both, "winback_seen_car"))
+        self.assertIsNone(await self.ledger(both, "winback_found"))
+        self.assertIsNotNone(await self.ledger(only_found, "winback_found"))
+        self.assertEqual(self.emails()[1]["subject"], "¿Encontraste tu Vento?")
+
+        # The car goes away: still nothing more for either, on this tick or after a restart.
+        await self.rows("UPDATE listings SET status = 'gone'")
+        self.assertEqual(await self.send(), 0)
+        await db.close_pool()
+        from pgcase import TEST_DATABASE_URL
+        await db.open_pool(TEST_DATABASE_URL, max_size=2)
+        app_config.clear_config_cache()
+        self.assertEqual(await self.send(), 0)
+        [row] = await self.rows("SELECT count(*) AS n FROM lifecycle_emails")
+        self.assertEqual((row["n"], len(self.requests)), (2, 2))
+
+    async def test_a_skipped_car_does_not_turn_into_the_other_email(self):
+        user = await self.old_trial()
+        await self.found_audience(user)
+        car = await self.viewed(user)
+        self.assertEqual(len(await repo.claim("winback_seen_car", 48, 10)), 1)
+        await self.rows("UPDATE listings SET price = 1 WHERE id = %s", car)
+        self.assertEqual(await self.send(), 0)
+        self.assertEqual(await self.send(), 0)
+        self.assertIsNone(await self.ledger(user, "winback_found"))
+
+    async def bonus(self, user: str, fn: str = "my_bonus_trial") -> dict:
+        [row] = await self.rows(f"SELECT {fn}() AS v", actor=user)
+        return row["v"]

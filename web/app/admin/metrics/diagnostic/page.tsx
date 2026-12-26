@@ -383,6 +383,7 @@ const REMARKETING_EMAIL: Record<string, string> = {
   search_abandoned: "Búsqueda sin activar",
   search_not_started: "¿Qué auto buscás?",
   search_feedback: "¿Qué te frenó?",
+  winback_found: "¿Encontraste tu auto? (Ya compré)",
 };
 
 function Section({ error, children, ...props }: {

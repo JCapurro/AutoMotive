@@ -56,6 +56,14 @@ async def still_eligible(email_id: int) -> bool:
     return bool(row and row["ok"])
 
 
+async def set_target(email_id: int, target: str) -> None:
+    """Where the button of a pending row leads (/m/<id> redirects there): the
+    winback_seen_car email's signed /precio path, which only the worker can sign."""
+    async with connection() as cx:
+        await cx.execute("UPDATE public.lifecycle_emails SET target = %s WHERE id = %s AND status = 'pending'",
+                         (target, email_id))
+
+
 async def mark_sent(email_id: int, provider_id: str | None) -> None:
     async with connection() as cx:
         row = await (await cx.execute(

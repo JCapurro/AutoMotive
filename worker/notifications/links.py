@@ -7,6 +7,9 @@
 
 the button of a plan email (docs/MAILS_DE_PLAN.md) is /m/<lifecycle_email_id>,
 the feedback link of a remarketing email is /f/<lifecycle_email_id>,
+the public page of a listing («¿Está bien de precio?»), which needs no
+session, is /precio/<listing_id>-<signature> (the winback_seen_car email's
+target, docs/MAILS_DE_PLAN.md),
 the Sí / No of the welcome email's question (PAR-05, Prueba B) is
 /vender-mi-auto?e=<lifecycle_email_id>&r=si|no,
 every email carries a 1 px image that marks it opened,
@@ -34,6 +37,7 @@ import base64
 from dataclasses import dataclass, field
 import hashlib
 import hmac
+from typing import Any
 from urllib.parse import urlencode
 
 # Shorter secrets are ignored (the web ignores them too): feedback goes unsigned.
@@ -46,6 +50,14 @@ def signature(secret: str, scope: str, item_id: int, user_id: str) -> str:
     Same as web/lib/alert-session.ts; this is not a login credential."""
     message = f"v1:{scope}:{item_id}:{user_id}".encode()
     mac = hmac.new(secret.encode(), message, hashlib.sha256).digest()[:16]
+    return base64.urlsafe_b64encode(mac).rstrip(b"=").decode()
+
+
+def price_check_signature(secret: str, listing_id: int) -> str:
+    """HMAC-SHA256 of v1:p:<id>, its first 9 bytes (72 bits), base64url: 12
+    characters. Same as priceCheckSignature in web/lib/alert-session.ts; no
+    owner, it only names a public page."""
+    mac = hmac.new(secret.encode(), f"v1:p:{listing_id}".encode(), hashlib.sha256).digest()[:9]
     return base64.urlsafe_b64encode(mac).rstrip(b"=").decode()
 
 
@@ -107,6 +119,15 @@ class Links:
         email's button (scope "m"): same email, same owner."""
         query = self._signed({"e": str(email_id), "r": answer}, "m", email_id, owner)
         return f"{self.base_url}/vender-mi-auto?{urlencode(query)}"
+
+    def price_check_path(self, listing_id: Any) -> str | None:
+        """The path of a listing's public page, /precio/<id>-<signature>, signed
+        with ALERT_LINK_SECRET as the web reads it; None without a usable
+        secret (the web ignores one shorter than 32) or without a valid id."""
+        if (len(self.secret) < MIN_SECRET_LENGTH or isinstance(listing_id, bool) or not isinstance(listing_id, int)
+                or not 0 < listing_id < 10 ** 15):
+            return None
+        return f"/precio/{listing_id}-{price_check_signature(self.secret, listing_id)}"
 
     def open_pixel(self, kind: str, item_id: int) -> str | None:
         """The 1 px image that marks an email opened: kind "n" (notifications)

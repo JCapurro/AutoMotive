@@ -11,6 +11,7 @@ Son los mails de la fase 2 de [planes](PLANES_2026-10.md), los que llevan a paga
 | Bienvenida | 45 minutos después de la primera búsqueda de la cuenta | Listo |
 | Remarketing 1A o 1B | Cuentas sin búsqueda: 24 h después de pedirla o de registrarse; una sola vez por cuenta, sin seguimiento | Listo, apagado |
 | Prueba extra de 7 días | Oferta 7 días después de la prueba de 72 h; aviso al día 5 y al terminar | Listo, apagado |
+| Reactivación (campañas 1 y 5) | Una sola tanda, en la ventana de `app_config.winback`, a pruebas que terminaron hace más de 22 días sin compra | Listo, apagado |
 
 ## Reglas para todos
 
@@ -179,6 +180,32 @@ Lo que recibe una prueba que terminó sin compra: el fin de la prueba (2.2), a l
 - **Prueba extra.** Sigue como estaba. Apagar `kinds.bonus_trial_offer` deja el conteo del día 7 en su lugar; `bonus_trial_ending` y `bonus_trial_ended` tienen que seguir prendidos para las que ya la activaron.
 - **Código.** [`20270212120000_post_trial_week.sql`](../supabase/migrations/20270212120000_post_trial_week.sql): `claim_lifecycle_emails` anterior queda como `claim_lifecycle_emails_renewal`.
 
+## Reactivación (campañas 1 y 5)
+
+Una tanda única para las pruebas que terminaron sin compra (diseño en `docs/marketing/reactivacion-2026-12-26/`). Juan aprobó los textos y un mail de remarketing más por cuenta, además del de la regla de una vez por cuenta (26/12/2026). Cada cuenta recibe uno de los dos, una sola vez (`event_key = 'winback-2026-12'`).
+
+- **A quién (los dos).** No es admin, acepta mails (`lifecycle_contact_ok`), plan gratis, su prueba (con la extra, si la tuvo) terminó hace más de 22 días, nunca pagó (un pago devuelto cuenta como compra), no tiene un checkout en curso, no recibió ningún mail de plan en los últimos 7 días y nunca tuvo una fila de ninguno de los dos tipos (cualquier estado).
+- **Campaña 1, el auto que miró (`winback_seen_car`).** Abrió, tocó, guardó o llegó desde una alerta a un aviso (`listing_detail_viewed`, `listing_outbound_clicked`, `listing_saved`, `alert_clicked` con `props.listing_id` numérico) que sigue activo, con precio completo, visto publicado en los últimos 4 días y que no descartó. Primero el que más bajó; si ninguno bajó, el último que miró. Bajó = el precio que tenía cuando lo miró (su última foto de `listing_snapshots` hasta ese momento) contra el de hoy, en la misma moneda, entre 3 % y 35 %.
+  - **Con baja.** Asunto «Bajó de precio el {modelo} {versión} {año} que miraste» (lo que falta se omite), título «Bajó de precio el {modelo} que miraste», foto, auto, precio anterior tachado y precio, líneas «Bajó {USD 1.700} desde que lo miraste.» y «{km} · {lugar}».
+  - **Sin baja.** Asunto «El {modelo} {versión} {año} que miraste sigue publicado», título «El {modelo} que miraste sigue publicado» y la línea «{km} · {lugar}».
+  - **Botón.** «Ver si está bien de precio», a `/precio/<id>-<firma>`. La firma la calcula el worker con `ALERT_LINK_SECRET` (la misma de `priceCheckSignature` en la web: alcance `v1:p:<id>`, 9 bytes, base64url) y la guarda en `target` antes de mandar. Sin esa variable en el `.env` del VPS el mail queda `skipped` (`no_secret`).
+  - **Al mandar.** Si el aviso ya no está activo o cambió el precio o la moneda desde la reserva, queda `skipped` (`not_eligible`).
+- **Campaña 5, la pregunta (`winback_found`).** Las que no tienen auto para la campaña 1, alguna vez fueron al aviso original (`listing_outbound_clicked`), nunca tuvieron la prueba extra y recibirían su oferta (`bonus_offer_eligible`).
+  - Asunto y título «¿Encontraste tu {modelo}?» (sin modelo, «¿Encontraste tu auto?»; el modelo es el de su última búsqueda), líneas «Hola, soy Juan, de Ese Auto. Si seguís buscando, te reactivo la búsqueda 7 días gratis, sin tarjeta.» y, solo si hay `app_config.remarketing.reply_to`, «Y si querés contarme cómo te fue, respondé este mail.».
+  - Botón «Sigo buscando», a `/app/bonus`: la prueba extra arranca con el botón de esa página, y `bonus_trial_started` guarda el `email_id` de este mail. Link chico «Ya compré», a `/f/<id>?s=<firma>&r=bought`: abrirla no registra nada; la página pregunta «¿Ya compraste?» con esa respuesta marcada y agradece sin invitar a buscar.
+- **Los dos.** Etiqueta «TU BÚSQUEDA», pie «Recibís este email porque hubo una búsqueda activa en Ese Auto con esta dirección.», link y encabezado de baja como los demás.
+- **Cuándo.** Solo dentro de la ventana de `app_config.winback` y con el tipo prendido en `lifecycle_emails.kinds` (nacen en `false`; un tipo sin clave tampoco sale). Respeta el horario de envío y el tope diario compartido. El worker reserva primero `winback_seen_car` (es el último de su lista, después de todos los demás) y después `winback_found`, de la prueba más vieja a la más nueva, hasta el lugar que queda en el día. Antes de mandar se vuelve a chequear todo, ventana y tipo incluidos: poner `send_at` en `null` o el tipo en `false` deja lo pendiente `skipped`.
+- **Costo.** Cada pasada recorre, en orden, las cuentas gratis con prueba vieja, sin fila de reactivación y con algún evento del tipo (solo índices), y corta al llenar el lugar del día. Medido en un clon con 5.000 cuentas sintéticas de 40 eventos: 400 reservas de la campaña 1 en ~1 s; una pasada que no encuentra a nadie cuesta ~2,5 ms por cuenta recorrida (la campaña 5, por `bonus_offer_eligible`).
+- **Medir.** [`ops/winback_report.sql`](../ops/winback_report.sql), de solo lectura y sin direcciones: por tipo, enviados, salteados por motivo, clics, volvieron en 7 días, pruebas extra, «Ya compré», bajas y pagos en 14 días.
+- **Código.** [`20270213120000_winback.sql`](../supabase/migrations/20270213120000_winback.sql): `claim_lifecycle_emails` anterior queda como `claim_lifecycle_emails_week` y `lifecycle_email_eligible` como `lifecycle_email_eligible_complete`. En el worker, `winback_email` de `notifications/templates.py` y `price_check_path` de `notifications/links.py`. En la web, `FEEDBACK_KINDS` y `feedbackCopy` de `lib/email-feedback-reasons.ts`. Tests: `supabase/tests/winback_test.sql`, `WinbackTests` de `test_lifecycle_emails_postgres.py`.
+
+### Configuración: `app_config.winback`
+
+| Campo | Por defecto | Qué hace |
+| --- | --- | --- |
+| `send_at` | `null` | Desde cuándo se reserva: fecha y hora ISO con su zona, por ejemplo `"2026-12-27T11:30:00-03:00"`. `null`, un texto sin zona o cualquier otra cosa cierra la ventana. |
+| `hours` | `24` | Cuántas horas dura la ventana desde `send_at`: un número mayor que 0 y hasta 168. |
+
 ## Clics y eventos
 
 - **Clics.** El botón pasa por `/m/<id>` ([ruta](../web/app/m/[emailId]/route.ts)). Esa ruta registra `lifecycle_email_clicked` (con `kind`) y redirige al destino guardado en la fila, que siempre es una ruta del sitio. Las vistas previas de enlaces y los HEAD no cuentan.
@@ -193,7 +220,7 @@ Se edita desde `/admin/config`. Un valor inválido se reemplaza por su valor por
 | Campo | Por defecto | Qué hace |
 | --- | --- | --- |
 | `enabled` | `true` | `false` apaga todos los tipos. |
-| `kinds` | Prendidos: 2.1, 2.2, 2.3, 2.5 y `search_activated` (bienvenida). Apagados: `search_abandoned`, `search_not_started` y `search_feedback` (remarketing), los de la prueba extra y `trial_complete` (prueba completa) | Prende o apaga cada tipo. Apagar `count_after_expiry` también corta su rastreo. |
+| `kinds` | Prendidos: 2.1, 2.2, 2.3, 2.5 y `search_activated` (bienvenida). Apagados: `search_abandoned`, `search_not_started` y `search_feedback` (remarketing), los de la prueba extra, `trial_complete` (prueba completa) y `winback_seen_car` y `winback_found` (reactivación) | Prende o apaga cada tipo. Apagar `count_after_expiry` también corta su rastreo. |
 | `send_from` / `send_until` | `"09:00"` / `"21:00"` | Horario de envío, hora argentina. |
 | `window_hours` | `48` | Plazo para mandar una fila reservada. Pasado ese plazo queda `skipped` (`outside_window`). Tiene que superar la noche sin envíos. |
 | `max_per_day` | `30` | Mails reservados por día calendario argentino, entre todos los tipos. Resend gratis permite 100 por día entre alertas y estos mails. En producción está en `100` desde el 14/11/2026 (decisión de Juan, con Resend pago): en 30 se llenaba todos los días desde el 01/11. |
