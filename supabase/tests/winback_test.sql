@@ -1,4 +1,4 @@
--- Reactivación, campaigns 1 and 5 (20270214120000_winback.sql,
+-- Reactivación, campaigns 1 and 5 (20270215120000_winback.sql,
 -- docs/MAILS_DE_PLAN.md «Reactivación»): shipped off, the window of
 -- app_config.winback, the two audiences, one of the two per account, the
 -- re-check before sending, «Ya compré» and /app/bonus. Run in an isolated

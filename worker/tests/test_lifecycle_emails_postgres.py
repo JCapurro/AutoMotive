@@ -1288,7 +1288,7 @@ class WinbackTests(LifecycleCase):
         return await self.account(trial_ended_hours_ago=days * 24)
 
     async def car(self, *, price: float = 17800, currency: str = "USD", seen_hours_ago: float = 2,
-                  status: str = "active", partial: bool = False) -> int:
+                  status: str = "active", partial: bool = False, source: str = "mercadolibre") -> int:
         ref = uuid4().hex[:10]
         async with db.connection() as cx:
             await cx.execute("SET LOCAL session_replication_role = replica")
@@ -1296,10 +1296,11 @@ class WinbackTests(LifecycleCase):
                 "INSERT INTO listings (source, external_id, url, title, make, model, trim, year, price, currency, "
                 "                      mileage_km, location_text, images, status, price_partial, last_seen_at, "
                 "                      first_seen_at) "
-                "VALUES ('mercadolibre', %s, %s, 'Volkswagen Golf Comfortline 2018', 'Volkswagen', 'Golf', "
+                "VALUES (%s, %s, %s, 'Volkswagen Golf Comfortline 2018', 'Volkswagen', 'Golf', "
                 "        'Comfortline', 2018, %s, %s, 98500, 'Capital Federal', '[\"https://img.example/golf-1.jpg\"]', "
                 "        %s, %s, now() - make_interval(secs => %s), now() - interval '40 days') RETURNING id",
-                (ref, f"https://example.test/{ref}", price, currency, status, partial, seen_hours_ago * 3600))).fetchall()
+                (source, ref, f"https://example.test/{ref}", price, currency, status, partial,
+                 seen_hours_ago * 3600))).fetchall()
         return row["id"]
 
     async def snapshot(self, listing: int, price: float, *, days_ago: float, currency: str = "USD") -> None:
@@ -1521,6 +1522,28 @@ class WinbackTests(LifecycleCase):
         self.assertEqual(self.requests, [])
 
     # -- campaign 5 and one of the two ------------------------------------------
+
+    async def test_kavak_is_never_the_car_the_next_one_is(self):
+        # Kavak's stored price is sometimes financed, sometimes cash (PR #274): its "drop" may be false.
+        user = await self.old_trial()
+        await self.viewed(user, then=25000, now_price=18000, days_ago=1, source="kavak")
+        other = await self.viewed(user, then=17800, now_price=17800, days_ago=6)
+        [row] = await self.rows("SELECT winback_car(%s) AS car", user)
+        self.assertEqual(row["car"]["listing_id"], other)
+        self.assertNotIn("old_price", row["car"])
+        self.assertEqual(await self.send(), 1)
+        self.assertEqual((await self.ledger(user, "winback_seen_car"))["payload"]["listing_id"], other)
+
+    async def test_only_kavak_viewed_can_get_the_question(self):
+        user = await self.old_trial()
+        await self.found_audience(user)
+        await self.viewed(user, then=25000, now_price=18000, days_ago=1, source="kavak",
+                          name="listing_outbound_clicked")
+        [row] = await self.rows("SELECT winback_car(%s) AS car", user)
+        self.assertIsNone(row["car"])
+        self.assertEqual(await self.send(), 1)
+        self.assertIsNotNone(await self.ledger(user, "winback_found"))
+        self.assertIsNone(await self.ledger(user, "winback_seen_car"))
 
     async def test_found_asks_and_leads_to_the_7_days(self):
         await self.rows("INSERT INTO app_config (key, value) VALUES ('remarketing', %s) "

@@ -55,7 +55,7 @@ on conflict (key) do nothing;
 -- the first admin; a test database without one gets no row).
 insert into public.admin_config_audit (target_type, target_key, actor_id, actor_email, before_value, after_value)
 select 'app_config', 'winback', p.id,
-       coalesce(p.email, '') || ' (migración 20270214120000_winback: llave nueva winback, sin send_at; '
+       coalesce(p.email, '') || ' (migración 20270215120000_winback: llave nueva winback, sin send_at; '
          || 'programar el envío es decisión de Juan)',
        'null'::jsonb, '{"send_at": null, "hours": 24}'::jsonb
   from public.profiles p
@@ -67,7 +67,7 @@ select 'app_config', 'winback', p.id,
 
 insert into public.admin_config_audit (target_type, target_key, actor_id, actor_email, before_value, after_value)
 select 'app_config', 'lifecycle_emails', p.id,
-       coalesce(p.email, '') || ' (migración 20270214120000_winback: kinds.winback_seen_car y kinds.winback_found '
+       coalesce(p.email, '') || ' (migración 20270215120000_winback: kinds.winback_seen_car y kinds.winback_found '
          || 'nuevos, apagados)',
        (c.value #- '{kinds,winback_seen_car}') #- '{kinds,winback_found}', c.value
   from public.profiles p cross join public.app_config c
@@ -144,6 +144,9 @@ $$;
 -- account. A price drop first (the biggest), then the most recently viewed.
 -- The drop compares the price the listing had at the last view (its latest
 -- snapshot up to then) with today's, in the same currency, from 3 % to 35 %.
+-- Never Kavak: its stored price is sometimes the financed one and sometimes
+-- the cash one (PR #274), so a "drop" there can be false. The account's next
+-- car is used instead; with none it can get campaign 5.
 -- Uses events_user_name_created_idx and listing_snapshots_listing_idx.
 create function public.winback_car(p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -162,7 +165,7 @@ language sql stable security definer set search_path = '' as $$
       left join lateral (select x.price, x.currency from public.listing_snapshots x
                           where x.listing_id = l.id and x.observed_at <= v.viewed_at and x.price is not null
                           order by x.observed_at desc limit 1) s on true
-     where l.status = 'active' and l.price > 0 and not l.price_partial
+     where l.status = 'active' and l.price > 0 and not l.price_partial and l.source <> 'kavak'
        and l.last_seen_at > now() - interval '4 days'
        and not exists (select 1 from public.user_listing_interactions i
                         where i.user_id = p_user and i.listing_id = l.id and i.status = 'discarded')
