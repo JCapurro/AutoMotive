@@ -112,3 +112,22 @@ def test_open_pixel_marks_the_email_by_kind():
     assert links.open_pixel("n", 42) == "https://eseauto.com.ar/o/42?k=n"
     assert links.open_pixel("m", 7) == "https://eseauto.com.ar/o/7?k=m"
     assert Links("").open_pixel("n", 42) is None
+
+
+class PriceCheckPathTest(unittest.TestCase):
+    """The winback_seen_car email's target: the listing's public page /precio/<id>-<sig>."""
+
+    def test_matches_the_web(self):
+        from notifications.links import price_check_signature
+        # The same vectors are in web/lib/price-check.test.ts.
+        secret = "price-check-test-secret-0123456789abcdef"
+        self.assertEqual(price_check_signature(secret, 54891), "CoQ-npbKPKWj")
+        self.assertEqual(price_check_signature(secret, 42), "jNMB-bVO_WIt")
+        self.assertEqual(Links("https://automotive.app", secret).price_check_path(54891), "/precio/54891-CoQ-npbKPKWj")
+
+    def test_none_without_a_usable_secret_or_id(self):
+        self.assertIsNone(Links("https://automotive.app").price_check_path(54891))
+        self.assertIsNone(Links("https://automotive.app", "short").price_check_path(54891))
+        links = Links("https://automotive.app", "s" * 32)
+        for bad in (None, "54891", 0, -1, True, 10 ** 15, 1.5):
+            self.assertIsNone(links.price_check_path(bad), bad)

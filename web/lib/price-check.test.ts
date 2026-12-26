@@ -22,6 +22,12 @@ const SECRET = "price-check-test-secret-0123456789abcdef";
 const PREVIOUS = "price-check-old-secret-0123456789abcdef!";
 
 describe("the signed code of a listing's page", () => {
+  it("matches the worker, which signs it for the winback_seen_car email", () => {
+    // The same vectors are in worker/tests/test_notifications_links.py (PriceCheckPathTest).
+    expect(priceCheckSignature(SECRET, 54891)).toBe("CoQ-npbKPKWj");
+    expect(priceCheckSignature(SECRET, 42)).toBe("jNMB-bVO_WIt");
+  });
+
   it("is the id and 12 characters of HMAC", () => {
     const code = priceCheckCode(54891, [SECRET]);
     expect(code).toMatch(/^54891-[A-Za-z0-9_-]{12}$/);

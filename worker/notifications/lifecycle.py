@@ -52,9 +52,12 @@ log = logging.getLogger("lifecycle")
 # The extra trial's offer goes before 2.5: on day 7 it replaces that day's count.
 # trial_complete (docs/PRUEBA_COMPLETA.md) is the pay notice while the
 # trial still runs: right after the welcome.
+# The winback emails (one-off, app_config.winback) go last, the car before
+# «¿Encontraste tu …?»: an account with a car never gets the second one.
 KINDS = ("pass_expires_today", "search_activated", "trial_complete", "trial_ended", "bonus_trial_ended", "pass_expiring",
          "trial_no_matches", "bonus_trial_ending", "bonus_trial_offer", "count_after_expiry",
-         "search_abandoned", "search_not_started", "search_feedback")
+         "search_abandoned", "search_not_started", "search_feedback",
+         "winback_seen_car", "winback_found")
 DEFAULTS: dict[str, Any] = {"enabled": True, "send_from": "09:00", "send_until": "21:00",
                             "window_hours": 48, "max_per_day": 30,
                             "kinds": {"trial_no_matches": True, "trial_ended": True,
@@ -67,7 +70,9 @@ DEFAULTS: dict[str, Any] = {"enabled": True, "send_from": "09:00", "send_until":
                                       "bonus_trial_offer": False, "bonus_trial_ending": False,
                                       "bonus_trial_ended": False,
                                       # The trial's completion (docs/PRUEBA_COMPLETA.md): off until Juan turns it on.
-                                      "trial_complete": False}}
+                                      "trial_complete": False,
+                                      # Reactivación (one-off): off; also needs app_config.winback.send_at.
+                                      "winback_seen_car": False, "winback_found": False}}
 # Why the last tick did nothing without config (logged once, not every tick).
 _skipped_reason: str | None = None
 
@@ -204,6 +209,14 @@ async def run_lifecycle_emails(channel: Any, links: Links, *, now: datetime | No
             if not row["email"] or not row["unsubscribe_token"]:
                 await repo.mark_skipped(email_id, "no_contact")
                 continue
+            if row["kind"] == "winback_seen_car":
+                # Its button leads to the car's public page, signed with
+                # ALERT_LINK_SECRET, which the claim (SQL) does not have.
+                target = links.price_check_path((row.get("payload") or {}).get("listing_id"))
+                if target is None:
+                    await repo.mark_skipped(email_id, "no_secret")
+                    continue
+                await repo.set_target(email_id, target)
             result = await _send(channel, row, links, now, context)
             if result.ok:
                 await repo.mark_sent(email_id, result.provider_id)
