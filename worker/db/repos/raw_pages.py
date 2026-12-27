@@ -7,12 +7,18 @@ BaseScraper.slim_page), gzip'd; the nightly retention drops old ones.
 """
 from __future__ import annotations
 
+import asyncio
 import gzip
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import AsyncIterator
 
 from db.pool import connection
+
+
+# The read that stores a page writes its own change seconds later (refresh_listing
+# saves the page first): only a change later than this makes the page old.
+STALE_MARGIN = timedelta(minutes=2)
 
 
 @dataclass(frozen=True)
@@ -25,6 +31,14 @@ class RawPage:
     fetched_at: datetime
     parser_version: int
     html: str
+    # When the listing's price, currency or km last changed (its
+    # listing_snapshots): a page fetched before it carries old values. None
+    # without snapshots.
+    changed_at: datetime | None = None
+
+    @property
+    def stale(self) -> bool:
+        return self.changed_at is not None and self.changed_at - self.fetched_at > STALE_MARGIN
 
 
 def compress(html: str) -> bytes:
@@ -46,20 +60,38 @@ async def save(listing_id: int, *, url: str, status: int, parser_version: int, h
             (listing_id, url, status, parser_version, compress(html)))
 
 
+# The last time the stored price, currency or km moved, its first snapshot included.
+_CHANGED_AT = (
+    "(SELECT max(s.observed_at) FROM ("
+    "   SELECT observed_at, (price, currency, mileage_km) IS DISTINCT FROM "
+    "          (lag(price) OVER w, lag(currency) OVER w, lag(mileage_km) OVER w) AS moved "
+    "     FROM listing_snapshots WHERE listing_id = r.listing_id "
+    "   WINDOW w AS (ORDER BY observed_at, id)) s WHERE s.moved)")
+
+
 async def iter_for_reparse(*, source: str | None = None, below_version: dict[str, int] | None = None,
-                           batch: int = 50) -> AsyncIterator[RawPage]:
+                           missing_seller: bool = False, batch: int = 50,
+                           pause: float = 0.0) -> AsyncIterator[RawPage]:
     """Stored detail pages, oldest listing first. `below_version`: per source,
-    only the pages parsed with an older DETAIL_PARSER_VERSION."""
+    only the pages parsed with an older DETAIL_PARSER_VERSION. `missing_seller`:
+    only active listings without seller_type. `pause`: seconds between batches
+    (the database's disk, 30/11/2026)."""
     last_id = 0
+    first = True
     while True:
+        if not first and pause > 0:
+            await asyncio.sleep(pause)
+        first = False
         sql = ("SELECT r.listing_id, l.source, l.external_id, r.url, r.status, r.fetched_at, "
-               "       r.parser_version, r.html_gz "
+               f"       r.parser_version, r.html_gz, {_CHANGED_AT} AS changed_at "
                "  FROM raw_pages r JOIN listings l ON l.id = r.listing_id "
                " WHERE r.kind = 'detail' AND r.listing_id > %s")
         params: list = [last_id]
         if source:
             sql += " AND l.source = %s"
             params.append(source)
+        if missing_seller:
+            sql += " AND l.seller_type IS NULL AND l.status = 'active'"
         async with connection() as cx:
             rows = await (await cx.execute(sql + " ORDER BY r.listing_id LIMIT %s",
                                            [*params, batch])).fetchall()
@@ -70,7 +102,8 @@ async def iter_for_reparse(*, source: str | None = None, below_version: dict[str
             if below_version is not None and r["parser_version"] >= below_version.get(r["source"], 0):
                 continue
             yield RawPage(r["listing_id"], r["source"], r["external_id"], r["url"], r["status"],
-                          r["fetched_at"], r["parser_version"], decompress(r["html_gz"]))
+                          r["fetched_at"], r["parser_version"], decompress(r["html_gz"]),
+                          r["changed_at"])
 
 
 async def mark_parsed(listing_id: int, parser_version: int) -> None:

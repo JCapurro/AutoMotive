@@ -8,7 +8,9 @@ path — runs for real. Run with
 from __future__ import annotations
 
 import asyncio
+import io
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -2115,6 +2117,100 @@ class DescriptionFactsTests(IngestCase):
         await reprocess.reprocess_facts(dry_run=False, llm=False)
         self.assertEqual(float((await self.listing("1"))["price"]), 9_500.0)
         self.assertEqual(await reprocess.reprocess_facts(dry_run=True, llm=False), [])
+
+    async def _three_enriched(self) -> None:
+        await ingest([card("1"), card("2"), card("3")], geocode=None)
+        alert = await self.fiesta_alert()
+        await db.mark_seen(alert, [card(i).to_dict() for i in "123"], backfill=False)
+        for i in "123":
+            self._detail(i, "Único dueño")
+        await enrich.enrich_pass()
+
+    async def test_raw_skips_a_page_older_than_the_last_price_or_km_change(self):
+        await self._three_enriched()
+        async with db.connection() as cx:   # all of it an hour before the crawl below
+            await cx.execute("UPDATE raw_pages SET fetched_at = fetched_at - interval '1 hour'")
+            await cx.execute("UPDATE listing_snapshots SET observed_at = observed_at - interval '1 hour'")
+        # The crawl sees a lower price on 1 and more km on 2 after their pages were stored.
+        await ingest([card("1", precio=9_000.0), card("2", km=120_000)], geocode=None)
+
+        # A better parser reads a cash price from the same pages.
+        for i in "123":
+            self._detail(i, "Contado U$S 9.500, único dueño")
+        out = io.StringIO()
+        with patch.object(FakeSource, "DETAIL_PARSER_VERSION", 2), redirect_stdout(out):
+            await reprocess.reprocess_raw(dry_run=True, outdated=True)
+            result = await reprocess.reprocess_raw(dry_run=False, outdated=True)
+        self.assertIn("3 ficha(s) de avisos activos; 2 salteada(s)", out.getvalue())
+        self.assertIn("precio: 1 cambiaría(n)", out.getvalue())                   # only 3's page is read
+        one, two, three = await self.listing("1"), await self.listing("2"), await self.listing("3")
+        self.assertEqual((float(one["price"]), one["mileage_km"]), (9_000.0, 100_000))
+        self.assertEqual((float(two["price"]), two["mileage_km"]), (10_000.0, 120_000))
+        self.assertEqual(float(three["price"]), 9_500.0)
+        self.assertEqual({e.listing_id for e in result.events}, {three["id"]})
+        versions = {r["external_id"]: r["parser_version"] for r in await self.rows(
+            "SELECT l.external_id, r.parser_version FROM raw_pages r JOIN listings l ON l.id = r.listing_id")}
+        self.assertEqual(versions, {"1": 1, "2": 1, "3": 2})
+
+    async def test_raw_reads_a_page_whose_own_read_changed_the_price(self):
+        await ingest([card("1")], geocode=None)
+        await db.mark_seen(await self.fiesta_alert(), [card("1").to_dict()], backfill=False)
+        self._detail("1", "Único dueño", precio=9_000.0)      # the page itself lowers the price
+        await enrich.enrich_pass()
+        [snap] = await self.rows("SELECT max(observed_at) AS at FROM listing_snapshots WHERE change_kind = 'price'")
+        [page] = await self.rows("SELECT fetched_at FROM raw_pages")
+        self.assertGreater(snap["at"], page["fetched_at"])     # its snapshot comes after the page
+
+        self._detail("1", "Contado U$S 8.500, único dueño", precio=9_000.0)
+        with patch.object(FakeSource, "DETAIL_PARSER_VERSION", 2), redirect_stdout(io.StringIO()):
+            await reprocess.reprocess_raw(dry_run=False, outdated=True)
+        self.assertEqual(float((await self.listing("1"))["price"]), 8_500.0)
+        self.assertEqual([r["parser_version"] for r in await self.rows("SELECT parser_version FROM raw_pages")], [2])
+
+    async def test_missing_seller_fills_only_the_seller_type(self):
+        await self._three_enriched()
+        await ingest([card("1", precio=9_000.0, km=120_000)], geocode=None)   # after its page
+        cols = "id, price, currency, price_usd, mileage_km, description, attributes, seller_type"
+        before = {r["id"]: r for r in await self.rows(f"SELECT {cols} FROM listings")}
+        snapshots = await self.rows("SELECT count(*) AS n FROM listing_snapshots")
+        versions = await self.rows("SELECT listing_id, parser_version FROM raw_pages ORDER BY listing_id")
+
+        # The new label reads the seller type of 1 and 2; 3's page has none.
+        self._detail("1", "Contado U$S 9.500", vendedor="Concesionaria", km=100_000)
+        self._detail("2", "Único dueño", vendedor="Concesionaria")
+        self._detail("3", "Único dueño")
+        two = (await self.listing("2"))["id"]
+        original = raw_pages.iter_for_reparse
+
+        async def meanwhile(**kw):
+            # A crawl writes 2's seller type after the batch was read.
+            async for page in original(**kw):
+                yield page
+                if page.listing_id == two:
+                    async with db.connection() as cx:
+                        await cx.execute("UPDATE listings SET seller_type = 'private' WHERE id = %s", (two,))
+
+        dry = await reprocess.backfill_seller(dry_run=True)
+        self.assertEqual((dry["dealer"], dry["sin etiqueta"], dry["escrito"]), (2, 1, 0))
+        self.assertEqual([r["seller_type"] for r in await self.rows("SELECT seller_type FROM listings")],
+                         [None, None, None])
+        with patch.object(reprocess.raw_pages, "iter_for_reparse", meanwhile):
+            counts = await reprocess.backfill_seller(dry_run=False)
+        self.assertEqual((counts["dealer"], counts["escrito"]), (2, 1))
+
+        after = {r["id"]: r for r in await self.rows(f"SELECT {cols} FROM listings")}
+        one = (await self.listing("1"))["id"]
+        self.assertEqual(after[one]["seller_type"], "dealer")
+        self.assertEqual(after[two]["seller_type"], "private")                   # not overwritten
+        self.assertIsNone(after[(await self.listing("3"))["id"]]["seller_type"])
+        for lid, row in after.items():
+            self.assertEqual({k: v for k, v in row.items() if k != "seller_type"},
+                             {k: v for k, v in before[lid].items() if k != "seller_type"})
+        self.assertEqual(float(after[one]["price"]), 9_000.0)
+        self.assertEqual(after[one]["mileage_km"], 120_000)
+        self.assertEqual(await self.rows("SELECT count(*) AS n FROM listing_snapshots"), snapshots)
+        self.assertEqual(await self.rows("SELECT listing_id, parser_version FROM raw_pages ORDER BY listing_id"),
+                         versions)
 
     async def test_retention_drops_old_pages_and_listings_take_theirs(self):
         await ingest([card("1"), card("2")], geocode=None)
