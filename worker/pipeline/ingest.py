@@ -5,6 +5,7 @@
              if price, km, description, images or key attributes changed:
                  snapshot with change_kind; event listing_updated
                  if the price dropped ≥ app_config.price_drop_min_pct: event price_drop
+                 (a price that moved because the source's basis did is a 'restate': see PRICE_BASIS)
 
 One transaction per batch. Events are an in-memory list returned to the
 caller (the crawl loop), which feeds them to matching and notifications
@@ -55,7 +56,14 @@ log = logging.getLogger("ingest")
 GeocodeFn = Callable[[str], Awaitable[tuple[float, float] | None]]
 
 # Snapshot change kinds, most important first: a snapshot row carries one.
-CHANGE_KINDS = ("price", "mileage", "description", "images", "attrs")
+CHANGE_KINDS = ("restate", "price", "mileage", "description", "images", "attrs")
+
+# Which of the source's prices a collector stores (attributes._price_basis, e.g. Kavak's "contado" since
+# 26/12/2026, where before it stored the financed one). A published price that moves because the basis changed
+# is no price move: it is a 'restate', not a 'price' change. Its snapshot starts the listing's price history
+# over (listing_price_tracks, price_check_listing and the web read from the last 'restate'), and it is never a
+# price drop. docs/KAVAK_PRECIO_CONTADO.md.
+PRICE_BASIS = "_price_basis"
 
 _DESCRIPTIVE = ("title", "description", "year", "transmission", "fuel", "body_type",
                 "location_text", "seller_name", "seller_type", "images")
@@ -288,6 +296,11 @@ def merge(existing: dict[str, Any], incoming: dict[str, Any], *,
     # effective one is resolved again from it and the stored facts.
     old_pub, old_pub_cur = _published(existing)
     new_pub, new_pub_cur = _published(incoming)
+    if attrs_old.get(PRICE_BASIS) and not attrs_new.get(PRICE_BASIS):
+        # A price without the basis the stored one has (Kavak's page without its "Precio contado" block falls
+        # back to the financed offer) is a price we don't have: it never replaces the stored one, or it would
+        # read as a drop.
+        new_pub = new_pub_cur = None
     published_changed = new_pub is not None and (
         not _same_number(new_pub, old_pub) or (new_pub_cur or old_pub_cur) != old_pub_cur)
     pub, pub_cur = (new_pub, new_pub_cur or old_pub_cur) if published_changed else (old_pub, old_pub_cur)
@@ -355,7 +368,8 @@ def merge(existing: dict[str, Any], incoming: dict[str, Any], *,
 
     changes: list[str] = []
     if published_changed:
-        changes.append("price")
+        new_basis = attrs_new.get(PRICE_BASIS)
+        changes.append("restate" if new_basis and new_basis != attrs_old.get(PRICE_BASIS) else "price")
     if out["mileage_km"] is not None and out["mileage_km"] != existing.get("mileage_km"):
         changes.append("mileage")
     old_facts, new_facts = existing.get("description_facts") or {}, out.get("description_facts") or {}

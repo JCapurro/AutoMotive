@@ -53,7 +53,7 @@ def catalog_page(page: int, pages: int) -> Page:
     """A /ar/usados page with three cars of its own and the state the collector reads."""
     cards = "".join(
         f'<a data-testid="card-product-{100_000 + page * 10 + i}" href="/ar/venta/ford-fiesta-se-2018">'
-        f'<h3>Ford • Fiesta</h3><p>2018 • 60.000 km • SE • Manual</p><span>$ 15.000.000</span></a>'
+        f'<h3>Ford • Fiesta</h3><p>2018 • 60.000 km • SE • Manual</p><span>Precio de contado</span><span>$ 15.000.000</span></a>'
         for i in range(3))
     state = (r'<script>self.__next_f.push([1,"{\"pagination\":{\"pages\":' + str(pages)
              + r'},\"resultsQuantity\":\"' + str(pages * 3) + r' Resultados\"}"])</script>')

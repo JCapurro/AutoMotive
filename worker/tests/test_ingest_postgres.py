@@ -210,6 +210,52 @@ class CanonicalUpsertTests(IngestCase):
         row = await self.listing("1")
         self.assertEqual((float(row["price"]), row["mileage_km"]), (8_900.0, 101_000))
 
+    async def test_a_new_price_basis_is_a_restate_not_a_price_move(self):
+        # Kavak until 26/12/2026: the financed price, without a basis. Then the cash one, ~3 % higher, with
+        # attributes._price_basis (docs/KAVAK_PRECIO_CONTADO.md).
+        cash = {"_price_basis": "contado"}
+        await ingest([card("1", source="kavak", precio=15_400_000.0, moneda="ARS")], geocode=None)
+        await ingest([card("1", source="kavak", precio=15_100_000.0, moneda="ARS")], geocode=None)
+        restate = await ingest([card("1", source="kavak", precio=15_590_000.0, moneda="ARS",
+                                     atributos=dict(cash))], geocode=None)
+        same = await ingest([card("1", source="kavak", precio=15_590_000.0, moneda="ARS",
+                                  atributos=dict(cash))], geocode=None)
+        drop = await ingest([card("1", source="kavak", precio=15_000_000.0, moneda="ARS",
+                                  atributos=dict(cash))], geocode=None)
+
+        self.assertEqual([e.kind for e in restate.events], ["listing_updated"])   # re-scored, never a drop
+        self.assertEqual(restate.events[0].changes, ("restate",))
+        self.assertEqual(same.events, [])
+        self.assertEqual([e.kind for e in drop.events], ["listing_updated", "price_drop"])   # -3.8 %: a real one
+        self.assertEqual(drop.events[0].changes, ("price",))
+        self.assertEqual(await self.snapshots("1"), ["new", "price", "restate", "price"])
+        row = await self.listing("1")
+        self.assertEqual((float(row["price"]), row["attributes"].get("_price_basis")), (15_000_000.0, "contado"))
+        # The price history starts at the restate: the -3.8 % drop counts, the +3.2 % across the basis does not.
+        [track] = await self.rows("SELECT drops, rises, first_price FROM listing_price_tracks(ARRAY[%s]::bigint[])",
+                                  row["id"])
+        self.assertEqual((track["drops"], track["rises"], float(track["first_price"])), (1, 0, 15_590_000.0))
+
+    async def test_a_price_without_the_stored_basis_never_replaces_it(self):
+        # A Kavak page without its "Precio contado" block falls back to the financed offer, with no basis.
+        cash = {"_price_basis": "contado"}
+        await ingest([card("1", source="kavak", precio=15_590_000.0, moneda="ARS", atributos=dict(cash))],
+                     geocode=None)
+        financed = await ingest([card("1", source="kavak", precio=15_100_000.0, moneda="ARS")], geocode=None)
+        self.assertEqual(financed.events, [])                           # no price change, no drop
+        self.assertEqual(await self.snapshots("1"), ["new"])
+        row = await self.listing("1")
+        self.assertEqual((float(row["price"]), row["attributes"].get("_price_basis")), (15_590_000.0, "contado"))
+
+    async def test_a_listing_first_seen_with_a_basis_has_no_restate(self):
+        cash = {"_price_basis": "contado"}
+        await ingest([card("1", source="kavak", precio=15_590_000.0, moneda="ARS", atributos=dict(cash))],
+                     geocode=None)
+        up = await ingest([card("1", source="kavak", precio=15_990_000.0, moneda="ARS", atributos=dict(cash))],
+                          geocode=None)
+        self.assertEqual(up.events[0].changes, ("price",))
+        self.assertEqual(await self.snapshots("1"), ["new", "price"])
+
     async def test_first_seen_at_does_not_change_on_updates(self):
         await ingest([card("1")], geocode=None)
         before = await self.listing("1")

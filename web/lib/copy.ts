@@ -297,6 +297,8 @@ export const SNAPSHOT_CHANGE: Record<string, string> = {
   description: "Cambió la descripción",
   images: "Cambiaron las fotos",
   attrs: "Cambiaron los datos",
+  // The price read on another basis (Kavak's cash price, 26/12/2026): the history starts over.
+  restate: "Cambió la base del precio",
 };
 
 // Notification kinds (§22), as the worker titles them.

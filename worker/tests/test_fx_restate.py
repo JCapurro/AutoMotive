@@ -360,7 +360,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([len(c.args[1]["ids"]) for c in updates], [3, 3, 1])
 
     def test_restore_sql_uses_the_last_price_snapshot_of_the_same_price(self):
-        self.assertIn("s.change_kind IN ('new', 'price')", tool.SNAPSHOTS)     # not photos or description
+        self.assertIn("s.change_kind IN ('new', 'price', 'restate')", tool.SNAPSHOTS)     # not photos or description; a restate is a price (docs/KAVAK_PRECIO_CONTADO.md)
         self.assertIn("ORDER BY s.listing_id, s.observed_at DESC, s.id DESC", tool.SNAPSHOTS)
         self.assertIn("s.price = x.price AND s.currency = x.currency", tool.SNAPSHOTS)
         self.assertIn("l.price_usd IS DISTINCT FROM snap.price_usd", tool.UPDATE)

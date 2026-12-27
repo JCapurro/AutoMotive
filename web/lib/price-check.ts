@@ -124,10 +124,21 @@ export function whatsappHref(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-/** One point per price the listing had, oldest first; consecutive repeats collapse (as the listing page's). */
+/**
+ * The snapshots (oldest first) from the listing's last 'restate' on: the prices before it were stored on another
+ * basis (Kavak's financed price until 26/12/2026: docs/KAVAK_PRECIO_CONTADO.md) and are not compared with the
+ * ones after, as listing_price_tracks and price_check_listing read them.
+ */
+export function sinceRestate<T extends { change_kind?: string | null }>(snapshots: T[]): T[] {
+  for (let i = snapshots.length - 1; i >= 0; i--) if (snapshots[i].change_kind === "restate") return snapshots.slice(i);
+  return snapshots;
+}
+
+/** One point per price the listing had, oldest first, since its last 'restate'; consecutive repeats collapse (as the listing page's). */
 export function pricePoints(
-  snapshots: { observed_at: string; price: number | null; currency: string | null; price_usd: number | null }[],
+  all: { observed_at: string; price: number | null; currency: string | null; price_usd: number | null; change_kind?: string | null }[],
 ): PricePoint[] {
+  const snapshots = sinceRestate(all);
   const points: PricePoint[] = [];
   for (const s of snapshots) {
     if (s.price == null) continue;
