@@ -10,11 +10,9 @@ import {
   BODY_TYPE_CODES, type BodyType, COLOR_CODES, type ColorCode, type Level, SELLER_STRICT, bodyTypeCodes, bodyTypesText, colorCodes, isBodyType, isColor,
 } from "@/lib/copy";
 import { money, number } from "@/lib/format";
+import { MAX_EXTRA_LOCATIONS } from "@/lib/pro";
 import type { Json } from "@/types/database";
 import type { Filters, Preferences, SearchProfile, SellerType } from "@/lib/types";
-
-/** Hard ceiling on places added to a search, whatever the plan (the plan's own cap is lower or none). */
-export const MAX_EXTRA_LOCATIONS = 9;
 
 /** Oldest year a search can ask for (the schema's floor). */
 export const MIN_YEAR = 1950;

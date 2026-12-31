@@ -7,6 +7,7 @@ import { ShieldCheck } from "lucide-react";
 import { PLAN_CARD, PlanFeatures } from "@/components/plan-card-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { PlanBlock } from "@/lib/plan-lines";
 import { cn } from "@/lib/utils";
 
 /**
@@ -93,8 +94,8 @@ export type PassVariant = {
  * Particular: one plan, two durations. Both variants are rendered and the one
  * not chosen is hidden, so the page carries both prices without JavaScript.
  */
-export function PassCard({ name, badge, variants, features, guarantee, initial }: {
-  name: string; badge: string; variants: PassVariant[]; features: string[]; guarantee: string; initial: PassVariant["plan"];
+export function PassCard({ name, badge, variants, block, guarantee, initial }: {
+  name: string; badge: string; variants: PassVariant[]; block: PlanBlock; guarantee: string; initial: PassVariant["plan"];
 }) {
   const [plan, setPlan] = useState(initial);
   const each = (render: (v: PassVariant) => ReactNode) => variants.map((v) => <div key={v.plan} hidden={v.plan !== plan}>{render(v)}</div>);
@@ -117,7 +118,7 @@ export function PassCard({ name, badge, variants, features, guarantee, initial }
       <div>{each((v) => <p className="mt-4 text-3xl font-bold"><span data-plan-price>{v.price}</span><span className="ml-1.5 text-ui font-medium text-muted-foreground">ARS</span></p>)}</div>
       <div>{each((v) => <p className="mt-1 text-ui text-muted-foreground">{v.period}</p>)}</div>
       <div>{each((v) => <p className="mt-4 text-base text-pretty text-muted-foreground">{v.pitch}</p>)}</div>
-      <PlanFeatures items={features} />
+      <PlanFeatures {...block} />
       <div className="mt-5 space-y-3">
         {each((v) => <p className="text-meta text-pretty text-muted-foreground">{v.terms}</p>)}
         <p className="flex items-start gap-2.5 text-ui font-medium"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />{guarantee}</p>

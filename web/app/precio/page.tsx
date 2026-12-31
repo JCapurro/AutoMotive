@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PriceLookup } from "@/components/price-check/price-lookup";
@@ -9,6 +10,7 @@ import { webConfig } from "@/lib/config";
 import { PRICE_CHECK_COPY, PRICE_CHECK_PATH } from "@/lib/price-check";
 import { PRICE_LOOKUP_COPY } from "@/lib/price-lookup";
 import { priceLookupOn } from "@/lib/price-lookup-server";
+import { SELLER_PRICE_COPY, SELLER_PRICE_PATH } from "@/lib/seller-price";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // The switch changes without a deploy.
@@ -47,7 +49,10 @@ export default async function PriceLookupPage() {
             minN={cfg.minComparables}
             window={cfg.comparables}
           />
-          <p className="text-sm text-muted-foreground">{PRICE_CHECK_COPY.method}</p>
+          <p className="text-sm text-muted-foreground">
+            {PRICE_CHECK_COPY.method}{" "}
+            <Link href={SELLER_PRICE_PATH} className="underline underline-offset-4">{SELLER_PRICE_COPY.toSeller}</Link>
+          </p>
         </div>
       </main>
       <SiteFooter />

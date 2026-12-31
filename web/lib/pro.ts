@@ -54,20 +54,25 @@ export const PLAN_COPY: Record<WaitlistPlan, { name: string; period: string; pit
  * modelLessSearch: searching by body type without a model (docs/CARROCERIA.md).
  * sellerFilter: the strict seller filter (PRO-01); dealerMargin: the estimated
  * dealer margin, its threshold and its order (PRO-02). Both Pro's.
+ * totalCost: the total cost estimate (PAR-01), every plan's since 30/12/2026;
+ * contactEmail: the message ready to copy in the opportunity email (PRO-01).
  */
 export type PlanCaps = {
   maxProfiles: number; maxVisibleResults: number | null; immediateAlertsPerDay: number;
   /** Distinct publications across the whole free trial, including recreated searches. */
   maxTotalResults?: number;
   thresholdAlerts: boolean; modelLessSearch: boolean; sellerFilter: boolean; dealerMargin: boolean;
+  totalCost: boolean; contactEmail: boolean;
   /** Places one search may look in (its own and the ones it adds); null = no cap. */
   maxLocations: number | null;
 };
 export type PlanLimitsConfig = Record<PlanTier, PlanCaps>;
+/** Hard ceiling on places added to a search's own, whatever the plan (a plan's cap is lower or none). */
+export const MAX_EXTRA_LOCATIONS = 9;
 export const DEFAULT_PLAN_LIMITS: PlanLimitsConfig = {
-  free: { maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 3, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, maxLocations: 3 },
-  pass: { maxProfiles: 3, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: true, sellerFilter: false, dealerMargin: false, maxLocations: null },
-  pro: { maxProfiles: 20, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: true, dealerMargin: true, maxLocations: null },
+  free: { maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 3, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, maxLocations: null },
+  pass: { maxProfiles: 3, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, maxLocations: null },
+  pro: { maxProfiles: 20, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: true, dealerMargin: true, totalCost: true, contactEmail: true, maxLocations: null },
 };
 function whole(value: unknown, min: number): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= min ? value : null;
@@ -94,7 +99,9 @@ export function planLimits(value: unknown, globalCap = 10): PlanLimitsConfig {
       modelLessSearch: limits.model_less_search === true,
       sellerFilter: limits.seller_filter === true,
       dealerMargin: limits.dealer_margin === true,
-      // Absent keeps the plan's default (the free plan's 3); present and not a count = no cap.
+      totalCost: limits.total_cost === true,
+      contactEmail: limits.contact_email === true,
+      // Absent keeps the plan's default (no cap); present and not a count = no cap.
       maxLocations: "max_locations" in limits ? whole(limits.max_locations, 1) : DEFAULT_PLAN_LIMITS[tier].maxLocations,
     };
   }
@@ -132,12 +139,6 @@ export function alertCapsText(limits: PlanLimitsConfig): string {
 /** Pro: the daily cap still applies; only what reaches a search's threshold goes out past it. */
 export function thresholdFeature(caps: PlanCaps): string {
   return `Hasta ${counted(caps.immediateAlertsPerDay, "aviso inmediato", "avisos inmediatos")} por día, sin tope para las oportunidades que superan tu umbral`;
-}
-export const MODEL_LESS_FEATURE = "Búsqueda por carrocería, sin modelo";
-/** A paid plan's card lines: what plan_limits says it includes (Pro: the threshold). */
-export function planFeatures(caps: PlanCaps): string[] {
-  return [searchesText(caps), resultsText(caps), caps.thresholdAlerts ? thresholdFeature(caps) : alertsText(caps),
-    ...(caps.modelLessSearch ? [MODEL_LESS_FEATURE] : []), "Historial y favoritos"];
 }
 /**
  * "Con Particular y Pro también podés buscar por carrocería…", from the plans
@@ -288,8 +289,9 @@ export function searchCapacity(access: PlanLimits | null): number | null {
 }
 /**
  * How many places one search may look in (its own plus the ones it adds):
- * null without enforced limits or a cap (Particular and Pro). The web checks
- * it on save; the free plan's is app_config.plan_limits.free.max_locations.
+ * null without enforced limits or a cap. No plan has one since 30/12/2026
+ * (Juan: «las zonas tienen que estar en TODOS los planes»); the web still
+ * checks app_config.plan_limits.<plan>.max_locations on save, if one is set.
  */
 export function locationCap(access: PlanLimits | null): number | null {
   if (!access?.enforced) return null;
@@ -300,7 +302,7 @@ export function locationCap(access: PlanLimits | null): number | null {
     : plan && plan in DEFAULT_PLAN_LIMITS ? DEFAULT_PLAN_LIMITS[plan].maxLocations : null;
   return typeof cap === "number" && cap >= 1 ? cap : null;
 }
-/** "Con la prueba gratis podés buscar en hasta 3 zonas…", null when there is no cap. */
+/** "Tu plan permite buscar en hasta tres zonas por búsqueda.", null when there is no cap. */
 export function locationCapText(cap: number | null): string | null {
   return cap == null ? null : `Tu plan permite buscar en hasta ${inWords(cap)} ${cap === 1 ? "zona" : "zonas"} por búsqueda.`;
 }

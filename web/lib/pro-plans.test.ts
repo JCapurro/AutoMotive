@@ -27,6 +27,7 @@ import ProPage from "@/app/app/pro/page";
 import TermsPage from "@/app/terminos/page";
 import { ProPlans } from "@/components/app/pro-plans";
 import { PublicPlans } from "@/components/public-plans";
+import { DEFAULT_DEALER_PROGRAM } from "@/lib/dealer-program";
 import { CUSTOM_PLAN, DEFAULT_PLAN_LIMITS, DEFAULT_PRO_OFFER, planPrice } from "@/lib/pro";
 
 beforeEach(() => {
@@ -54,6 +55,7 @@ it.each(modes)("offers exactly the four paid plans from Planes in mode %j", asyn
   const page = await ProPage({ searchParams: Promise.resolve({}), params: Promise.resolve({}) });
   const html = renderToStaticMarkup(page);
   expect(html.match(/type="radio"/g)).toHaveLength(4);
+  expect(html).toContain("En todos los planes podés buscar en varias zonas a la vez, o en todo el país.");
   for (const name of ["Particular 7 días", "Particular", "Pro", "Custom"]) expect(html).toContain(`>${name}</span>`);
   expect(html).not.toContain("Agencia");
   expect(html).toContain("A convenir");
@@ -124,20 +126,22 @@ it("describes the same negotiated Custom scope on public and acquisition pages",
 it("shows the plan cards with the limits and features the backend applies", () => {
   const html = renderToStaticMarkup(createElement(PublicPlans, { cfg: { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true }, signedIn: false }));
   for (const copy of [
-    "por 3 días · sin tarjeta", "1 búsqueda activa", "Hasta 50 resultados en total durante la prueba", "Hasta 3 avisos inmediatos por día y resumen diario",
-    "Las 72 horas empiezan al activar tu búsqueda. Sin contraseña: solo tu email. Una prueba por email, sin cobro automático.",
+    "por 3 días · sin tarjeta ni contraseña", "Para empezar:", "1 búsqueda activa", "Hasta 50 resultados en total durante la prueba", "Hasta 3 avisos inmediatos por día y resumen diario",
+    "Las 72 horas empiezan al activar tu búsqueda. Solo te pedimos tu email. Una prueba por email, sin cobro automático.",
     "por 30 días · pago único", "Seguí hasta tres opciones a la vez y recibí avisos para encontrar tu próximo auto.",
-    "Hasta 3 búsquedas activas", "Hasta 10 avisos inmediatos por día y resumen diario",
+    "En todos los planes podés buscar en varias zonas a la vez, o en todo el país.", "Varias zonas en cada búsqueda, o todo el país",
+    "Todo lo de la prueba, más:", "Hasta 3 búsquedas activas", "Hasta 10 avisos inmediatos por día",
     "Sin renovación automática. Si todavía no lo encontraste, extendés 30 días con un clic.",
     ">Pro<", "Para agencias y revendedores que necesitan llegar primero.",
-    "Hasta 20 búsquedas activas", "Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral",
+    "Todo lo de Particular, más:", "Hasta 20 búsquedas activas", "Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral",
     "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado.",
     "Una búsqueda es un modelo, con sus versiones, años, kilómetros, presupuesto y zona. Si querés seguir varios modelos, cada uno cuenta como una búsqueda.",
     "Los avisos que pasan el tope del día van al resumen.",
     "Los precios pueden actualizarse. Si tu plan se renueva solo, te avisamos por mail 30 días antes de un cambio de precio.",
   ]) expect(html).toContain(copy);
-  // Particular is one card for both passes, so its features show once (and Pro's).
-  expect(html.match(/Todos los resultados disponibles/g)).toHaveLength(2);
+  // Each card lists what it adds, so what Pro shares with Particular shows once, and the trial's zones too.
+  expect(html.match(/Todos los resultados disponibles/g)).toHaveLength(1);
+  expect(html.match(/Varias zonas en cada búsqueda, o todo el país/g)).toHaveLength(1);
   // Pase de 7 días and the guarantee (Juan, 05/11/2026): one card with a 7 | 30 days toggle, 30 first.
   expect(html).toMatch(/aria-pressed="false"[^>]*>7 días<\/button>/);
   expect(html).toMatch(/aria-pressed="true"[^>]*>30 días<\/button>/);
@@ -149,10 +153,11 @@ it("shows the plan cards with the limits and features the backend applies", () =
   expect(html).not.toContain("Pricing");
   expect(html).not.toContain("Agencia");
   expect(html).not.toContain("planilla");
+  expect(html).not.toContain("agencia:");
   // Without the threshold in plan_limits, Pro shows its daily cap.
   const plain = { ...DEFAULT_PLAN_LIMITS, pro: { ...DEFAULT_PLAN_LIMITS.pro, thresholdAlerts: false } };
   const without = renderToStaticMarkup(createElement(PublicPlans, { cfg: { proOffer: DEFAULT_PRO_OFFER, planLimits: plain, automaticPayments: true, commercialPilot: true }, signedIn: false }));
-  expect(without).toContain("Hasta 50 avisos inmediatos por día y resumen diario");
+  expect(without).toContain("Hasta 50 avisos inmediatos por día</span>");
   expect(without).not.toContain("sin tope para las oportunidades que superan tu umbral");
 });
 
@@ -168,7 +173,8 @@ it("follows app_config.plan_limits instead of fixed numbers", () => {
   expect(internal).toContain("Hasta 3 búsquedas activas · una cuenta");
   expect(internal).toContain("Todos los resultados disponibles");
   expect(internal).toContain("Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral");
-  expect(internal).toContain("Búsqueda por carrocería, sin modelo");
+  expect(internal).toContain("Búsqueda por carrocería, sin elegir modelo");
+  expect(internal).toContain("Todo lo de Particular, más:");
 });
 
 it("offers a running Particular to extend it, with the days adding up to its end", async () => {
@@ -183,8 +189,8 @@ it("offers a running Particular to extend it, with the days adding up to its end
 it("lists the search by body type where plan_limits gives it (docs/CARROCERIA.md)", () => {
   const cfg = { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true };
   const html = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false }));
-  // Particular's card and Pro's, not the trial's.
-  expect(html.match(/Búsqueda por carrocería, sin modelo/g)).toHaveLength(2);
+  // Particular's card (Pro has it with «Todo lo de Particular») and the table.
+  expect(html.match(/Búsqueda por carrocería, sin elegir modelo/g)).toHaveLength(2);
   expect(html).toContain("Con Particular y Pro también podés buscar por carrocería, sin elegir modelo");
   const none = { ...cfg, planLimits: { ...DEFAULT_PLAN_LIMITS, pass: { ...DEFAULT_PLAN_LIMITS.pass, modelLessSearch: false },
     pro: { ...DEFAULT_PLAN_LIMITS.pro, modelLessSearch: false } } };
@@ -236,4 +242,27 @@ it("tells the trial as its 50 publicaciones in notice mode, and keeps today's te
   mocks.config.mockResolvedValue({ ...cfg, trialReserve: { ...reserve, randomStock: false, noticeSince: null, backfillMax: 30 } });
   expect(renderToStaticMarkup(await TermsPage()))
     .toContain("De ese cupo, como máximo 30 son publicaciones que ya estaban al activar la búsqueda; el resto queda para las nuevas.");
+});
+
+it("adds the agencies' lines and the spreadsheet's entry only while their panel is on", () => {
+  const cfg = { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true, dealerProgram: { ...DEFAULT_DEALER_PROGRAM, enabled: true } };
+  const html = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false }));
+  expect(html).toContain("Si tenés agencia:");
+  expect(html).toContain("Tu stock contra el mercado: precio, días en stock y cuánta gente lo busca");
+  expect(html).not.toContain("Tus autos les llegan a los compradores que los buscan");
+  expect(html).toMatch(/<a [^>]*href="\/login\?next=%2Fagencia"[^>]*>Subir mi stock<\/a>/);
+  const channel = renderToStaticMarkup(createElement(PublicPlans, { cfg: { ...cfg, dealerProgram: { ...cfg.dealerProgram, channelEnabled: true } }, signedIn: true, compact: true }));
+  expect(channel).toContain("Tus autos les llegan a los compradores que los buscan");
+  // On the landing, one line that goes to /planes instead of the whole entry.
+  expect(channel).not.toContain("Subir mi stock");
+  expect(channel).toContain('href="/planes#plan-agencias"');
+});
+
+it("compares every feature by plan under the cards, folded on the landing", () => {
+  const cfg = { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true };
+  const page = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false }));
+  expect(page).toContain("Qué incluye cada plan");
+  expect(page).not.toContain("<details");
+  expect(page.match(/>Hasta 10</g)).toHaveLength(3);
+  expect(renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false, compact: true }))).toMatch(/<details[^>]*>.*Qué incluye cada plan.*<table/);
 });

@@ -7,8 +7,8 @@ export function DealerSignupForm() {
       <div className="max-w-2xl space-y-2">
         <h1 className="type-heading text-[1.9rem] leading-tight">Tu stock, contra el mercado</h1>
         <p className="text-[15px] text-muted-foreground">
-          Cargá tus autos y te mostramos, por cada uno, cómo está de precio contra autos parecidos y cuánta gente lo busca.
-          Es gratis mientras dure el piloto.
+          Cargá tus autos, de a uno o con la planilla que ya usás, y te mostramos cómo está de precio cada uno contra autos parecidos.
+          Es gratis mientras dure el piloto. Con Pro ves también cuánta gente los busca.
         </p>
       </div>
       <DealerProfileForm mode="create" />

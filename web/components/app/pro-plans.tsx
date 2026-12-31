@@ -8,10 +8,13 @@ import { startPayment } from "@/app/app/pro/billing-actions";
 import { Button } from "@/components/ui/button";
 import { pixel } from "@/lib/meta-pixel";
 import { analyticsEvent } from "@/lib/google-analytics";
-import { CUSTOM_PLAN, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, type PlanLimitsConfig, planPrice, type Placement, type PlanChoice, type ProOffer, planFeatures, WAITLIST_PLANS, type WaitlistPlan } from "@/lib/pro";
+import { CUSTOM_PLAN, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, type PlanLimitsConfig, planPrice, type Placement, type PlanChoice, type ProOffer, WAITLIST_PLANS, type WaitlistPlan } from "@/lib/pro";
+import { planBlock } from "@/lib/plan-lines";
 import { cn } from "@/lib/utils";
-export function ProPlans({ offer, limits, current, placement, pilot = false, recommended, automatic = false }: {
+export function ProPlans({ offer, limits, current, placement, pilot = false, recommended, automatic = false, dealer = [] }: {
   offer: ProOffer; limits: PlanLimitsConfig; current: WaitlistPlan | null; placement: Placement | null; pilot?: boolean; recommended?: PlanChoice; automatic?: boolean;
+  /** Pro's lines for agencies (lib/plan-lines.ts dealerLines). */
+  dealer?: string[];
 }) {
   const [plan, setPlan] = useState<PlanChoice>(recommended ?? current ?? "pass_30");
   const [joined, setJoined] = useState<WaitlistPlan | null>(current);
@@ -43,6 +46,7 @@ export function ProPlans({ offer, limits, current, placement, pilot = false, rec
         <legend className="sr-only">Elegí un plan</legend>
         {WAITLIST_PLANS.map((p) => {
           const copy = PLAN_COPY[p];
+          const block = planBlock(limits, OFFER_TIER[p]);
           return (
             <label key={p} className={cn("row-span-7 grid cursor-pointer grid-rows-subgrid gap-2 rounded-xl bg-card p-5 ring-1 ring-foreground/10 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50", plan === p && "ring-2 ring-primary")}>
               <span className="flex items-center justify-between gap-2">
@@ -53,7 +57,12 @@ export function ProPlans({ offer, limits, current, placement, pilot = false, rec
               <span className="text-sm text-muted-foreground">{copy.period} · pesos argentinos</span>
               <span className="text-sm text-muted-foreground">{copy.pitch}</span>
               <span className="grid content-start gap-1.5 text-sm font-medium">
-                {planFeatures(limits[OFFER_TIER[p]]).map((feature, i) => <span key={feature}>{i === 0 ? `${feature} · una cuenta` : feature}</span>)}
+                <span className="font-semibold">{block.lead}</span>
+                {block.items.map((feature, i) => <span key={feature}>{i === 0 ? `${feature} · una cuenta` : feature}</span>)}
+                {p === "pro_monthly" && dealer.length ? <>
+                  <span className="mt-2 font-semibold">Si tenés agencia:</span>
+                  {dealer.map((line) => <span key={line}>{line}</span>)}
+                </> : null}
               </span>
               <span className="text-sm text-muted-foreground">
                 {p === "pro_monthly" ? automatic ? "Renovación mensual automática. Podés cancelar desde Ajustes." : "En este piloto: períodos de 30 días con renovación manual. Si pagás con una suscripción de Mercado Pago, la cancelás ahí." : `Sin renovación automática. ${PASS_GUARANTEE}`}

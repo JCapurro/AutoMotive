@@ -61,7 +61,7 @@ const TONE: Record<StockFacts["tone"], string> = {
 const GROUPS = [
   { id: "check", title: "Revisá el precio", hint: "Lejos del mercado: puede ser un error de carga o una oportunidad de ajustar." },
   { id: "wanted", title: "Los están buscando", hint: "Hay gente en tu zona con una búsqueda que los acepta." },
-  { id: "slow", title: "Tardan más que su modelo", hint: "Llevan en stock bastante más de lo que suele tardar ese modelo en venderse." },
+  { id: "slow", title: "Tardan más que su modelo", hint: "Llevan en stock bastante más de lo que suelen durar publicados los avisos de ese modelo." },
   { id: "rest", title: "El resto", hint: "" },
 ] as const;
 
@@ -175,13 +175,13 @@ function StatusButtons({ row, pending, onChange }: { row: StockRow; pending: boo
   );
 }
 
-/** «27 días» and, under it, «Lo habitual: 25 días» (what the model usually takes to sell): in words, never a bare ratio. */
+/** «27 días» and, under it, «Avisos del modelo: 25 días» (how long its listings usually stay published): in words, never a bare ratio. */
 function DaysCell({ f }: { f: StockFacts }) {
   if (f.daysInStock == null) return <span className="text-muted-foreground">Sin fecha</span>;
   return (
     <>
       <p className={cn("font-semibold whitespace-nowrap", f.slow && "text-warn")}>{f.daysInStock <= 0 ? "Entró hoy" : days(f.daysInStock)}</p>
-      {f.modelDays != null ? <p className="text-xs whitespace-nowrap text-muted-foreground">Lo habitual: {days(f.modelDays)}</p> : null}
+      {f.modelDays != null ? <p className="text-xs whitespace-nowrap text-muted-foreground">Avisos del modelo: {days(f.modelDays)}</p> : null}
     </>
   );
 }

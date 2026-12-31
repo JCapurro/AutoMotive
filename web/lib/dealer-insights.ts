@@ -234,11 +234,17 @@ export function itemSending(
   return { text: hiddenReasonText(reason, days), sends: reason === null };
 }
 
-/** «En stock hace 34 días · el modelo se vende en unos 41» (median of the model, only with enough cars). */
+/**
+ * How long a model's listings stay published (the median, only with enough
+ * cars). Never «se vende en»: a listing that ended isn't always a sold car.
+ */
+const listingDays = (days: number) => `los avisos del modelo duran unos ${nf.format(days)} días publicados`;
+
+/** «En stock hace 34 días · los avisos del modelo duran unos 41 días publicados». */
 export function daysInStockText(days: number | null, modelDays: ModelDaysToSell | null): string {
   const own = days == null ? "Sin fecha de ingreso" : days <= 0 ? "Entró hoy" : `En stock hace ${nf.format(days)} ${days === 1 ? "día" : "días"}`;
   if (!modelDays || modelDays.median == null || modelDays.n < 5) return own;
-  return `${own} · el modelo se vende en unos ${nf.format(modelDays.median)}`;
+  return `${own} · ${listingDays(modelDays.median)}`;
 }
 
 /** Shown with every suggested price: it comes from published prices, it is not an appraisal (§19: never the word). */
@@ -258,9 +264,9 @@ const roundTo = (v: number, step: number) => Math.round(v / step) * step;
 
 /**
  * A price to sell in about 30 days, from the market reference (USD) and how long
- * the model takes to sell. Only with enough comparables. The model selling in
- * 30 days or less (or unknown): the median of published prices; slower: halfway
- * between p25 and the median, to sell sooner than the model does. ARS (with the
+ * the model's listings stay published. Only with enough comparables. 30 days or
+ * less (or unknown): the median of published prices; longer: halfway between
+ * p25 and the median, to stand out from the model's other listings. ARS (with the
  * blue rate) rounded to 100.000, USD to 100.
  */
 export function suggestedPrice(
@@ -278,8 +284,8 @@ export function suggestedPrice(
   const cur = inArs ? "ARS" : "USD";
   const n = comparables(market.n);
   const why = slowModel
-    ? `Entre el precio más bajo habitual y la mediana de ${n}: el modelo tarda unos ${nf.format(known!)} días en venderse y así se vende antes.`
-    : `La mediana de ${n} publicados${known != null ? `; el modelo se vende en unos ${nf.format(known)} días` : ""}.`;
+    ? `Entre el precio más bajo habitual y la mediana de ${n}: ${listingDays(known!)} y así el tuyo se destaca.`
+    : `La mediana de ${n} publicados${known != null ? `; ${listingDays(known)}` : ""}.`;
   return { amount, currency: cur, usd: roundTo(usd, 100), why, label: money(amount, cur) };
 }
 
