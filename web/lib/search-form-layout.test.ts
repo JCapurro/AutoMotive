@@ -54,5 +54,5 @@ it("a search without a threshold shows the switch off and no slider", () => {
   const off = render(true, null);
   expect(off).toContain('aria-checked="false"');
   expect(off).not.toContain('type="range"');
-  expect(off).toContain("Apagado: te avisamos de todo lo que coincide");
+  expect(off).toContain("Apagado: te avisamos al instante de todo lo que coincide.");
 });

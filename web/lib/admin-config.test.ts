@@ -51,6 +51,11 @@ describe("guided config validators", () => {
     expect(AdminPlanLimitsInput.safeParse({ pro: { max_locations: 0 } }).success).toBe(false);
     expect(AdminPlanLimitsInput.safeParse({ pro: { threshold_alerts: "true" } }).success).toBe(false);
   });
+  it("takes null as no cap on the immediate alerts", () => {
+    expect(AdminPlanLimitsInput.safeParse({ pass: { immediate_alerts_per_day: null } }).success).toBe(true);
+    expect(AdminPlanLimitsInput.safeParse({ pass: { immediate_alerts_per_day: -1 } }).success).toBe(false);
+    expect(AdminPlanLimitsInput.safeParse({ pass: { max_profiles: null } }).success).toBe(false);
+  });
   it("preserves unknown fields in offers, plans, lifecycle options and kinds", () => {
     const offer = { ...DEFAULT_PRO_OFFER, extra: "keep", pass_30: { ...DEFAULT_PRO_OFFER.pass_30, another: 7 } };
     expect(AdminOfferInput.parse(offer)).toEqual(offer);

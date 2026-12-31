@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Contact, LegalPage } from "@/components/legal-page";
 import { contactEmail } from "@/lib/env";
 import { webConfig } from "@/lib/config";
-import { modelLessText, type PlanCaps, planPrice, resultsText } from "@/lib/pro";
+import { modelLessText, paidAlertsUncapped, type PlanCaps, planPrice, resultsText } from "@/lib/pro";
 import { sharePreview } from "@/lib/share-preview";
 
 export const metadata: Metadata = { title: "Términos de uso", ...sharePreview({ title: "Términos de uso", path: "/terminos" }) };
@@ -17,6 +17,7 @@ function searches(caps: PlanCaps): string {
   return caps.maxProfiles === 1 ? "una búsqueda activa" : `${caps.maxProfiles} búsquedas activas`;
 }
 function alerts(caps: PlanCaps): string {
+  if (caps.immediateAlertsPerDay == null) return "avisos inmediatos sin tope por día";
   return `hasta ${caps.immediateAlertsPerDay} ${caps.immediateAlertsPerDay === 1 ? "aviso inmediato" : "avisos inmediatos"} por día`;
 }
 
@@ -27,7 +28,7 @@ export default async function TermsPage() {
   const stockMax = trialReserve?.enabled && total != null && trialReserve.backfillMax < total ? trialReserve.backfillMax : null;
   const { free, pass, pro } = planLimits;
   return (
-    <LegalPage title="Términos de uso" updated="5 de noviembre de 2026">
+    <LegalPage title="Términos de uso" updated="30 de diciembre de 2026">
       <p>
         Al crear una búsqueda con tu email o una cuenta en Ese Auto aceptás estos términos. Si no estás de acuerdo,
         no uses el servicio.
@@ -43,7 +44,7 @@ export default async function TermsPage() {
       <h2>Prueba y planes</h2>
       <p>La prueba gratis permite {searches(free)} durante 72 horas corridas desde su primera activación,
         una sola vez por email o cuenta, {resultsText(free).toLowerCase()}
-        {free.immediateAlertsPerDay > 0 ? `, ${alerts(free)} y resumen diario` : " y resumen diario"}. Cada publicación cuenta una sola vez.{stockMax != null ? ` De ese cupo, como máximo ${stockMax} son publicaciones que ya estaban al activar la búsqueda${trialReserve?.randomStock ? ", elegidas al azar entre las que encuentra la primera revisión" : ""}; el resto queda para las nuevas.` : ""} Editar, pausar o reemplazar la búsqueda no reinicia el plazo ni el cupo de resultados. Al completar el cupo podés consultar los resultados recibidos y adquirir un plan para recibir nuevas coincidencias.</p>
+        {free.immediateAlertsPerDay !== 0 ? `, ${alerts(free)} y resumen diario` : " y resumen diario"}. Cada publicación cuenta una sola vez.{stockMax != null ? ` De ese cupo, como máximo ${stockMax} son publicaciones que ya estaban al activar la búsqueda${trialReserve?.randomStock ? ", elegidas al azar entre las que encuentra la primera revisión" : ""}; el resto queda para las nuevas.` : ""} Editar, pausar o reemplazar la búsqueda no reinicia el plazo ni el cupo de resultados. Al completar el cupo podés consultar los resultados recibidos y adquirir un plan para recibir nuevas coincidencias.</p>
       <p>Particular cuesta {planPrice(proOffer.pass_30.amount)} ARS por 30 días, permite {searches(pass)} y {alerts(pass)}, y no se renueva automáticamente.
         Si lo comprás con el acceso vigente, los 30 días se suman a tu vencimiento; si lo comprás después de vencer, rigen desde
         la aprobación del pago y reactivamos tus búsquedas anteriores, hasta {pass.maxProfiles}.
@@ -53,13 +54,13 @@ export default async function TermsPage() {
         la devolución revoca el período.
         Pro cuesta {planPrice(proOffer.pro_monthly.amount)} ARS por mes y permite {searches(pro)} y {alerts(pro)} en una cuenta.
         {modelLessText(planLimits) ? ` ${modelLessText(planLimits)}` : ""}
-        {pro.thresholdAlerts ? " Cada búsqueda de Pro puede tener un umbral de oportunidad: lo que está ese porcentaje o más por debajo de autos comparables se avisa al instante, sin tope diario, y el resto, igual que lo que no tiene comparables suficientes, va al resumen." : ""}
+        {pro.thresholdAlerts ? ` Cada búsqueda de Pro puede tener un umbral de oportunidad: lo que está ese porcentaje o más por debajo de autos comparables se avisa al instante${pro.immediateAlertsPerDay == null ? "" : ", sin tope diario,"} y el resto, igual que lo que no tiene comparables suficientes, va al resumen.` : ""}
         {automaticPayments ? " Pro se cobra cada mes mediante una suscripción de Mercado Pago hasta que la canceles. El acceso corresponde al mes calendario de cada débito aprobado. No hay otra prueba gratis ni almacenamiento de tarjetas en Ese Auto." : " En el piloto asistido, Pro se activa por 30 días con renovación manual. La administración confirma el pago externo antes de activar el período."}
         {" "}Algunas agencias reciben un link privado con precio fundador: Pro a un precio menor, fijo durante los meses que indica el link desde el primer pago y con cupo limitado. Pasado ese plazo, la suscripción pasa al precio vigente de Pro, con aviso por email 30 días antes; podés cancelarla antes del cambio.</p>
       <p>Al vencer el acceso se detienen nuevas coincidencias y alertas, incluidos los favoritos; se conserva el historial.
         Pausar una búsqueda libera capacidad. Cada modelo guardado, o cada búsqueda por carrocería sin modelo, consume una búsqueda.
-        Los avisos inmediatos de nuevas coincidencias se cuentan por día calendario, en hora de Argentina;
-        los que pasan el tope del plan van al resumen. Las bajas de precio de favoritos mantienen su aviso inmediato con acceso vigente.</p>
+        {paidAlertsUncapped(planLimits) ? " En la prueba gratis, los" : " Los"} avisos inmediatos de nuevas coincidencias se cuentan por día calendario, en hora de Argentina;
+        los que pasan el tope {paidAlertsUncapped(planLimits) ? "" : "del plan "}van al resumen. Las bajas de precio de favoritos mantienen su aviso inmediato con acceso vigente.</p>
       <p>{automaticPayments ? "Podés cancelar la suscripción Pro desde Ajustes. Mostramos la baja cuando Mercado Pago la confirma; se detienen las siguientes renovaciones y tu período ya pagado sigue vigente hasta su vencimiento." : "Podés avisar que no querés renovar desde Ajustes. Tu período ya pagado sigue vigente hasta su vencimiento."}
         {" "}Las suscripciones contratadas mediante enlaces genéricos se cancelan desde Mercado Pago; el aviso de no renovación en Ese Auto no detiene esos cobros.
         Para consultar un cobro o solicitar una devolución, contactá a <Contact email={contactEmail} />.

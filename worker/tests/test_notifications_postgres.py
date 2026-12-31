@@ -186,8 +186,7 @@ class PlanCapTests(NotificationsCase):
                                      self.user)
         self.assertEqual(rows[0]["listing_id"], admitted["listing_id"])
 
-    async def test_an_agency_gets_fifty_immediate_alerts_a_day(self):
-        await self.set_config("plan_limits", self.LIMITS)
+    async def agency_with_48_alerts_today(self) -> None:
         async with db.connection() as cx:
             await cx.execute("UPDATE profiles SET plan = 'pro', plan_expires_at = now() + interval '20 days' "
                              " WHERE id = %s", (self.user,))
@@ -195,8 +194,21 @@ class PlanCapTests(NotificationsCase):
                 await cx.execute("INSERT INTO notifications (user_id, search_profile_id, kind, channel, status, "
                                  "  dedupe_key) VALUES (%s, %s, 'new_match', 'email', 'sent', %s)",
                                  (self.user, self.profile, f"match:earlier-{i}"))
+
+    async def test_a_number_caps_a_paid_plan(self):
+        await self.set_config("plan_limits", self.LIMITS)
+        await self.agency_with_48_alerts_today()
         await self.high_matches(3)
         self.assertEqual([r["status"] for r in await self.emailed()], ["queued", "queued", "digest"])
+
+    async def test_a_paid_plan_without_a_cap_gets_every_alert_at_once(self):
+        # Juan, 30/12/2026: null in plan_limits (migration 20270217120000).
+        await self.set_config("plan_limits", {**self.LIMITS, "pro": {"max_profiles": 20, "immediate_alerts_per_day": None}})
+        await self.agency_with_48_alerts_today()
+        await self.high_matches(5)
+        rows = await self.emailed()
+        self.assertEqual([r["status"] for r in rows], ["queued"] * 5)
+        self.assertFalse([r for r in rows if "degraded" in r["payload"]])
 
 
 class OpportunityThresholdTests(NotificationsCase):

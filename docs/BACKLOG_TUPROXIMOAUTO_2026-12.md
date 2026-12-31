@@ -17,6 +17,7 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 | TPA-05 | En la home: el precio que es solo un anticipo, y cuántas publicaciones se sumaron en 24 h | `web/components/home-prices.tsx`, `web/lib/home-coverage.ts` |
 | TPA-06 | La planilla de stock como entrada para agencias, en `/planes`, la home, el alta de `/agencia` y las respuestas de prospección | `web/components/public-plans.tsx`, `web/lib/admin-prospecting.ts` |
 | TPA-07 | El panel y el mail de agencias ya no dicen «el modelo se vende en unos N días», sino cuánto duran publicados sus avisos: un aviso que termina no siempre es un auto vendido | `web/lib/dealer-insights.ts`, `worker/notifications/dealer_alerts.py` |
+| TPA-08 | Avisos inmediatos sin tope en Particular y Pro. Tenían 10 y 50 por día | `20270217120000_paid_alerts_uncapped.sql`, `web/lib/pro.ts`. En producción se aplica después de publicar la web ([orden](PLANES_2026-10.md)) |
 
 ## 2. Para agregar
 
@@ -71,7 +72,7 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 
 - **Por qué.** Es la diferencia más visible: ellos lo anuncian desde $9.900.
 - **Qué hay.** La investigación está en [WHATSAPP_ALERTAS](WHATSAPP_ALERTAS.md). La condición vigente en el [backlog comercial](BACKLOG_COMERCIAL.md) es que lo pidan y paguen 5 clientes Pro.
-- **Qué se entrega.** Solo oportunidades sobre el umbral, con vinculación y baja propias, tope diario por cuenta y presupuesto mensual. El mail sigue siempre.
+- **Qué se entrega.** Solo oportunidades sobre el umbral, con vinculación y baja propias y presupuesto mensual. Los planes pagos no tienen tope de avisos: si el costo obliga a limitar WhatsApp, se decide y se dice aparte del mail. El mail sigue siempre.
 - **Para decidir.** Si se mantiene la condición de los 5 clientes o se adelanta como piloto, y con qué costo máximo por mes. Hay que confirmar la tarifa vigente antes de prometerlo en la tarjeta.
 
 ## 3. Lo que no copiaríamos

@@ -39,7 +39,7 @@ export function OpportunityThreshold({
           <p id={`${id}-hint`} className="clear-both text-xs text-muted-foreground">
             {on
               ? `Te avisamos al instante cuando un auto está ${shown} % o más por debajo del precio de mercado. El resto va al resumen diario.`
-              : "Apagado: te avisamos de todo lo que coincide, hasta el tope diario de tu plan."}
+              : "Apagado: te avisamos al instante de todo lo que coincide."}
           </p>
         </div>
         <button

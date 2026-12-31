@@ -92,7 +92,7 @@ it("on the landing (compact) shows the cards and what a search is, and sends Cus
   expect(html).toMatch(/<a [^>]*href="\/planes"[^>]*>Ver condiciones y plan Custom<\/a>/);
   expect(html).not.toContain('id="plan-custom"');
   expect(html).not.toContain(CUSTOM_PLAN.href.replaceAll("&", "&amp;"));
-  expect(html).not.toContain("Los avisos que pasan el tope del día van al resumen.");
+  expect(html).not.toContain("En la prueba gratis, los avisos que pasan el tope del día van al resumen.");
   expect(html).not.toContain("Los precios pueden actualizarse.");
   expect(html).not.toContain("Pagás en Mercado Pago.");
 });
@@ -130,13 +130,13 @@ it("shows the plan cards with the limits and features the backend applies", () =
     "Las 72 horas empiezan al activar tu búsqueda. Solo te pedimos tu email. Una prueba por email, sin cobro automático.",
     "por 30 días · pago único", "Seguí hasta tres opciones a la vez y recibí avisos para encontrar tu próximo auto.",
     "En todos los planes podés buscar en varias zonas a la vez, o en todo el país.", "Varias zonas en cada búsqueda, o todo el país",
-    "Todo lo de la prueba, más:", "Hasta 3 búsquedas activas", "Hasta 10 avisos inmediatos por día",
+    "Todo lo de la prueba, más:", "Hasta 3 búsquedas activas", "Avisos inmediatos sin tope",
     "Sin renovación automática. Si todavía no lo encontraste, extendés 30 días con un clic.",
     ">Pro<", "Para agencias y revendedores que necesitan llegar primero.",
-    "Todo lo de Particular, más:", "Hasta 20 búsquedas activas", "Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral",
+    "Todo lo de Particular, más:", "Hasta 20 búsquedas activas", "Avisos inmediatos sin tope; si querés, solo desde el descuento que elijas",
     "Renovación mensual automática. Cancelás desde Ajustes y conservás el período pagado.",
     "Una búsqueda es un modelo, con sus versiones, años, kilómetros, presupuesto y zona. Si querés seguir varios modelos, cada uno cuenta como una búsqueda.",
-    "Los avisos que pasan el tope del día van al resumen.",
+    "En la prueba gratis, los avisos que pasan el tope del día van al resumen.",
     "Los precios pueden actualizarse. Si tu plan se renueva solo, te avisamos por mail 30 días antes de un cambio de precio.",
   ]) expect(html).toContain(copy);
   // Each card lists what it adds, so what Pro shares with Particular shows once, and the trial's zones too.
@@ -154,10 +154,12 @@ it("shows the plan cards with the limits and features the backend applies", () =
   expect(html).not.toContain("Agencia");
   expect(html).not.toContain("planilla");
   expect(html).not.toContain("agencia:");
-  // Without the threshold in plan_limits, Pro shows its daily cap.
-  const plain = { ...DEFAULT_PLAN_LIMITS, pro: { ...DEFAULT_PLAN_LIMITS.pro, thresholdAlerts: false } };
+  expect(html).not.toContain("50 avisos");
+  expect(html).not.toContain("10 avisos");
+  // A cap on Pro without the threshold: the card shows it.
+  const plain = { ...DEFAULT_PLAN_LIMITS, pro: { ...DEFAULT_PLAN_LIMITS.pro, immediateAlertsPerDay: 50, thresholdAlerts: false } };
   const without = renderToStaticMarkup(createElement(PublicPlans, { cfg: { proOffer: DEFAULT_PRO_OFFER, planLimits: plain, automaticPayments: true, commercialPilot: true }, signedIn: false }));
-  expect(without).toContain("Hasta 50 avisos inmediatos por día</span>");
+  expect(without).toContain("Hasta 50 avisos inmediatos por día y resumen diario</span>");
   expect(without).not.toContain("sin tope para las oportunidades que superan tu umbral");
 });
 
@@ -172,7 +174,8 @@ it("follows app_config.plan_limits instead of fixed numbers", () => {
   expect(internal).toContain("Hasta 15 búsquedas activas · una cuenta");
   expect(internal).toContain("Hasta 3 búsquedas activas · una cuenta");
   expect(internal).toContain("Todos los resultados disponibles");
-  expect(internal).toContain("Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral");
+  expect(internal).toContain("Avisos inmediatos sin tope</span>");
+  expect(internal).toContain("Avisos inmediatos sin tope; si querés, solo desde el descuento que elijas");
   expect(internal).toContain("Búsqueda por carrocería, sin elegir modelo");
   expect(internal).toContain("Todo lo de Particular, más:");
 });

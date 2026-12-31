@@ -25,7 +25,8 @@ Rules:
   * frequency: `immediate` → status 'queued' (sent right away); `daily` →
     'digest'. price_drop of a saved listing is always immediate.
   * daily cap over immediate alerts: the user's plan sets it
-    (plan_limits.immediate_alerts_per_day, public.immediate_alert_cap), with
+    (plan_limits.immediate_alerts_per_day, public.immediate_alert_cap; null =
+    no cap, the paid plans since 30/12/2026, read as the largest integer), with
     alerts_max_per_user_day as the default. The ones past it become 'digest'
     with payload.degraded = 'daily_cap'. One alert on three channels counts
     once. A saved listing's price_drop is not capped (it is "always

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { PublicFounder, WebConfig } from "@/lib/config";
 import { dealerLines, type PlanBlock, planBlock, planComparison, zonesForAllText } from "@/lib/plan-lines";
 import { trialNoticeMode } from "@/lib/trial-reserve";
-import { CUSTOM_PLAN, founderOfferTerms, inWords, type PassOffer, modelLessText, OFFER_DAYS, OFFER_TIER, PASS_GUARANTEE, PLAN_COPY, PLAN_NAMES, planPrice, resultsText } from "@/lib/pro";
+import { CUSTOM_PLAN, founderOfferTerms, inWords, type PassOffer, modelLessText, OFFER_DAYS, OFFER_TIER, paidAlertsUncapped, PASS_GUARANTEE, PLAN_COPY, PLAN_NAMES, planPrice, resultsText } from "@/lib/pro";
 import { cn } from "@/lib/utils";
 
 type PricingConfig = Pick<WebConfig, "proOffer" | "planLimits" | "automaticPayments" | "commercialPilot"> & Partial<Pick<WebConfig, "trialReserve" | "dealerProgram">>;
@@ -144,7 +144,7 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
           </p>
         ) : (
           <>
-            <p>Todos los planes incluyen comparación con autos similares, explicación del precio y señales para revisar antes de contactar al vendedor. Los avisos que pasan el tope del día van al resumen. Las bajas de precio de tus favoritos se avisan de inmediato mientras el acceso siga vigente. La frecuencia de revisión depende de cada portal.</p>
+            <p>Todos los planes incluyen comparación con autos similares, explicación del precio y señales para revisar antes de contactar al vendedor. {paidAlertsUncapped(cfg.planLimits) ? "En la prueba gratis, los" : "Los"} avisos que pasan el tope del día van al resumen. Las bajas de precio de tus favoritos se avisan de inmediato mientras el acceso siga vigente. La frecuencia de revisión depende de cada portal.</p>
             {/* Only Pro by Mercado Pago subscription renews by itself: automatic payments, or a pilot link. */}
             <p>{cfg.automaticPayments || cfg.commercialPilot
               ? "Los precios pueden actualizarse. Si tu plan se renueva solo, te avisamos por mail 30 días antes de un cambio de precio."

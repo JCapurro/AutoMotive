@@ -10,9 +10,9 @@ describe("planBlock", () => {
       "Varias zonas en cada búsqueda, o todo el país", "Precio comparado con autos parecidos", "Señales para revisar y preguntas para el vendedor",
       "Costo total estimado, con transferencia y patente", "Histórico de precio y favoritos"] });
     expect(planBlock(LIMITS, "pass")).toEqual({ lead: "Todo lo de la prueba, más:", items: [
-      "Hasta 3 búsquedas activas", "Todos los resultados disponibles", "Hasta 10 avisos inmediatos por día", "Búsqueda por carrocería, sin elegir modelo"] });
+      "Hasta 3 búsquedas activas", "Todos los resultados disponibles", "Avisos inmediatos sin tope", "Búsqueda por carrocería, sin elegir modelo"] });
     expect(planBlock(LIMITS, "pro")).toEqual({ lead: "Todo lo de Particular, más:", items: [
-      "Hasta 20 búsquedas activas", "Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral",
+      "Hasta 20 búsquedas activas", "Avisos inmediatos sin tope; si querés, solo desde el descuento que elijas",
       "Margen estimado de reventa, y avisos desde el margen que elijas", "Filtro estricto: solo particulares",
       "Mensaje listo para el vendedor en el mail de cada oportunidad"] });
   });
@@ -28,6 +28,15 @@ describe("planBlock", () => {
     // A lower count breaks it too, and a zone cap the previous plan doesn't have.
     expect(planBlock({ ...LIMITS, pass: { ...LIMITS.pass, immediateAlertsPerDay: 1 } }, "pass").lead).toBe("Incluye:");
     expect(planBlock({ ...LIMITS, pass: { ...LIMITS.pass, maxLocations: 3 } }, "pass").lead).toBe("Incluye:");
+  });
+
+  it("words a cap on a paid plan's alerts when an admin sets one", () => {
+    const capped = { ...LIMITS, pass: { ...LIMITS.pass, immediateAlertsPerDay: 10 }, pro: { ...LIMITS.pro, immediateAlertsPerDay: 50 } };
+    expect(planBlock(capped, "pass").items).toContain("Hasta 10 avisos inmediatos por día");
+    expect(planBlock(capped, "pro").items).toContain("Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral");
+    // Pro capped under a Particular without a cap is not «todo lo de Particular».
+    expect(planBlock({ ...capped, pass: LIMITS.pass }, "pro").lead).toBe("Incluye:");
+    expect(planBlock({ ...LIMITS, pro: { ...LIMITS.pro, totalCost: false } }, "pro").items).toContain("Avisos inmediatos sin tope; si querés, solo desde el descuento que elijas");
   });
 
   it("words a zone cap when an admin sets one, and what the next plan adds", () => {
@@ -51,6 +60,10 @@ describe("planComparison", () => {
 
   it("has the zones in every plan, up to what a search takes", () => {
     expect(row("Zonas en cada búsqueda")).toEqual({ free: "Hasta 10", pass: "Hasta 10", pro: "Hasta 10" });
+  });
+  it("has no cap on the paid plans' immediate alerts", () => {
+    expect(row("Avisos inmediatos por día")).toEqual({ free: "Hasta 3", pass: "Sin tope", pro: "Sin tope" });
+    expect(row("Al instante, solo desde el descuento que elijas")).toEqual({ free: false, pass: false, pro: true });
   });
   it("follows plan_limits, and leaves out what no plan has", () => {
     expect(row("Búsquedas activas")).toEqual({ free: "1", pass: "3", pro: "20" });

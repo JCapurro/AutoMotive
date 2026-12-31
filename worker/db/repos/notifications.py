@@ -242,7 +242,8 @@ async def hidden_pairs(pairs: Iterable[tuple[str, int]]) -> set[tuple[str, int]]
 
 async def alert_caps(user_ids: Iterable[str]) -> dict[str, int]:
     """Each user's daily limit of immediate alerts (public.immediate_alert_cap:
-    the plan's, or alerts_max_per_user_day in the open pilot)."""
+    the plan's, the largest integer when it has no cap, or
+    alerts_max_per_user_day in the open pilot)."""
     users = list(dict.fromkeys(user_ids))
     if not users:
         return {}

@@ -164,6 +164,13 @@ class PlanCapTests(unittest.TestCase):
                   for u in ("trial", "agency")}
         self.assertEqual(queued, {"trial": 3, "agency": 10})
 
+    def test_a_paid_plan_without_a_cap_gets_every_alert_at_once(self):
+        # plan_limits null: public.plan_alert_cap gives the largest integer.
+        events = [match("high", listing=i) for i in range(1, 121)]
+        out = decide_all(events, RULES, caps={"u1": 2_147_483_647}, sent_today={"u1": 400})
+        self.assertEqual({d.status for d in out}, {"queued"})
+        self.assertEqual(len({d.listing_id for d in out}), 120)
+
     def test_without_a_cap_the_rules_default_applies(self):
         events = [match("high", listing=i) for i in (1, 2, 3)]
         out = decide_all(events, Rules(alerts_max_per_user_day=2), caps={"someone_else": 50})

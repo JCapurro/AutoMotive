@@ -56,7 +56,8 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle>Preferencias</CardTitle>
           {alertCap === 0 ? <CardDescription>Tu plan incluye solo el resumen diario. Tu preferencia se aplica al activar un plan con avisos inmediatos.</CardDescription>
-            : alertCap != null ? <CardDescription>Tu plan incluye hasta {alertCap} {alertCap === 1 ? "aviso inmediato" : "avisos inmediatos"} por día; los que pasan el tope van al resumen diario.</CardDescription> : null}
+            : alertCap === null ? <CardDescription>Tu plan incluye avisos inmediatos sin tope por día.</CardDescription>
+            : alertCap !== undefined ? <CardDescription>Tu plan incluye hasta {alertCap} {alertCap === 1 ? "aviso inmediato" : "avisos inmediatos"} por día; los que pasan el tope van al resumen diario.</CardDescription> : null}
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
           <FrequencyForm value={profile?.default_notification_frequency ?? "immediate"} />

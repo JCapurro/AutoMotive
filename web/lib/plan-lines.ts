@@ -42,7 +42,7 @@ const covers = (cap: number | null | undefined, other: number | null | undefined
 /** Whether `caps` gives everything `base` gives: what «Todo lo de…» claims. */
 export function includesPlan(caps: PlanCaps, base: PlanCaps): boolean {
   return caps.maxProfiles >= base.maxProfiles
-    && caps.immediateAlertsPerDay >= base.immediateAlertsPerDay
+    && covers(caps.immediateAlertsPerDay, base.immediateAlertsPerDay)
     && covers(caps.maxVisibleResults, base.maxVisibleResults)
     && covers(caps.maxTotalResults, base.maxTotalResults)
     && covers(caps.maxLocations, base.maxLocations)
@@ -61,9 +61,8 @@ export function zonesForAllText(limits: PlanLimitsConfig): string | null {
   return TIERS.every((t) => limits[t].maxLocations == null) ? "En todos los planes podés buscar en varias zonas a la vez, o en todo el país." : null;
 }
 
-/** The alerts line of a plan that adds to another: the digest is already in the one before. */
-function moreAlerts(caps: PlanCaps): string {
-  return caps.thresholdAlerts ? thresholdFeature(caps) : alertsText(caps).replace(" y resumen diario", "");
+function alertLine(caps: PlanCaps): string {
+  return caps.thresholdAlerts ? thresholdFeature(caps) : alertsText(caps);
 }
 
 /**
@@ -79,7 +78,8 @@ export function planBlock(limits: PlanLimitsConfig, tier: PlanTier, results?: st
       items: [
         searchesText(caps),
         ...(resultsText(caps) !== resultsText(base) ? [resultsText(caps)] : []),
-        ...(caps.immediateAlertsPerDay > base.immediateAlertsPerDay || caps.thresholdAlerts !== base.thresholdAlerts ? [moreAlerts(caps)] : []),
+        // The digest is already in the plan before.
+        ...(alertLine(caps) !== alertLine(base) ? [alertLine(caps).replace(" y resumen diario", "")] : []),
         ...(caps.maxLocations !== base.maxLocations ? [zonesText(caps)] : []),
         ...FLAGS.filter(([flag]) => caps[flag] && !base[flag]).map(([, line]) => line),
       ],
@@ -90,7 +90,7 @@ export function planBlock(limits: PlanLimitsConfig, tier: PlanTier, results?: st
     items: [
       searchesText(caps, tier !== "free"),
       results ?? resultsText(caps),
-      caps.thresholdAlerts ? thresholdFeature(caps) : alertsText(caps),
+      alertLine(caps),
       zonesText(caps),
       PLAN_LINES.price,
       PLAN_LINES.signals,
@@ -134,8 +134,8 @@ export function planComparison(limits: PlanLimitsConfig, program?: Pick<DealerPr
     {
       title: "Avisos por mail",
       rows: [
-        { label: "Avisos inmediatos por día", cells: cells((c) => (c.immediateAlertsPerDay > 0 ? String(c.immediateAlertsPerDay) : false)) },
-        { label: "Sin tope para las oportunidades que superan tu umbral", cells: cells((c) => c.thresholdAlerts) },
+        { label: "Avisos inmediatos por día", cells: cells((c) => (c.immediateAlertsPerDay == null ? "Sin tope" : c.immediateAlertsPerDay > 0 ? `Hasta ${c.immediateAlertsPerDay}` : false)) },
+        { label: "Al instante, solo desde el descuento que elijas", hint: "Si lo activás, el resto va al resumen diario.", cells: cells((c) => c.thresholdAlerts) },
         { label: "Resumen diario", cells: all },
         { label: "Bajas de precio de tus favoritos", cells: all },
       ],

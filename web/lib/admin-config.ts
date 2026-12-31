@@ -18,7 +18,7 @@ export const AdminOfferInput = z.object({ version: z.string().trim().min(1).max(
 const plan = z.object({
   max_profiles: count.optional(), max_visible_results: positiveCount.nullable().optional(),
   max_total_results: positiveCount.optional(),
-  immediate_alerts_per_day: count.optional(), immediate_alerts: z.boolean().optional(),
+  immediate_alerts_per_day: count.nullable().optional(), immediate_alerts: z.boolean().optional(),
   threshold_alerts: z.boolean().optional(), model_less_search: z.boolean().optional(),
   max_locations: positiveCount.nullable().optional(),
   total_cost: z.boolean().optional(),
@@ -517,7 +517,7 @@ export function validateConfigChange(key: string, value: unknown, current: unkno
     }
   }
   if (key === "plan_limits") {
-    if (!AdminPlanLimitsInput.safeParse(value).success) return "Revisá los límites: cantidades enteras entre 0 y 2.147.483.647, resultados y zonas desde 1 (o sin tope), funciones true/false.";
+    if (!AdminPlanLimitsInput.safeParse(value).success) return "Revisá los límites: cantidades enteras entre 0 y 2.147.483.647, resultados y zonas desde 1, avisos desde 0 (los tres pueden ir sin tope), funciones true/false.";
     if (configObject(value).enforced !== configObject(current).enforced) return "La aplicación de límites se cambia desde Cobros, junto con el piloto comercial.";
   }
   if (key === "price_track") {

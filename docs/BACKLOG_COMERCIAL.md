@@ -8,7 +8,7 @@ Actualizado: 29/10/2026 (versión anterior: 2/10/2026). Objetivo: ingreso comple
 
 | Frente | Estado en producción | Desde |
 |---|---|---|
-| Oferta | Prueba gratis (1 búsqueda, 72 h; las zonas dejaron de tener tope en todos los planes el 30/12/2026), **Particular $15.000 / 30 días** (3 búsquedas, 10 avisos/día, carrocería sin modelo), **Pro $100.000 / mes** (20 búsquedas, 50 avisos/día, umbral de oportunidad, carrocería sin modelo), **Custom** a convenir por WhatsApp | Pro reemplazó a Agencia ($75.000) el 14/10 |
+| Oferta | Prueba gratis (1 búsqueda, 72 h; las zonas dejaron de tener tope en todos los planes el 30/12/2026), **Particular $15.000 / 30 días** (3 búsquedas, avisos inmediatos sin tope, carrocería sin modelo), **Pro $100.000 / mes** (20 búsquedas, avisos inmediatos sin tope, umbral de oportunidad, carrocería sin modelo), **Custom** a convenir por WhatsApp | Pro reemplazó a Agencia ($75.000) el 14/10 |
 | Cobro | Mercado Pago integrado: checkout identificado, firma de notificaciones, períodos idempotentes, baja, devolución, conciliación. Extensión de Particular (+30 días sobre el vencimiento). Pagos a mano desde /admin | 7/10; extensión 14/10 |
 | Límites | `app_config.plan_limits` aplicado por base, worker y web. Prueba única de 72 h desde la primera búsqueda; al vencer se pausan búsquedas y cesan alertas (`search_paused_by_plan`) | 14/10 |
 | Mails de ciclo de vida | Bienvenida a los 45 min de la primera búsqueda, prueba sin coincidencias (2.1), fin de prueba (2.2), vencimiento de Particular (2.3), conteo 22 días después de vencer con "el auto que te perdiste" (2.5), búsqueda abandonada / no iniciada, remarketing a cuentas sin búsqueda (una vez), **prueba extra de 7 días** con la propia búsqueda. Registro de aperturas y clics | 14/10 a 26/10 |
@@ -161,6 +161,7 @@ No incluir comisión por compraventa, mensajes automáticos a vendedores ni prom
 - [x] Objetivo: ingreso complementario rentable (1/10).
 - [x] Ruta B; Particular $15.000 / 30 días; Agencia $75.000 → **Pro $100.000 / mes** desde el 14/10. Fundadoras cerradas sin ninguna.
 - [x] Cobro automático con Mercado Pago autorizado (2/10) y en producción (7/10).
+- [x] Avisos inmediatos sin tope en los planes pagos (Juan, 30/12/2026, TPA-08). Antes: Particular 10 por día y Pro 50.
 - [x] Zonas sin tope en **todos** los planes (30/12/2026, [BACKLOG_TUPROXIMOAUTO](BACKLOG_TUPROXIMOAUTO_2026-12.md) TPA-01). Antes la prueba tenía 3.
 - [x] Prueba: 1 búsqueda, 72 h; tope de 50 resultados en total aprobado el 28/10, **sin publicar**.
 - [x] Exportación CSV quitada el 15/10.
