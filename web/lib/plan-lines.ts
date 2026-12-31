@@ -18,6 +18,7 @@ export const PLAN_LINES = {
   margin: "Margen estimado de reventa, y avisos desde el margen que elijas",
   seller: "Filtro estricto: solo particulares",
   contactEmail: "Mensaje listo para el vendedor en el mail de cada oportunidad",
+  market: "Reporte de mercado por modelo y zona: precios, oferta y cuánta gente lo busca",
 } as const;
 
 /** What a card lists: a first line («Todo lo de Particular, más:») and what follows it. */
@@ -34,6 +35,7 @@ const FLAGS: [keyof PlanCaps, string][] = [
   ["dealerMargin", PLAN_LINES.margin],
   ["sellerFilter", PLAN_LINES.seller],
   ["contactEmail", PLAN_LINES.contactEmail],
+  ["marketRadar", PLAN_LINES.market],
 ];
 
 /** null is «no cap». */
@@ -154,6 +156,7 @@ export function planComparison(limits: PlanLimitsConfig, program?: Pick<DealerPr
       rows: [
         { label: "Margen estimado de reventa", hint: "Con avisos desde el margen que elijas.", cells: cells((c) => c.dealerMargin) },
         { label: PLAN_LINES.contactEmail, cells: cells((c) => c.contactEmail) },
+        { label: "Reporte de mercado por modelo y zona", hint: "Precios publicados, oferta y cuánta gente lo busca.", cells: cells((c) => c.marketRadar) },
       ],
     },
     ...(program?.enabled ? [{

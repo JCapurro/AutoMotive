@@ -1,12 +1,13 @@
 "use client";
 
-import { Activity, Bookmark, Car, ChevronDown, Home, LogOut, Plus, Settings, Store, UserRound } from "lucide-react";
+import { Activity, Bookmark, Car, ChartColumn, ChevronDown, Home, LogOut, Plus, Settings, Store, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MARKET, MARKET_PATH } from "@/lib/market-radar";
 import { cn } from "@/lib/utils";
 
 
@@ -14,17 +15,19 @@ const ITEMS = [
   { href: "/app", label: "Inicio", icon: Home, exact: true },
   { href: "/app/saved", label: "Guardados", icon: Bookmark },
 ];
+const MARKET_ITEM = { href: MARKET_PATH, label: MARKET.title, icon: ChartColumn, exact: false };
 
 function active(pathname: string, href: string, exact?: boolean) {
   return exact ? pathname === href || pathname.startsWith("/app/searches") : pathname.startsWith(href);
 }
 
 /** Desktop: links in the header. */
-export function TopNav({ admin = false, healthOwner = false, dealer = false, canAcquirePlan }: { admin?: boolean; healthOwner?: boolean; dealer?: boolean; canAcquirePlan: boolean }) {
+export function TopNav({ admin = false, healthOwner = false, dealer = false, market = false, canAcquirePlan }: { admin?: boolean; healthOwner?: boolean; dealer?: boolean; market?: boolean; canAcquirePlan: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Principal" className="hidden h-full flex-1 items-stretch gap-1 md:flex">
-      {ITEMS.map(({ href, label, exact }) => (
+      {/* The market report (TPA-10): only with the plan that has it. */}
+      {(market ? [...ITEMS, MARKET_ITEM] : ITEMS).map(({ href, label, exact }) => (
         <Link
           key={href}
           href={href}
@@ -122,7 +125,7 @@ export function MobileNav({ healthOwner = false }: { healthOwner?: boolean }) {
  * Ajustes and signing out live here, so the header keeps only the places
  * people go to work.
  */
-export function AccountMenu({ email, dealer = false }: { email: string | null; dealer?: boolean }) {
+export function AccountMenu({ email, dealer = false, market = false }: { email: string | null; dealer?: boolean; market?: boolean }) {
   const pathname = usePathname();
   const signOut = useRef<HTMLFormElement>(null);
   const current = pathname.startsWith("/app/datos") || pathname.startsWith("/app/settings") || pathname.startsWith("/app/cuenta");
@@ -154,6 +157,12 @@ export function AccountMenu({ email, dealer = false }: { email: string | null; d
           <DropdownMenuItem asChild className="py-2">
             <Link href="/app/settings"><Settings aria-hidden /> Ajustes</Link>
           </DropdownMenuItem>
+          {/* On a phone the header has no room for it: this is its place there. */}
+          {market ? (
+            <DropdownMenuItem asChild className="py-2">
+              <Link href={MARKET_PATH}><ChartColumn aria-hidden /> {MARKET.title}</Link>
+            </DropdownMenuItem>
+          ) : null}
           {dealer ? (
             <DropdownMenuItem asChild className="py-2">
               <Link href="/agencia"><Store aria-hidden /> Mi agencia</Link>

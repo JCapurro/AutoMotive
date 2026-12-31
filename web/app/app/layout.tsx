@@ -21,7 +21,10 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const [admin, healthOwner, { data: rawAccess, error: accessError }, dealer] = await Promise.all([
     isAdmin(), canViewHealth(), supabase.rpc("my_plan_snapshot"), hasDealer(),
   ]);
-  const showAcquirePlan = !accessError && canAcquirePlan(rawAccess as PlanLimits | null);
+  const access = accessError ? null : rawAccess as PlanLimits | null;
+  const showAcquirePlan = canAcquirePlan(access);
+  // As public.plan_feature: an admin has every feature.
+  const market = admin || access?.limits?.market_radar === true;
 
   return (
     <>
@@ -29,14 +32,14 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-sm">
           <div className="mx-auto flex h-[60px] w-full max-w-6xl items-center gap-[12px] px-[16px] sm:px-6 md:h-15 md:gap-7 lg:px-10">
             <Logo href="/app" className="shrink-0 whitespace-nowrap" />
-            <TopNav admin={admin} healthOwner={healthOwner} dealer={dealer} canAcquirePlan={showAcquirePlan} />
-            <div className="hidden h-full items-center md:flex"><AccountMenu email={user.email} dealer={dealer} /></div>
+            <TopNav admin={admin} healthOwner={healthOwner} dealer={dealer} market={market} canAcquirePlan={showAcquirePlan} />
+            <div className="hidden h-full items-center md:flex"><AccountMenu email={user.email} dealer={dealer} market={market} /></div>
             {/* Below 360 px «Planes» gives way, so the icons never push the page sideways.
                 The phone row is sized in px, so a large text setting can't push the account menu off the screen. */}
             <div className="ml-auto flex h-full items-center gap-[6px] md:hidden">
               <AcquirePlanButton canAcquirePlan={showAcquirePlan} className="h-[32px] px-[10px] text-[13px] max-[359px]:hidden" />
               <MobileNav healthOwner={healthOwner} />
-              <AccountMenu email={user.email} dealer={dealer} />
+              <AccountMenu email={user.email} dealer={dealer} market={market} />
             </div>
           </div>
         </header>

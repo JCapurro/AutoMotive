@@ -246,9 +246,22 @@ class RunFailureTests(unittest.IsolatedAsyncioTestCase):
              patch.object(ms, "log_error", AsyncMock()) as log_error, \
              patch.object(ms, "sync_zones", AsyncMock()), \
              patch.object(ms, "fetch_rows", AsyncMock(return_value=[row()])), \
+             patch.object(ms, "upsert_rows", AsyncMock(return_value=1)), \
+             patch.object(ms, "refresh_demand", AsyncMock(return_value=4)) as self.demand, \
              patch.object(ms, "purge_market_stats", AsyncMock()):
             result = await ms.run_market_stats(week, mode=mode, write_enabled=write_enabled, now=self.NOW)
         return result, start, finish, log_error
+
+    async def test_only_a_write_of_the_last_closed_week_refreshes_the_demand(self):
+        result, *_ = await self.job(mode="write", write_enabled=True)
+        self.demand.assert_awaited_once_with("2026-W44")
+        self.assertEqual((result["status"], result["demand_rows"]), ("ok", 4))
+        result, *_ = await self.job("2026-W43", mode="write", write_enabled=True)    # who looks today isn't last week's
+        self.assertEqual((result["status"], result["demand_rows"]), ("ok", None))
+        self.demand.assert_not_awaited()
+        for mode in ("dry_run", "preview"):
+            await self.job(mode=mode)
+            self.demand.assert_not_awaited()
 
     async def test_write_disabled_is_a_recorded_failed_run(self):
         result, start, finish, log_error = await self.job(mode="write", write_enabled=False)
