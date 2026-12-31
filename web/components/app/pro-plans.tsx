@@ -81,7 +81,7 @@ export function ProPlans({ offer, limits, current, placement, pilot = false, rec
           <span data-plan-price className="text-2xl font-semibold tracking-tight">{CUSTOM_PLAN.price}</span>
           <span className="text-sm text-muted-foreground">{CUSTOM_PLAN.period}</span>
           <span className="text-sm text-muted-foreground">{CUSTOM_PLAN.pitch}</span>
-          <span className="grid gap-1 text-sm font-medium">
+          <span className="grid content-start gap-1 text-sm font-medium">
             {CUSTOM_PLAN.features.map((feature) => <span key={feature}>{feature}</span>)}
           </span>
           <span className="text-sm text-muted-foreground">{CUSTOM_PLAN.terms}</span>

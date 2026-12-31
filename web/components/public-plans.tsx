@@ -97,7 +97,7 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
 
   return (
     <>
-      {zonesForAllText(cfg.planLimits) ? <p className="mb-6 text-base text-pretty">{zonesForAllText(cfg.planLimits)}</p> : null}
+      {zonesForAllText(cfg.planLimits) ? <p className="-mt-4 mb-6 text-base text-pretty">{zonesForAllText(cfg.planLimits)}</p> : null}
       <PlanCarousel labels={["Prueba", PLAN_NAMES.pass, PLAN_NAMES.pro]} start={1}>
         <PlanCard plan={trialPlan} />
         <PassCard name={PLAN_NAMES.pass} badge="Para tu próximo auto" variants={passes} block={planBlock(cfg.planLimits, "pass")} guarantee={PASS_GUARANTEE} initial={pass} />
