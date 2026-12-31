@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { webConfig } from "@/lib/config";
 import { budgetText, buyMarketHref, demandLine, isOpportunity, modelName, readErrorText, supplyText, yearsText } from "@/lib/dealer-buying";
 import { buyOpportunities } from "@/lib/dealer-buying-server";
 import { myDealer } from "@/lib/dealer-server";
+import { marketHref } from "@/lib/market-radar";
 
 export const metadata: Metadata = { title: "Qué comprar" };
 
@@ -16,6 +18,8 @@ export const metadata: Metadata = { title: "Qué comprar" };
 export default async function BuyPage() {
   const dealer = await myDealer();
   if (!dealer) redirect("/agencia");
+  // An approved agency has Pro: the market report is in its plan once the key is on.
+  const market = (await webConfig()).planLimits.pro.marketRadar;
   const { rows, error } = dealer.approved ? await buyOpportunities() : { rows: [], error: "not_approved" };
 
   return (
@@ -52,11 +56,18 @@ export default async function BuyPage() {
                 </p>
                 <p className="text-sm text-muted-foreground">{supplyText(o.supplyTotal, o.supplyNear)}</p>
               </div>
-              {o.supplyTotal > 0 ? (
-                <Link href={buyMarketHref(o)} className="text-sm font-medium underline underline-offset-2">
-                  Ver esos avisos
-                </Link>
-              ) : null}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 sm:flex-col sm:items-end">
+                {o.supplyTotal > 0 ? (
+                  <Link href={buyMarketHref(o)} className="text-sm font-medium underline underline-offset-2">
+                    Ver esos avisos
+                  </Link>
+                ) : null}
+                {market && o.make ? (
+                  <Link href={marketHref({ make: o.make, model: o.model })} className="text-sm font-medium underline underline-offset-2">
+                    Ver precios y oferta
+                  </Link>
+                ) : null}
+              </div>
             </li>
           ))}
         </ol>

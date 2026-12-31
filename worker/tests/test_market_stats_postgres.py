@@ -6,6 +6,7 @@ Run with
 """
 from __future__ import annotations
 
+import uuid
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
@@ -21,7 +22,7 @@ from pipeline.market_stats import (WriteDisabled, aggregate, fetch_rows, last_cl
                                    run_market_stats, upsert_rows, week_bounds)
 from pipeline.market_zones import sync_zones
 from pipeline.retention import purge_market_stats
-from normalization.zone import DEFAULT_ZONE_MAP
+from normalization.zone import DEFAULT_ZONE_MAP, load_localities, resolve_region
 
 pytestmark = [pytest.mark.db, requires_db]
 
@@ -249,6 +250,64 @@ class RunTests(MarketCase):
         result = await run_market_stats((self.start - timedelta(weeks=2)).date(), mode="preview",
                                         write_enabled=False, now=self.now)
         self.assertEqual(len(result["weeks"]), 1)                               # nothing older is recomputed
+
+
+class DemandTests(MarketCase):
+    """market_demand (TPA-10), written by public.refresh_market_demand() after a write run.
+    What counts and what doesn't: supabase/tests/market_radar_test.sql."""
+
+    async def people(self, n: int, **search) -> None:
+        row = dict(filters=Jsonb({"make": "Ford", "model": "Fiesta"}), origin_lat=SAN_ISIDRO[0],
+                   origin_lon=SAN_ISIDRO[1], radius_km=30)
+        row.update(search)
+        async with db.connection() as cx:
+            for _ in range(n):
+                uid = uuid.uuid4()
+                await cx.execute("INSERT INTO auth.users (id, email) VALUES (%s, %s)", (uid, f"{uid}@example.test"))
+                await cx.execute(f"INSERT INTO search_profiles (user_id, name, {', '.join(row)}) "
+                                 f"VALUES (%s, 'S', {', '.join(['%s'] * len(row))})", (uid, *row.values()))
+
+    async def demand(self) -> dict:
+        async with db.connection() as cx:
+            rows = await (await cx.execute("SELECT week_start, make, model, zone, people FROM market_demand")).fetchall()
+        self.assertEqual({r["week_start"] for r in rows} - {self.start.date()}, set())
+        return {(r["make"], r["model"], r["zone"]): r["people"] for r in rows}
+
+    async def test_a_write_run_counts_the_people_of_each_zone(self):
+        await self.listing(first_seen_at=self.start - timedelta(days=30))
+        await self.listing(lat=ROSARIO[0], lon=ROSARIO[1], location_text="Rosario, Santa Fe")
+        await self.people(3)
+        await self.people(1, origin_lat=ROSARIO[0], origin_lon=ROSARIO[1])
+        result = await run_market_stats(mode="write", write_enabled=True, now=self.now)
+        self.assertEqual((result["status"], result["demand_rows"]), ("ok", 2))
+        self.assertEqual(await self.demand(), {("ford", "fiesta", "todas"): 4, ("ford", "fiesta", "amba"): 3})
+
+    async def test_a_failure_is_recorded_and_the_stats_stay(self):
+        await self.listing(first_seen_at=self.start - timedelta(days=30))
+        async with db.connection() as cx:
+            await cx.execute("ALTER FUNCTION public.refresh_market_demand(date) RENAME TO refresh_market_demand_away")
+        try:
+            result = await run_market_stats(mode="write", write_enabled=True, now=self.now)
+        finally:
+            async with db.connection() as cx:
+                await cx.execute("ALTER FUNCTION public.refresh_market_demand_away(date) RENAME TO refresh_market_demand")
+        self.assertEqual((result["status"], result["demand_rows"]), ("ok", None))
+        self.assertGreater(await self.count("market_stats"), 0)
+        async with db.connection() as cx:
+            errors = await (await cx.execute("SELECT stage, error FROM pipeline_errors")).fetchall()
+        self.assertEqual([e["stage"] for e in errors], ["market_demand"])
+        self.assertIn("refresh_market_demand", errors[0]["error"])
+
+    async def test_the_sql_zone_map_is_the_worker_s(self):
+        places = sorted({(c.province_id, c.department) for c in load_localities().cities})
+        async with db.connection() as cx:
+            rows = await (await cx.execute(
+                "SELECT p.n, public.market_zone_of(%s, p.province, p.department) AS zone "
+                "  FROM unnest(%s::text[], %s::text[]) WITH ORDINALITY AS p(province, department, n) ORDER BY p.n",
+                (Jsonb(DEFAULT_ZONE_MAP), [p for p, _ in places], [d for _, d in places]))).fetchall()
+        self.assertGreater(len(places), 400)
+        self.assertEqual([r["zone"] for r in rows],
+                         [resolve_region(DEFAULT_ZONE_MAP, p, d, "locality") for p, d in places])
 
 
 class RetentionTests(MarketCase):

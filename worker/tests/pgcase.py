@@ -15,7 +15,7 @@ _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _TRUNCATE = ("search_profiles, listings, listing_snapshots, matches, geocode_cache, "
              "events, notifications, user_listing_interactions, owned_vehicles, "
              "crawl_targets, collector_runs, pipeline_errors, fx_rates, description_llm_runs, "
-             "listing_zones, market_stats, market_stats_runs, seller_classification_runs, "
+             "listing_zones, market_stats, market_stats_runs, market_demand, seller_classification_runs, "
              "guide_price_refresh_runs, price_lookup_requests")
 
 # Every DB test gets this quote instead of calling dolarapi.com.

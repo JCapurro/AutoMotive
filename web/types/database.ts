@@ -1432,6 +1432,9 @@ isOneToOne: false
             // Asistente /elegir (20270206120000): model_finder_market is service role only; log_model_finder_event is anon and authenticated.
             model_finder_market: { Args: { p_zone: string | null }; Returns: Json },
             log_model_finder_event: { Args: { p_name: string; p_props?: Json }; Returns: undefined },
+            // Reporte de mercado (20270219120000): authenticated, with plan_limits.<plan>.market_radar.
+            market_radar_models: { Args: { p_zone?: string }; Returns: Json },
+            market_radar: { Args: { p_make: string; p_model: string; p_zone?: string }; Returns: Json },
             begin_billing_checkout: { Args: { p_user: string; p_offer: string; p_email: string; p_version: string; p_expected_amount: number; p_founder_code?: string }; Returns: Json },
             founder_offer: { Args: { p_code: string }; Returns: Json },
             apply_mercadopago_payment: { Args: { p_checkout: string; p_reference: string; p_status: string; p_amount: number; p_currency: string; p_paid_at: string; p_start: string; p_end: string }; Returns: number },

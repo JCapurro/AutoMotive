@@ -27,6 +27,8 @@ export const EVENT_LABEL: Record<string, string> = {
   search_results_viewed: "Vio una página de resultados",
   search_preparation_viewed: "Esperó los primeros resultados",
   plans_viewed: "Vio la página de planes",
+  market_radar_viewed: "Abrió el reporte de mercado",
+  market_radar_filtered: "Cambió el modelo o la zona del reporte de mercado",
   listing_detail_viewed: "Abrió la ficha de un auto",
   listing_outbound_clicked: "Fue al aviso original",
   listing_shared: "Compartió un auto",

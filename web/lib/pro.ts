@@ -57,13 +57,14 @@ export const PLAN_COPY: Record<WaitlistPlan, { name: string; period: string; pit
  * dealer margin, its threshold and its order (PRO-02). Both Pro's.
  * totalCost: the total cost estimate (PAR-01), every plan's since 30/12/2026;
  * contactEmail: the message ready to copy in the opportunity email (PRO-01).
+ * marketRadar: the market report, /app/mercado (TPA-10); Pro's, off until it is turned on.
  */
 export type PlanCaps = {
   maxProfiles: number; maxVisibleResults: number | null; immediateAlertsPerDay: number | null;
   /** Distinct publications across the whole free trial, including recreated searches. */
   maxTotalResults?: number;
   thresholdAlerts: boolean; modelLessSearch: boolean; sellerFilter: boolean; dealerMargin: boolean;
-  totalCost: boolean; contactEmail: boolean;
+  totalCost: boolean; contactEmail: boolean; marketRadar: boolean;
   /** Places one search may look in (its own and the ones it adds); null = no cap. */
   maxLocations: number | null;
 };
@@ -71,9 +72,9 @@ export type PlanLimitsConfig = Record<PlanTier, PlanCaps>;
 /** Hard ceiling on places added to a search's own, whatever the plan (a plan's cap is lower or none). */
 export const MAX_EXTRA_LOCATIONS = 9;
 export const DEFAULT_PLAN_LIMITS: PlanLimitsConfig = {
-  free: { maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 3, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, maxLocations: null },
-  pass: { maxProfiles: 3, maxVisibleResults: null, immediateAlertsPerDay: null, thresholdAlerts: false, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, maxLocations: null },
-  pro: { maxProfiles: 20, maxVisibleResults: null, immediateAlertsPerDay: null, thresholdAlerts: true, modelLessSearch: true, sellerFilter: true, dealerMargin: true, totalCost: true, contactEmail: true, maxLocations: null },
+  free: { maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 3, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, marketRadar: false, maxLocations: null },
+  pass: { maxProfiles: 3, maxVisibleResults: null, immediateAlertsPerDay: null, thresholdAlerts: false, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, marketRadar: false, maxLocations: null },
+  pro: { maxProfiles: 20, maxVisibleResults: null, immediateAlertsPerDay: null, thresholdAlerts: true, modelLessSearch: true, sellerFilter: true, dealerMargin: true, totalCost: true, contactEmail: true, marketRadar: false, maxLocations: null },
 };
 function whole(value: unknown, min: number): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= min ? value : null;
@@ -103,6 +104,7 @@ export function planLimits(value: unknown, globalCap = 10): PlanLimitsConfig {
       dealerMargin: limits.dealer_margin === true,
       totalCost: limits.total_cost === true,
       contactEmail: limits.contact_email === true,
+      marketRadar: limits.market_radar === true,
       // Absent keeps the plan's default (no cap); present and not a count = no cap.
       maxLocations: "max_locations" in limits ? whole(limits.max_locations, 1) : DEFAULT_PLAN_LIMITS[tier].maxLocations,
     };
@@ -210,7 +212,7 @@ export type PlanLimits = {
   limits: {
     max_profiles?: number; max_visible_results?: number; max_total_results?: number; immediate_alerts_per_day?: number | null; immediate_alerts?: boolean;
     threshold_alerts?: boolean; model_less_search?: boolean; max_locations?: number;
-    seller_filter?: boolean; contact_email?: boolean;
+    seller_filter?: boolean; contact_email?: boolean; market_radar?: boolean;
     dealer_margin?: boolean; min_threshold_usd?: number;
   };
 };

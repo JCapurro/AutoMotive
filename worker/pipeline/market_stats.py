@@ -389,6 +389,20 @@ async def upsert_rows(stats: list[StatRow], *, weeks: list[date], run_id: int | 
 # A run
 # ---------------------------------------------------------------------------
 
+async def refresh_demand(week: str | date) -> int | None:
+    """How many people look for each model and zone (market_demand, TPA-10),
+    written by public.refresh_market_demand() from the models the run left in
+    market_stats. Its failure is recorded on its own (stage 'market_demand'):
+    the week's stats are already written and stay valid."""
+    try:
+        async with db.connection() as cx:
+            row = await (await cx.execute("SELECT public.refresh_market_demand(%s) AS n", (_monday(week),))).fetchone()
+        return int(row["n"])
+    except Exception:
+        await log_error("market_demand", week_label(week), traceback.format_exc())
+        return None
+
+
 async def _configs() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     cfg = {**DEFAULT_MARKET_STATS, **(await db.get_config("market_stats", {}) or {})}
     # Bounded like /admin/config: a bad max_age_days or confirm_grace_hours
@@ -450,8 +464,9 @@ async def run_market_stats(week: str | date | None = None, *, mode: str, write_e
       the report is the output.
     * dry_run (scheduled): zones are synced and the run is recorded, with no
       stats written.
-    * write: also writes market_stats and then purges the old weeks. Needs
-      write_enabled (WriteDisabled otherwise).
+    * write: also writes market_stats, purges the old weeks and, for the last
+      closed week, refreshes the demand (refresh_demand). Needs write_enabled
+      (WriteDisabled otherwise).
 
     A failure, reading the config, a rejected week (status 'rejected', the
     WeekRejected message as error) and WriteDisabled included, is recorded
@@ -464,7 +479,7 @@ async def run_market_stats(week: str | date | None = None, *, mode: str, write_e
     target = _target_week(week, now)
     params: dict[str, Any] = {"week": target}
     result: dict[str, Any] = {"status": "ok", "run_id": None, "weeks": [], "rows_computed": 0,
-                              "rows_written": 0, "report": None}
+                              "rows_written": 0, "demand_rows": None, "report": None}
     try:
         if mode == "write" and not write_enabled:
             raise WriteDisabled("app_config.market_stats.write_enabled es false: no se escribe market_stats")
@@ -495,13 +510,17 @@ async def run_market_stats(week: str | date | None = None, *, mode: str, write_e
                                                             run_id=result["run_id"], as_of=now)
         if mode == "write":
             await purge_market_stats()
+            # Who looks today says nothing about a past week.
+            if target == last_closed_week(now):
+                result["demand_rows"] = await refresh_demand(target)
         if result["run_id"] is not None:
             await _finish_run(result["run_id"], status="ok", rows_computed=result["rows_computed"],
                               rows_written=result["rows_written"],
                               listings_read=result["report"]["listings_read"],
                               no_zone_by_source=result["report"]["no_zone_by_source"])
-        log.info("market_stats %s %s: %d filas calculadas, %d escritas", mode, target,
-                 result["rows_computed"], result["rows_written"])
+        log.info("market_stats %s %s: %d filas calculadas, %d escritas, demanda: %s filas", mode, target,
+                 result["rows_computed"], result["rows_written"],
+                 "sin" if result["demand_rows"] is None else result["demand_rows"])
     except Exception as exc:
         rejected = isinstance(exc, WeekRejected)
         error = str(exc) if rejected else traceback.format_exc()

@@ -73,6 +73,8 @@ Criterios de aceptación:
 
 **Estado al 30/10:** Fase 0 en `main` (PR #52), apagada. Migración aplicada en producción el 30/10; el job sigue apagado.
 
+**Estado al 31/12:** el job corre todas las semanas en producción. `demand_count` no es una columna de `market_stats`: la demanda está en `market_demand` (TPA-10).
+
 No hay estadísticas agregadas: `first_seen_at`, `last_seen_at`, `last_full_seen_at` y `status = gone` existen pero nadie los resume. Solo las fuentes con lectura completa (`confirm_sources`: autocity, carone, deruedas, gruporandazzo, mardelusados, rosariogarage, mercadolibre) confirman que un aviso dejó de publicarse; Facebook, V6, Kavak y Autocosmos no, y la watchlist solo revisa guardados.
 
 Reutilizar el loop nocturno (rescore y retención), `listing_snapshots`, `crawl_targets`, `search_profiles`.
@@ -267,6 +269,8 @@ Criterios de aceptación:
 - Tests: pgTAP de RLS y de que el perfil del sistema no consume capacidad; test del engine con un `stock_watch`.
 
 ### PRO-04 · Radar de mercado por zona
+
+**Estado al 31/12:** primera entrega construida y apagada (`plan_limits.pro.market_radar`), como [TPA-10](BACKLOG_TUPROXIMOAUTO_2026-12.md). La demanda va en su propia tabla, `market_demand`, por modelo y zona. La zona es la región de `market_zones`, no la provincia. Falta el resumen mensual por email.
 
 Dolor: decide qué comprar por intuición; no sabe qué rota rápido ni dónde está más barato.
 

@@ -4,7 +4,7 @@ Fecha: 30/12/2026. Sale de comparar las páginas públicas de [tuproximoauto.com
 
 Pedido de Juan (30/12/2026): las zonas en **todos** los planes, implementar los cambios propuestos y armar este backlog con lo que falta agregar.
 
-Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). Nada de la sección 2 está construido ni autorizado: cada ítem espera el OK de Juan.
+Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 solo está construido TPA-10; el resto espera el OK de Juan, ítem por ítem.
 
 ## 1. Lo que ya teníamos y ahora se cuenta (hecho)
 
@@ -23,7 +23,7 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 
 | Orden | ID | Público | Qué | Depende de | Tamaño |
 |---|---|---|---|---|---|
-| 1 | TPA-10 | Pro | Reporte de mercado con la demanda de Ese Auto | F-03 (hecha, sin demanda) | M |
+| — | TPA-10 | Pro | Reporte de mercado con la demanda de Ese Auto. **Hecho el 31/12/2026, apagado** | F-03 | M |
 | 2 | TPA-11 | Todos | Que las guías lleven a crear una búsqueda | — | S |
 | 3 | TPA-12 | Todos | Páginas de precio por modelo | TPA-11 | M |
 | 4 | TPA-13 | Particular | Comparador lado a lado | — | M |
@@ -32,15 +32,19 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 
 ### TPA-10 · Reporte de mercado en Pro
 
+Construido el 31/12/2026 (Juan: «arrancá con el reporte de mercado para Pro»). Nace apagado: `plan_limits.pro.market_radar = false`.
+
 - **Por qué.** Es lo que más se parece a sus «insights de mercado», y le suma a Pro un dato que ellos no anuncian: cuánta gente busca cada modelo en Ese Auto.
-- **Qué hay.** `market_stats` guarda por semana, modelo, banda de año y zona la oferta, los avisos nuevos y terminados, los precios publicados y cuánto duran publicados. Al 30/12 tiene 11 semanas; la última (21/12), 8.773 filas, 3.458 con precio. No guarda la demanda: hay que sumarla como agregado. Falta también la pantalla. Es la primera entrega de PRO-04 del [backlog de producto](BACKLOG_PRODUCTO_2026-10.md).
-- **Qué se entrega.** `/app/mercado` para Pro, con una clave nueva en `plan_limits`: elegís modelo y zona y ves precio mediano y rango, oferta, avisos nuevos y terminados por semana y búsquedas activas.
-- **Se da por hecho cuando:**
-  - lee de los agregados, nunca de búsquedas en vivo;
-  - la demanda se muestra desde 3 búsquedas y los precios desde la muestra mínima; por debajo dice «sin datos suficientes»;
-  - dice cuánto duran publicados los avisos, no en cuánto se vende;
-  - entra en 375 px, y la tarjeta y la tabla de planes suman la línea solo con la clave encendida.
-- **Para decidir.** Si va incluido en Pro (recomendado) y si se puede exportar. La exportación se sacó en octubre; si vuelve, que sea solo acá.
+- **Qué muestra** `/app/mercado`. Al entrar, lo que más buscan en la zona. Con un modelo elegido:
+  - precio publicado por banda de dos años: mediana, entre cuánto pide la mitad de los avisos y, en una zona, la diferencia contra todo el país;
+  - publicados, nuevos y terminados por semana (8 semanas), y cuántos días quedan publicados;
+  - cuántas personas lo buscan.
+- **La demanda** es una tabla nueva, `market_demand`: personas distintas por semana, modelo y zona. Cuenta a quien tiene una búsqueda activa o creada en los últimos 90 días, igual que «Qué comprar» de agencias. Con solo las activas no hay dato: el 31/12 había 3 modelos con 3 personas o más, contra 99 con los 90 días. No cuenta admins, cuentas Pro ni miembros de agencias. Una búsqueda en todo el país suma en todas las zonas.
+- **Mínimos.** 3 personas para la demanda (`market_stats.min_demand_n`), 8 precios y 5 avisos terminados. Por debajo dice «sin datos suficientes». La tabla no acepta una fila con menos de 3 personas.
+- **Quién lo ve.** Los planes con la clave y los admins. Mientras Pro no la tenga, para el resto la página no existe. Con la clave en Pro, los otros planes ven qué trae y un link a los planes, y la tarjeta y la tabla comparativa suman la línea.
+- **Se actualiza** los lunes, con `market_stats`: el worker llama a `refresh_market_demand`. La migración carga la primera foto. Si el worker no la renueva, la demanda deja de mostrarse a las 3 semanas; el resto del reporte sigue.
+- **Qué quedó afuera.** Exportar (se sacó en octubre y Juan no pidió que vuelva) y el resumen mensual por mail de PRO-04.
+- **Dónde.** `20270219120000_market_radar.sql`, `web/app/app/mercado`, `web/lib/market-radar.ts`, `worker/pipeline/market_stats.py`. Orden para producción en [PLANES](PLANES_2026-10.md).
 
 ### TPA-11 · Que las guías lleven a crear una búsqueda
 
