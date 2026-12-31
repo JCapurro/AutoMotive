@@ -23,7 +23,7 @@ export default async function SheetPage() {
           ¿Un solo auto? <Link href="/agencia/stock/nuevo" className="underline underline-offset-2">Cargalo a mano</Link>.
         </p>
       </div>
-      <SheetImport catalog={catalog} photo={dealerProgram.photoImportEnabled} />
+      <SheetImport catalog={catalog} photo={dealerProgram.photoImportEnabled} approved={dealer.approved} />
     </div>
   );
 }

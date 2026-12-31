@@ -4,7 +4,7 @@ import { webConfig } from "@/lib/config";
 import { claimThrottle, clientIpKey } from "@/lib/email-only";
 import { priceCheckPrompt, publicPriceGap } from "@/lib/price-check";
 import { type LookupProblem, type ManualCar, type ManualField, parseManualCar, parsePastedLink } from "@/lib/price-lookup";
-import { findListing, listingHref, logLookupCar, logLookupEvent, mayLookUp, priceLookupOn } from "@/lib/price-lookup-server";
+import { canonicalCar, findListing, listingHref, logLookupCar, logLookupEvent, mayLookUp, priceLookupOn } from "@/lib/price-lookup-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PriceRef } from "@/lib/types";
 
@@ -77,19 +77,6 @@ export type ManualAnswer =
       prompt: string;
     };
 
-/** The catalog's spelling of a make and model typed in any case; else as typed. */
-async function canonical(make: string, model: string): Promise<{ make: string; model: string }> {
-  const like = (s: string) => s.replace(/[\\%_]/g, "\\$&");
-  const { data } = await createAdminClient()
-    .from("vehicle_catalog")
-    .select("make, model")
-    .is("trim", null)
-    .ilike("make", like(make))
-    .ilike("model", like(model))
-    .limit(1);
-  return data?.[0] ?? { make, model };
-}
-
 /** A car typed by hand, against the same comparables as a listing's page. */
 export async function checkManual(input: Record<ManualField | "currency", string>): Promise<ManualAnswer> {
   if (!(await priceLookupOn())) return { status: "problem", problem: "paused" };
@@ -99,7 +86,7 @@ export async function checkManual(input: Record<ManualField | "currency", string
   });
   if ("field" in parsed) return { status: "invalid", field: parsed.field };
   if (!(await mayLookUp())) return { status: "problem", problem: "limit" };
-  const car = { ...parsed.car, ...(await canonical(parsed.car.make, parsed.car.model)) };
+  const car = { ...parsed.car, ...(await canonicalCar(parsed.car.make, parsed.car.model)) };
   const { data, error } = await createAdminClient().rpc("price_check_car", {
     p_make: car.make, p_model: car.model, p_year: car.year, p_km: car.km, p_price: car.price, p_currency: car.currency,
   });
@@ -126,9 +113,9 @@ export async function checkManual(input: Record<ManualField | "currency", string
   return { status: "compared", car, priceUsd: read.price_usd, comparables: read.comparables, unreliable, prompt: prompt ?? "" };
 }
 
-const PAGE_EVENTS = ["price_lookup_viewed", "price_lookup_cta_started"] as const;
+const PAGE_EVENTS = ["price_lookup_viewed", "price_lookup_cta_started", "seller_price_viewed", "seller_price_cta_started"] as const;
 
-/** /precio's own events (the listing pages have log_price_check_event). Capped per IP and minute. */
+/** /precio's own events and the seller's page's (the listing pages have log_price_check_event). Capped per IP and minute. */
 export async function logLookupPageEvent(name: (typeof PAGE_EVENTS)[number]): Promise<void> {
   if (!PAGE_EVENTS.includes(name) || !(await priceLookupOn())) return;
   try {

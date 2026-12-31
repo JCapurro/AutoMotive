@@ -75,6 +75,27 @@ function wide(raw: unknown): MarketRef["wide"] {
   return { n: num(r.n) ?? 0, median: num(r.median), vs_market_pct: num(r.vs_market_pct) };
 }
 
+/** The blue rate of a row's market, plan or not: the agency's own margin converts its cost with it. */
+export function marketBlue(raw: unknown): number | null {
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? num((raw as Record<string, unknown>).blue) : null;
+}
+
+/**
+ * What a row measures against other listings: only with the agencies' plan
+ * active (Juan, 31/12: «el stock contra el mercado es solo del plan de
+ * agencia»). dealer_stock_insights() stops sending it without the plan since
+ * 20270218120000; reading it from the row's own approval holds before it too.
+ */
+export function rowMarket(row: Pick<InsightRow, "market" | "model_days_to_sell" | "demand">): { approved: boolean; market: MarketRef | null; modelDays: ModelDaysToSell } {
+  const approved = parseDemand(row.demand).approved;
+  return approved
+    ? { approved, market: parseMarket(row.market), modelDays: parseModelDays(row.model_days_to_sell) }
+    : { approved, market: null, modelDays: { median: null, n: 0 } };
+}
+
+/** In place of the market or the demand, to an agency without the plan active. */
+export const NEEDS_PLAN_TEXT = "Con el plan Pro activo";
+
 /** «80.000 a 120.000 km»: the band of km that counts as similar to the car's. */
 export function kmBandText(market: MarketRef | null): string | null {
   if (!market || market.km == null || market.kmTol == null) return null;
@@ -234,11 +255,17 @@ export function itemSending(
   return { text: hiddenReasonText(reason, days), sends: reason === null };
 }
 
-/** «En stock hace 34 días · el modelo se vende en unos 41» (median of the model, only with enough cars). */
+/**
+ * How long a model's listings stay published (the median, only with enough
+ * cars). Never «se vende en»: a listing that ended isn't always a sold car.
+ */
+const listingDays = (days: number) => `los avisos del modelo duran unos ${nf.format(days)} días publicados`;
+
+/** «En stock hace 34 días · los avisos del modelo duran unos 41 días publicados». */
 export function daysInStockText(days: number | null, modelDays: ModelDaysToSell | null): string {
   const own = days == null ? "Sin fecha de ingreso" : days <= 0 ? "Entró hoy" : `En stock hace ${nf.format(days)} ${days === 1 ? "día" : "días"}`;
   if (!modelDays || modelDays.median == null || modelDays.n < 5) return own;
-  return `${own} · el modelo se vende en unos ${nf.format(modelDays.median)}`;
+  return `${own} · ${listingDays(modelDays.median)}`;
 }
 
 /** Shown with every suggested price: it comes from published prices, it is not an appraisal (§19: never the word). */
@@ -258,9 +285,9 @@ const roundTo = (v: number, step: number) => Math.round(v / step) * step;
 
 /**
  * A price to sell in about 30 days, from the market reference (USD) and how long
- * the model takes to sell. Only with enough comparables. The model selling in
- * 30 days or less (or unknown): the median of published prices; slower: halfway
- * between p25 and the median, to sell sooner than the model does. ARS (with the
+ * the model's listings stay published. Only with enough comparables. 30 days or
+ * less (or unknown): the median of published prices; longer: halfway between
+ * p25 and the median, to stand out from the model's other listings. ARS (with the
  * blue rate) rounded to 100.000, USD to 100.
  */
 export function suggestedPrice(
@@ -278,8 +305,8 @@ export function suggestedPrice(
   const cur = inArs ? "ARS" : "USD";
   const n = comparables(market.n);
   const why = slowModel
-    ? `Entre el precio más bajo habitual y la mediana de ${n}: el modelo tarda unos ${nf.format(known!)} días en venderse y así se vende antes.`
-    : `La mediana de ${n} publicados${known != null ? `; el modelo se vende en unos ${nf.format(known)} días` : ""}.`;
+    ? `Entre el precio más bajo habitual y la mediana de ${n}: ${listingDays(known!)} y así el tuyo se destaca.`
+    : `La mediana de ${n} publicados${known != null ? `; ${listingDays(known)}` : ""}.`;
   return { amount, currency: cur, usd: roundTo(usd, 100), why, label: money(amount, cur) };
 }
 
@@ -346,9 +373,9 @@ export function stockRowView(
   row: InsightRow, manualConfirmDays: number, photo: string | null = null,
   cost: { purchase_price: number | null; purchase_currency: string | null } | null = null,
 ) {
-  const market = parseMarket(row.market);
-  const suggested = suggestedPrice(market, parseModelDays(row.model_days_to_sell), row.currency);
-  const own = cost ? margin(row.price, row.currency, cost.purchase_price, cost.purchase_currency, market?.blue) : null;
+  const { approved, market, modelDays } = rowMarket(row);
+  const suggested = suggestedPrice(market, modelDays, row.currency);
+  const own = cost ? margin(row.price, row.currency, cost.purchase_price, cost.purchase_currency, marketBlue(row.market)) : null;
   const sending = itemSending(row, manualConfirmDays);
   const name = vehicle({ make: row.make, model: row.model, year: row.year }) || "Auto";
   return {
@@ -358,10 +385,10 @@ export function stockRowView(
     detail: [row.trim, km(row.mileage_km), row.origin === "sync" ? "Sincronizado" : row.origin === "sheet" ? "Planilla" : "Cargado a mano"].filter(Boolean).join(" · "),
     price: money(row.price, row.currency),
     priceUsd: row.currency === "ARS" && row.price_usd ? money(row.price_usd, "USD") : null,
-    market: priceVsMarketText(market),
+    market: approved ? priceVsMarketText(market) : NEEDS_PLAN_TEXT,
     priceCheck: priceCheck(market) !== null,
     demand: demandText(parseDemand(row.demand)),
-    days: daysInStockText(row.days_in_stock, parseModelDays(row.model_days_to_sell)),
+    days: daysInStockText(row.days_in_stock, modelDays),
     status: row.status,
     origin: row.origin,
     sending: sending.text,
@@ -387,7 +414,8 @@ export type StockFacts = {
   /** below / fair / above the market; check = far enough to look like a typo or a cost; none = no reference. */
   tone: "below" | "fair" | "above" | "check" | "none";
   priceLabel: string;
-  demandApproved: boolean;
+  /** The agencies' plan is active: without it there is no market and no demand. */
+  approved: boolean;
   demand: { model: string; fits: string; zone: string; active: string };
   /** For sorting and grouping only: 0 none, 1 few, else the count. Never shown. */
   demandRank: number;
@@ -397,15 +425,15 @@ export type StockFacts = {
 };
 
 export function stockFacts(row: InsightRow): StockFacts {
-  const market = parseMarket(row.market);
+  const { approved, market, modelDays } = rowMarket(row);
   const demand = parseDemand(row.demand);
-  const modelDays = parseModelDays(row.model_days_to_sell);
   const pct = market?.enough ? market.vs_market_pct : null;
   const check = priceCheck(market) !== null;
   const tone = pct == null ? "none" : check ? "check" : Math.abs(pct) <= 10 ? "fair" : pct > 0 ? "above" : "below";
   const shown = pct == null ? "" : nf.format(Math.round(Math.abs(pct)));
   const priceLabel =
-    !market || market.n === 0 ? "Sin comparables"
+    !approved ? NEEDS_PLAN_TEXT
+    : !market || market.n === 0 ? "Sin comparables"
     : !market.enough ? "Pocos comparables"
     : pct == null ? "Sin precio en dólares"
     : Math.abs(pct) <= 10 ? "En precio"
@@ -424,7 +452,7 @@ export function stockFacts(row: InsightRow): StockFacts {
     priceUsd: row.price_usd,
     tone,
     priceLabel,
-    demandApproved: demand.approved,
+    approved,
     demand: {
       model: lv ? demandCount(lv.model, min) : "—",
       fits: lv ? demandCount(lv.fits, min) : "—",

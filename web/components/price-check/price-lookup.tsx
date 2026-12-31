@@ -5,6 +5,7 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 
 import { checkManual, logLookupPageEvent, lookupLink, type LinkAnswer, type ManualAnswer, pollLookup } from "@/app/precio/actions";
 import { LandingSearch } from "@/components/landing-search";
+import { CarFields, type Make } from "@/components/price-check/car-fields";
 import { type ComparablesWindow, PriceVerdict } from "@/components/price-verdict";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,6 @@ import { km, money, number, vehicle } from "@/lib/format";
 import { PRICE_CHECK_COPY } from "@/lib/price-check";
 import { LOOKUP_POLL_MS, LOOKUP_WAIT_MS, type LookupProblem, type ManualField, offersForm, PRICE_LOOKUP_COPY as COPY } from "@/lib/price-lookup";
 
-type Make = { make: string; models: string[] };
 type LinkState = { step: "idle" } | { step: "searching" } | { step: "reading" } | { step: "problem"; problem: LookupProblem | "offline" };
 
 const FIELDS: ManualField[] = ["make", "model", "year", "km", "price"];
@@ -88,12 +88,11 @@ export function PriceLookup({ makes, minN, window: comparablesWindow }: { makes:
     setComparing(false);
   }
 
-  const set = (name: keyof typeof fields) => (value: string) => {
+  const set = (name: keyof typeof fields, value: string) => {
     setFields((f) => ({ ...f, [name]: value }));
     setAnswer(null);
   };
   const invalid = answer?.status === "invalid" ? answer.field : null;
-  const models = makes.find((m) => m.make.toLowerCase() === fields.make.trim().toLowerCase())?.models ?? [];
 
   return (
     <>
@@ -143,39 +142,19 @@ export function PriceLookup({ makes, minN, window: comparablesWindow }: { makes:
       <section ref={form} aria-labelledby="price-lookup-car" className="scroll-mt-4 border-t pt-6">
         <h2 id="price-lookup-car" className="type-heading text-lg">{COPY.formTitle}</h2>
         <form onSubmit={submitCar} noValidate className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4">
-          {FIELDS.map((name) => (
-            <div key={name} className={name === "price" ? "col-span-2 sm:col-span-1" : ""}>
-              <Label htmlFor={`price-lookup-${name}`}>{COPY[name]}</Label>
-              <Input
-                id={`price-lookup-${name}`}
-                list={name === "make" || name === "model" ? `price-lookup-${name}s` : undefined}
-                inputMode={name === "year" || name === "km" || name === "price" ? "numeric" : undefined}
-                autoComplete="off"
-                value={fields[name]}
-                onChange={(e) => set(name)(e.target.value)}
-                aria-invalid={invalid === name || undefined}
-                aria-describedby={invalid === name ? "price-lookup-field-error" : undefined}
-                className="mt-1.5 h-12 text-base"
-              />
-              {invalid === name ? (
-                <p id="price-lookup-field-error" role="alert" className="mt-1 text-sm text-destructive">{COPY.fieldErrors[name]}</p>
-              ) : null}
-            </div>
-          ))}
+          <CarFields fields={FIELDS} values={fields} onChange={set} invalid={invalid} makes={makes} />
           <div className="col-span-2 sm:col-span-1">
             <Label htmlFor="price-lookup-currency">{COPY.currency}</Label>
             <select
               id="price-lookup-currency"
               value={fields.currency}
-              onChange={(e) => set("currency")(e.target.value)}
+              onChange={(e) => set("currency", e.target.value)}
               className="mt-1.5 h-12 w-full rounded-md border border-input bg-background px-3 text-base"
             >
               <option value="USD">{COPY.usd}</option>
               <option value="ARS">{COPY.ars}</option>
             </select>
           </div>
-          <datalist id="price-lookup-makes">{makes.map((m) => <option key={m.make} value={m.make} />)}</datalist>
-          <datalist id="price-lookup-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
           <Button type="submit" size="lg" className="col-span-2 h-12" disabled={!hydrated || comparing}>
             {comparing ? COPY.comparing : COPY.formButton}
           </Button>

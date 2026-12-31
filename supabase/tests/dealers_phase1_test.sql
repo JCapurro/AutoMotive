@@ -135,8 +135,8 @@ select is((select s.cheaper ->> 'listing_id' from public.dealer_alert_scan(curre
 select is((select s.state ->> 'cheaper_since' is not null from public.dealer_alert_scan(current_setting('p1.dealer_a')::bigint) s), true,
           'scan: the saved state comes along');
 update public.dealers set approved_at = null where id = current_setting('p1.dealer_a')::bigint;
-select is((select s.demand from public.dealer_alert_scan(current_setting('p1.dealer_a')::bigint) s), null,
-          'scan: no demand for a dealer not approved');
+select is((select count(*)::integer from public.dealer_alert_scan(current_setting('p1.dealer_a')::bigint)), 0,
+          'scan: nothing for a dealer without its plan active (20270218120000)');
 update public.dealers set approved_at = now() where id = current_setting('p1.dealer_a')::bigint;
 select is((select count(*)::integer from public.dealer_alert_scan(-1)), 0, 'scan: an unknown dealer gives nothing');
 

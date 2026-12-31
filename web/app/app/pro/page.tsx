@@ -7,6 +7,7 @@ import { BillingStatus } from "@/components/app/billing-status";
 import { FounderOfferCard } from "@/components/app/founder-offer";
 import { requireUser } from "@/lib/auth";
 import { webConfig } from "@/lib/config";
+import { dealerLines, zonesForAllText } from "@/lib/plan-lines";
 import { accessDate, alertCapsText, extendsPass, isPlacement, isWaitlistPlan, parseFounderOffer, type PlanLimits, PRO_BENEFITS } from "@/lib/pro";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -38,6 +39,7 @@ export default async function ProPage({ searchParams }: PageProps<"/app/pro">) {
         <p className="text-muted-foreground">
           Particular acompaña la compra de tu próximo auto. Pro es para agencias y revendedores que necesitan llegar primero.
           Custom se adapta a tus necesidades, con alcance y precio a convenir.
+          {zonesForAllText(cfg.planLimits) ? ` ${zonesForAllText(cfg.planLimits)}` : ""}
           {cfg.automaticPayments ? " Particular y Pro se pagan en Mercado Pago; activamos tu acceso al confirmar el pago." : cfg.commercialPilot ? " Coordinamos el pago y verificamos cada alta durante este piloto." : " Particular y Pro todavía están en lista de espera."}
         </p>
       </header>
@@ -65,6 +67,7 @@ export default async function ProPage({ searchParams }: PageProps<"/app/pro">) {
         placement={isPlacement(from) ? from : "plans"}
         pilot={cfg.commercialPilot}
         automatic={cfg.automaticPayments}
+        dealer={dealerLines(cfg.dealerProgram)}
       />
       {(checkouts ?? []).map((checkout) => <BillingStatus key={checkout.id} checkout={checkout} />)}
       <p className="text-sm text-muted-foreground">Cada modelo guardado, o cada búsqueda por carrocería sin modelo, cuenta como una búsqueda; pausar libera capacidad.

@@ -48,7 +48,7 @@ export function LimitsForm({ value, onChange }: FormProps) {
           const hint = key === "immediate_alerts_per_day" ? ("immediate_alerts" in current ? "Sin este campo: usa immediate_alerts (true = tope global; false = sin avisos inmediatos)." : "Sin campo: 0 avisos inmediatos.") : key === "max_profiles" ? `Sin campo: la base no limita búsquedas y la web muestra ${defaults.maxProfiles}. Indicá un número para mantener un límite coherente.` : key === "max_visible_results" ? "Sin campo: sin tope de resultados." : `Sin campo: ${defaults[fallback] ?? "sin tope"}.`;
           return <div key={key} className="space-y-1"><label className="grid gap-1 text-sm">{label}<Input type="number" aria-label={`${PLAN_NAMES[tier]}: ${label}`} min={min} max={2_147_483_647} step={1} disabled={unlimited} value={String((tierMissing ? caps[fallback] : current[key]) ?? "")} placeholder={inherited ? "Campo ausente" : unlimited ? "Sin tope" : ""} onChange={(e) => onChange(put(raw, [tier, key], e.target.value === "" ? key === "max_profiles" ? "" : undefined : Number(e.target.value)))} /></label>
             <p className="text-xs text-muted-foreground">{hint}{key === "immediate_alerts_per_day" ? " 0 = solo resumen diario." : ""}</p>
-            {key === "max_visible_results" || key === "max_locations" ? <Toggle label="Sin tope" checked={caps[fallback] === null} onChange={(checked) => onChange(put(raw, [tier, key], checked ? null : defaults[fallback] ?? 1))} /> : null}
+            {key !== "max_profiles" ? <Toggle label="Sin tope" checked={caps[fallback] === null} onChange={(checked) => onChange(put(raw, [tier, key], checked ? null : defaults[fallback] ?? (key === "immediate_alerts_per_day" ? 10 : 1)))} /> : null}
           </div>;
         })}
         <Toggle label="Umbral de oportunidad por búsqueda" checked={caps.thresholdAlerts} inherited={!("threshold_alerts" in current)} onChange={(checked) => onChange(put(raw, [tier, "threshold_alerts"], checked))} />
@@ -60,7 +60,7 @@ export function LimitsForm({ value, onChange }: FormProps) {
         {current.dealer_margin === true ? <label className="grid gap-1 text-sm">Umbral mínimo por margen (USD)<Input type="number" aria-label={`${PLAN_NAMES[tier]}: Umbral mínimo por margen (USD)`} min={1} max={1_000_000} step={1} value={String(current.min_threshold_usd ?? "")} placeholder="Campo ausente" onChange={(e) => onChange(put(raw, [tier, "min_threshold_usd"], e.target.value === "" ? undefined : Number(e.target.value)))} /><span className="text-xs text-muted-foreground">El aviso al instante por margen se puede pedir desde este monto. Sin campo, usa el de Pro.</span></label> : null}
       </fieldset>;
     })}</div>
-    <p className="text-xs text-muted-foreground">La web usa los cambios en la próxima lectura y el worker al renovar su caché (aproximadamente un minuto). No elimina búsquedas existentes. Los avisos que superan el tope diario van al resumen; el umbral de oportunidad puede exceptuar ese tope.</p>
+    <p className="text-xs text-muted-foreground">La web usa los cambios en la próxima lectura y el worker al renovar su caché (aproximadamente un minuto). No elimina búsquedas existentes. Los avisos que superan el tope diario, si el plan tiene uno, van al resumen; el umbral de oportunidad puede exceptuar ese tope.</p>
   </div>;
 }
 

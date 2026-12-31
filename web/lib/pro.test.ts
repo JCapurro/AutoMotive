@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  planFeatures,
   accountAlertCap, alertCapsText, bannerCopy, canAcquirePlan, DEFAULT_PLAN_LIMITS, DEFAULT_PRO_OFFER, extendsPass, includesImmediateAlerts,
   isPlacement, isWaitlistPlan, modelLessText, type PlanLimits, planLimits, proLocked, proOffer, searchCapacity, visibleResults, withoutPro,
 } from "./pro";
@@ -97,8 +96,16 @@ describe("planLimits", () => {
       free: { max_profiles: 1, max_visible_results: 50, immediate_alerts_per_day: 3 },
       pass: { max_profiles: 3, immediate_alerts_per_day: 10, model_less_search: true },
       pro: { max_profiles: 15, immediate_alerts_per_day: 50, threshold_alerts: true, model_less_search: true },
-    })).toEqual({ ...DEFAULT_PLAN_LIMITS,
-      pro: { maxProfiles: 15, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: false, dealerMargin: false, maxLocations: null } });
+    })).toEqual({
+      free: { ...DEFAULT_PLAN_LIMITS.free, totalCost: false },
+      pass: { ...DEFAULT_PLAN_LIMITS.pass, immediateAlertsPerDay: 10, totalCost: false },
+      pro: { maxProfiles: 15, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, maxLocations: null } });
+  });
+  it("caps the immediate alerts of no paid plan, unless plan_limits says so", () => {
+    expect([DEFAULT_PLAN_LIMITS.free, DEFAULT_PLAN_LIMITS.pass, DEFAULT_PLAN_LIMITS.pro].map((p) => p.immediateAlertsPerDay)).toEqual([3, null, null]);
+    const limits = planLimits({ free: { immediate_alerts_per_day: 5 }, pass: { immediate_alerts_per_day: null }, pro: { max_profiles: 20 } });
+    // As plan_alert_cap: null is no cap, a plan without the key has no immediate alerts.
+    expect([limits.free, limits.pass, limits.pro].map((p) => p.immediateAlertsPerDay)).toEqual([5, null, 0]);
   });
   it("gives a feature only to the plans that say true", () => {
     const limits = planLimits({ pro: { max_profiles: 20, threshold_alerts: true }, pass: { max_profiles: 3, threshold_alerts: "true" } });
@@ -114,6 +121,16 @@ describe("planLimits", () => {
       .toEqual([true, true, false, false]);
     expect([DEFAULT_PLAN_LIMITS.free, DEFAULT_PLAN_LIMITS.pass, DEFAULT_PLAN_LIMITS.pro].map((p) => [p.sellerFilter, p.dealerMargin]))
       .toEqual([[false, false], [false, false], [true, true]]);
+    // total_cost (PAR-01) in the three since 30/12/2026, contact_email Pro's.
+    const cost = planLimits({ pro: { max_profiles: 20, total_cost: true, contact_email: true }, pass: { max_profiles: 3, total_cost: "true" } });
+    expect([cost.pro.totalCost, cost.pro.contactEmail, cost.pass.totalCost, cost.pass.contactEmail]).toEqual([true, true, false, false]);
+    expect([DEFAULT_PLAN_LIMITS.free, DEFAULT_PLAN_LIMITS.pass, DEFAULT_PLAN_LIMITS.pro].map((p) => [p.totalCost, p.contactEmail]))
+      .toEqual([[true, false], [true, false], [true, true]]);
+  });
+  it("caps the zones of a search in no plan, unless plan_limits says so", () => {
+    expect([DEFAULT_PLAN_LIMITS.free, DEFAULT_PLAN_LIMITS.pass, DEFAULT_PLAN_LIMITS.pro].map((p) => p.maxLocations)).toEqual([null, null, null]);
+    const limits = planLimits({ free: { max_profiles: 1, max_locations: null }, pass: { max_profiles: 3 }, pro: { max_profiles: 20, max_locations: 4 } });
+    expect([limits.free.maxLocations, limits.pass.maxLocations, limits.pro.maxLocations]).toEqual([null, null, 4]);
   });
   it("reads the legacy boolean as the database does: the global cap or none", () => {
     const legacy = planLimits({
@@ -121,26 +138,23 @@ describe("planLimits", () => {
       pass: { max_profiles: 3, immediate_alerts: true },
       pro: { max_profiles: 10, immediate_alerts: true },
     }, 10);
-    expect(legacy.free).toEqual({ maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, maxLocations: 3 });
-    expect(legacy.pro).toEqual({ maxProfiles: 10, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, maxLocations: null });
+    expect(legacy.free).toEqual({ maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, maxLocations: null });
+    expect(legacy.pro).toEqual({ maxProfiles: 10, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, maxLocations: null });
   });
   it("keeps the defaults for a missing config or plan, and rejects junk", () => {
     expect(planLimits(null)).toEqual(DEFAULT_PLAN_LIMITS);
     expect(planLimits({ free: { max_profiles: "1", immediate_alerts_per_day: -2 } }).free)
-      .toEqual({ maxProfiles: 1, maxVisibleResults: null, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, maxLocations: 3 });
+      .toEqual({ maxProfiles: 1, maxVisibleResults: null, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, maxLocations: null });
   });
   it("words the per-plan alert caps for the plans page and terms", () => {
-    expect(alertCapsText(DEFAULT_PLAN_LIMITS)).toBe(
+    expect(alertCapsText(DEFAULT_PLAN_LIMITS)).toBe("Particular y Pro incluyen avisos inmediatos de nuevas coincidencias, sin tope por día.");
+    const capped = { ...DEFAULT_PLAN_LIMITS, pass: { ...DEFAULT_PLAN_LIMITS.pass, immediateAlertsPerDay: 10 }, pro: { ...DEFAULT_PLAN_LIMITS.pro, immediateAlertsPerDay: 50 } };
+    expect(alertCapsText({ ...capped, pro: DEFAULT_PLAN_LIMITS.pro })).toBe(
+      "Particular incluye hasta 10 avisos inmediatos de nuevas coincidencias por día y Pro, sin tope; los que pasan el tope van al resumen.");
+    expect(alertCapsText(capped)).toBe(
       "Particular incluye hasta 10 avisos inmediatos de nuevas coincidencias por día y Pro, hasta 50, o sin tope para las oportunidades que elegís; los que pasan el tope van al resumen.");
-    expect(alertCapsText({ ...DEFAULT_PLAN_LIMITS, pro: { ...DEFAULT_PLAN_LIMITS.pro, thresholdAlerts: false } })).toBe(
+    expect(alertCapsText({ ...capped, pro: { ...capped.pro, thresholdAlerts: false } })).toBe(
       "Particular incluye hasta 10 avisos inmediatos de nuevas coincidencias por día y Pro, hasta 50; los que pasan el tope van al resumen.");
-  });
-  it("lists Pro's card lines from its features", () => {
-    expect(planFeatures(DEFAULT_PLAN_LIMITS.pro)).toEqual(["Hasta 20 búsquedas activas", "Todos los resultados disponibles",
-      "Hasta 50 avisos inmediatos por día, sin tope para las oportunidades que superan tu umbral", "Búsqueda por carrocería, sin modelo", "Historial y favoritos"]);
-    expect(planFeatures(DEFAULT_PLAN_LIMITS.pass)).toEqual(["Hasta 3 búsquedas activas", "Todos los resultados disponibles",
-      "Hasta 10 avisos inmediatos por día y resumen diario", "Búsqueda por carrocería, sin modelo", "Historial y favoritos"]);
-    expect(planFeatures({ ...DEFAULT_PLAN_LIMITS.pass, modelLessSearch: false })).not.toContain("Búsqueda por carrocería, sin modelo");
   });
   it("words which plans search by body type without a model, from plan_limits", () => {
     expect(modelLessText(DEFAULT_PLAN_LIMITS)).toBe("Con Particular y Pro también podés buscar por carrocería, sin elegir "
@@ -162,12 +176,13 @@ describe("account limits", () => {
   });
   it("gives the daily alert cap of the account's plan", () => {
     expect(accountAlertCap(trial, DEFAULT_PLAN_LIMITS)).toBe(3);
-    expect(accountAlertCap({ ...trial, plan: "pro" }, DEFAULT_PLAN_LIMITS)).toBe(50);
-    expect(accountAlertCap({ ...trial, enforced: false }, DEFAULT_PLAN_LIMITS)).toBeNull();
+    expect(accountAlertCap({ ...trial, plan: "pro" }, DEFAULT_PLAN_LIMITS)).toBeNull(); // no cap
+    expect(accountAlertCap({ ...trial, enforced: false }, DEFAULT_PLAN_LIMITS)).toBeUndefined();
   });
   it("tells whether the account gets immediate alerts, in both config shapes", () => {
     expect(includesImmediateAlerts({ ...trial, limits: { immediate_alerts_per_day: 3 } })).toBe(true);
     expect(includesImmediateAlerts({ ...trial, limits: { immediate_alerts_per_day: 0 } })).toBe(false);
+    expect(includesImmediateAlerts({ ...trial, plan: "pass", limits: { immediate_alerts_per_day: null } })).toBe(true);
     expect(includesImmediateAlerts({ ...trial, limits: { immediate_alerts: false } })).toBe(false);
     expect(includesImmediateAlerts({ ...trial, plan: "pass", limits: { immediate_alerts: true } })).toBe(true);
     expect(includesImmediateAlerts({ ...trial, enforced: false, limits: { immediate_alerts_per_day: 0 } })).toBe(true);

@@ -49,31 +49,38 @@ export const PLAN_COPY: Record<WaitlistPlan, { name: string; period: string; pit
 /**
  * What each plan includes: app_config.plan_limits, the same values the
  * database and the worker apply. Pages show these, never their own numbers.
- * maxVisibleResults null = all of them; immediateAlertsPerDay 0 = digest only.
+ * maxVisibleResults null = all of them; immediateAlertsPerDay 0 = digest only,
+ * null = no cap (both paid plans, Juan 30/12/2026).
  * thresholdAlerts: the per-search opportunity threshold (3.2), Pro's.
  * modelLessSearch: searching by body type without a model (docs/CARROCERIA.md).
  * sellerFilter: the strict seller filter (PRO-01); dealerMargin: the estimated
  * dealer margin, its threshold and its order (PRO-02). Both Pro's.
+ * totalCost: the total cost estimate (PAR-01), every plan's since 30/12/2026;
+ * contactEmail: the message ready to copy in the opportunity email (PRO-01).
  */
 export type PlanCaps = {
-  maxProfiles: number; maxVisibleResults: number | null; immediateAlertsPerDay: number;
+  maxProfiles: number; maxVisibleResults: number | null; immediateAlertsPerDay: number | null;
   /** Distinct publications across the whole free trial, including recreated searches. */
   maxTotalResults?: number;
   thresholdAlerts: boolean; modelLessSearch: boolean; sellerFilter: boolean; dealerMargin: boolean;
+  totalCost: boolean; contactEmail: boolean;
   /** Places one search may look in (its own and the ones it adds); null = no cap. */
   maxLocations: number | null;
 };
 export type PlanLimitsConfig = Record<PlanTier, PlanCaps>;
+/** Hard ceiling on places added to a search's own, whatever the plan (a plan's cap is lower or none). */
+export const MAX_EXTRA_LOCATIONS = 9;
 export const DEFAULT_PLAN_LIMITS: PlanLimitsConfig = {
-  free: { maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 3, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, maxLocations: 3 },
-  pass: { maxProfiles: 3, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: true, sellerFilter: false, dealerMargin: false, maxLocations: null },
-  pro: { maxProfiles: 20, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: true, dealerMargin: true, maxLocations: null },
+  free: { maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 3, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, maxLocations: null },
+  pass: { maxProfiles: 3, maxVisibleResults: null, immediateAlertsPerDay: null, thresholdAlerts: false, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: true, contactEmail: false, maxLocations: null },
+  pro: { maxProfiles: 20, maxVisibleResults: null, immediateAlertsPerDay: null, thresholdAlerts: true, modelLessSearch: true, sellerFilter: true, dealerMargin: true, totalCost: true, contactEmail: true, maxLocations: null },
 };
 function whole(value: unknown, min: number): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= min ? value : null;
 }
-/** As public.plan_alert_cap: the legacy boolean immediate_alerts means the global cap or none. */
-export function alertCap(limits: Record<string, unknown>, globalCap: number): number {
+/** As public.plan_alert_cap: null is no cap; the legacy boolean immediate_alerts means the global cap or none. */
+export function alertCap(limits: Record<string, unknown>, globalCap: number): number | null {
+  if (limits.immediate_alerts_per_day === null) return null;
   if ("immediate_alerts_per_day" in limits) return whole(limits.immediate_alerts_per_day, 0) ?? 0;
   return limits.immediate_alerts === true ? globalCap : 0;
 }
@@ -94,7 +101,9 @@ export function planLimits(value: unknown, globalCap = 10): PlanLimitsConfig {
       modelLessSearch: limits.model_less_search === true,
       sellerFilter: limits.seller_filter === true,
       dealerMargin: limits.dealer_margin === true,
-      // Absent keeps the plan's default (the free plan's 3); present and not a count = no cap.
+      totalCost: limits.total_cost === true,
+      contactEmail: limits.contact_email === true,
+      // Absent keeps the plan's default (no cap); present and not a count = no cap.
       maxLocations: "max_locations" in limits ? whole(limits.max_locations, 1) : DEFAULT_PLAN_LIMITS[tier].maxLocations,
     };
   }
@@ -123,21 +132,25 @@ export function resultsText(caps: PlanCaps, stockMax: number | null = null, noti
   }
   return caps.maxVisibleResults == null ? "Todos los resultados disponibles" : `Hasta ${caps.maxVisibleResults} resultados`;
 }
-/** "Particular incluye hasta 10 avisos inmediatos … y Pro, hasta 50 …; …" */
+/** Both paid plans without a daily cap of immediate alerts (Juan, 30/12/2026: «no tienen que tener tope ninguno»). */
+export function paidAlertsUncapped(limits: PlanLimitsConfig): boolean {
+  return limits.pass.immediateAlertsPerDay == null && limits.pro.immediateAlertsPerDay == null;
+}
+/** «Particular y Pro incluyen avisos inmediatos de nuevas coincidencias, sin tope por día.»; with a cap in some plan, each one's. */
 export function alertCapsText(limits: PlanLimitsConfig): string {
   const pass = limits.pass.immediateAlertsPerDay, pro = limits.pro.immediateAlertsPerDay;
+  if (paidAlertsUncapped(limits)) return "Particular y Pro incluyen avisos inmediatos de nuevas coincidencias, sin tope por día.";
+  const first = pass == null ? "avisos inmediatos de nuevas coincidencias sin tope por día" : `hasta ${counted(pass, "aviso inmediato", "avisos inmediatos")} de nuevas coincidencias por día`;
   const threshold = limits.pro.thresholdAlerts ? ", o sin tope para las oportunidades que elegís" : "";
-  return `Particular incluye hasta ${counted(pass, "aviso inmediato", "avisos inmediatos")} de nuevas coincidencias por día y Pro, hasta ${pro}${threshold}; los que pasan el tope van al resumen.`;
+  return `Particular incluye ${first} y Pro, ${pro == null ? "sin tope" : `hasta ${pro}${threshold}`}; los que pasan el tope van al resumen.`;
 }
-/** Pro: the daily cap still applies; only what reaches a search's threshold goes out past it. */
+/**
+ * Pro's opportunity threshold (3.2). Without a daily cap it only chooses what is
+ * alerted at once; with one, what reaches the threshold also goes out past it.
+ */
 export function thresholdFeature(caps: PlanCaps): string {
+  if (caps.immediateAlertsPerDay == null) return "Avisos inmediatos sin tope; si querés, solo desde el descuento que elijas";
   return `Hasta ${counted(caps.immediateAlertsPerDay, "aviso inmediato", "avisos inmediatos")} por día, sin tope para las oportunidades que superan tu umbral`;
-}
-export const MODEL_LESS_FEATURE = "Búsqueda por carrocería, sin modelo";
-/** A paid plan's card lines: what plan_limits says it includes (Pro: the threshold). */
-export function planFeatures(caps: PlanCaps): string[] {
-  return [searchesText(caps), resultsText(caps), caps.thresholdAlerts ? thresholdFeature(caps) : alertsText(caps),
-    ...(caps.modelLessSearch ? [MODEL_LESS_FEATURE] : []), "Historial y favoritos"];
 }
 /**
  * "Con Particular y Pro también podés buscar por carrocería…", from the plans
@@ -155,6 +168,7 @@ export function proSummary(caps: PlanCaps): string {
 }
 export function alertsText(caps: PlanCaps): string {
   const n = caps.immediateAlertsPerDay;
+  if (n == null) return "Avisos inmediatos sin tope y resumen diario";
   return n > 0 ? `Hasta ${counted(n, "aviso inmediato", "avisos inmediatos")} por día y resumen diario` : "Resumen diario de coincidencias";
 }
 export const PRO_BENEFITS = ["Avisos cuando detectamos coincidencias", "Comparación de precios publicados",
@@ -194,7 +208,7 @@ export type PlanLimits = {
   /** Prueba gratis: stock admitted, and the reserve's cap on it (null with app_config.trial_reserve off). */
   free_backfill_used?: number; free_backfill_max?: number | null;
   limits: {
-    max_profiles?: number; max_visible_results?: number; max_total_results?: number; immediate_alerts_per_day?: number; immediate_alerts?: boolean;
+    max_profiles?: number; max_visible_results?: number; max_total_results?: number; immediate_alerts_per_day?: number | null; immediate_alerts?: boolean;
     threshold_alerts?: boolean; model_less_search?: boolean; max_locations?: number;
     seller_filter?: boolean; contact_email?: boolean;
     dealer_margin?: boolean; min_threshold_usd?: number;
@@ -260,7 +274,7 @@ export type BannerReason = "activity" | "plan_limit" | "results";
 /** The plans banner. No fixed limits: `maxResults` is what the account's plan shows. */
 export function bannerCopy(reason: BannerReason, maxResults: number | null = null): { title: string; body: string } {
   if (reason === "activity") {
-    return { title: "Seguí buscando con Ese Auto", body: "Particular y Pro suman búsquedas activas y más avisos inmediatos por día." };
+    return { title: "Seguí buscando con Ese Auto", body: "Particular y Pro suman búsquedas activas y más avisos inmediatos." };
   }
   if (reason === "plan_limit") {
     return { title: "Elegí capacidad para tus búsquedas", body: "Llegaste al máximo de búsquedas activas de tu plan. Particular y Pro permiten seguir más modelos a la vez." };
@@ -270,13 +284,13 @@ export function bannerCopy(reason: BannerReason, maxResults: number | null = nul
     body: `${maxResults != null ? `Tu plan muestra hasta ${maxResults} publicaciones por búsqueda.` : "Tu plan muestra parte de los resultados."} Particular y Pro muestran todos los resultados disponibles.`,
   };
 }
-/** Daily immediate alerts of the account's plan; null while the pilot doesn't enforce limits. */
-export function accountAlertCap(access: PlanLimits | null, limits: PlanLimitsConfig): number | null {
-  return access?.enforced ? limits[access.plan].immediateAlertsPerDay : null;
+/** Daily immediate alerts of the account's plan; null = no cap; undefined while the pilot doesn't enforce limits. */
+export function accountAlertCap(access: PlanLimits | null, limits: PlanLimitsConfig): number | null | undefined {
+  return access?.enforced ? limits[access.plan].immediateAlertsPerDay : undefined;
 }
 /** Whether the account gets immediate alerts at all (false: digest only, with enforced limits). */
 export function includesImmediateAlerts(access: PlanLimits | null): boolean {
-  return !access?.enforced || alertCap(access.limits, 1) > 0;
+  return !access?.enforced || alertCap(access.limits, 1) !== 0;
 }
 /**
  * How many more searches the account can activate: null without enforced
@@ -288,8 +302,9 @@ export function searchCapacity(access: PlanLimits | null): number | null {
 }
 /**
  * How many places one search may look in (its own plus the ones it adds):
- * null without enforced limits or a cap (Particular and Pro). The web checks
- * it on save; the free plan's is app_config.plan_limits.free.max_locations.
+ * null without enforced limits or a cap. No plan has one since 30/12/2026
+ * (Juan: «las zonas tienen que estar en TODOS los planes»); the web still
+ * checks app_config.plan_limits.<plan>.max_locations on save, if one is set.
  */
 export function locationCap(access: PlanLimits | null): number | null {
   if (!access?.enforced) return null;
@@ -300,7 +315,7 @@ export function locationCap(access: PlanLimits | null): number | null {
     : plan && plan in DEFAULT_PLAN_LIMITS ? DEFAULT_PLAN_LIMITS[plan].maxLocations : null;
   return typeof cap === "number" && cap >= 1 ? cap : null;
 }
-/** "Con la prueba gratis podés buscar en hasta 3 zonas…", null when there is no cap. */
+/** "Tu plan permite buscar en hasta tres zonas por búsqueda.", null when there is no cap. */
 export function locationCapText(cap: number | null): string | null {
   return cap == null ? null : `Tu plan permite buscar en hasta ${inWords(cap)} ${cap === 1 ? "zona" : "zonas"} por búsqueda.`;
 }

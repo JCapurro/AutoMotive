@@ -26,6 +26,7 @@ select lives_ok($$select public.create_dealer('Pctx B', 'Quilmes', -34.72, -58.2
 select lives_ok($$select public.dealer_upsert_item(null, '{"make": "Pgctx", "model": "Uno", "year": 2017, "mileage_km": 20000,
                                                          "price": 9000, "currency": "USD"}')$$, 'B: its own car');
 reset role;
+update public.dealers set approved_at = now() where name = 'Pctx A';   -- the market needs the plan (20270218120000)
 select set_config('pc.full', (select id::text from public.dealer_stock_items where model = 'Uno' and mileage_km = 100000), true);
 select set_config('pc.bare', (select id::text from public.dealer_stock_items where model = 'Uno' and mileage_km is null), true);
 select set_config('pc.none', (select id::text from public.dealer_stock_items where model = 'Nadie'), true);
@@ -89,6 +90,10 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d7000000-0000-0000-0000-000000000001", "role": "authenticated"}';
 select throws_ok($$select * from public.dealer_price_context()$$, 'P0001', 'not_member', 'someone without a dealer: not_member');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d7000000-0000-0000-0000-00000000000b", "role": "authenticated"}';
+select throws_ok($$select * from public.dealer_price_context()$$, 'P0001', 'not_approved', 'an agency without its plan active: not_approved');
 reset role;
 select is(has_function_privilege('anon', 'public.dealer_price_context()', 'execute'), false, 'not for anon');
 

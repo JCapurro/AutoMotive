@@ -50,7 +50,9 @@ def line(kind: str, p: Mapping[str, Any]) -> str | None:
     if kind == "slow":
         days = p.get("days")
         if isinstance(p.get("model_days"), int):
-            return f"Tu {car} lleva {days} días en stock. El modelo se vende en unos {p['model_days']}."
+            # How long its listings stay published: one that ended isn't always a sold car.
+            return (f"Tu {car} lleva {days} días en stock. Los avisos del modelo duran unos "
+                    f"{p['model_days']} días publicados.")
         return f"Tu {car} lleva {days} días en stock."
     if kind == "new_demand":
         n = p.get("searches")

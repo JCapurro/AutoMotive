@@ -165,7 +165,7 @@ def test_summary_email():
         "• Apareció uno como tu Toyota Corolla 2019 9 % más barato a 12 km: USD 18.200, en Mercado Libre.",
         "• Bajó el mercado del Toyota Corolla 2019: la mediana pasó de USD 20.000 a USD 17.800 (11 %).",
         "• Entraron 3 búsquedas nuevas que aceptan tu VW Amarok 2018 en tu zona.",
-        "• Tu Ford Focus 2017 lleva 70 días en stock. El modelo se vende en unos 41.",
+        "• Tu Ford Focus 2017 lleva 70 días en stock. Los avisos del modelo duran unos 41 días publicados.",
     ]
     assert "https://eseauto.test/agencia/stock" in m.text and "https://eseauto.test/agencia/datos" in m.text
     assert "no valuaciones" in m.text

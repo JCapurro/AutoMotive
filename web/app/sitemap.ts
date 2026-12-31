@@ -7,6 +7,7 @@ import { MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { modelFinderOn } from "@/lib/model-finder-server";
 import { PRICE_CHECK_PATH } from "@/lib/price-check";
 import { priceLookupOn } from "@/lib/price-lookup-server";
+import { SELLER_PRICE_PATH } from "@/lib/seller-price";
 
 // PAR-04: the published guides change without a deploy (revalidatePath on publishing).
 export const revalidate = 3600;
@@ -33,10 +34,13 @@ async function modelFinderEntry(): Promise<MetadataRoute.Sitemap> {
   }
 }
 
-/** «¿Está bien de precio?» (/precio), only while it is on. */
+/** «¿Está bien de precio?» (/precio) and «¿A cuánto publico mi auto?», only while they are on. */
 async function priceLookupEntry(): Promise<MetadataRoute.Sitemap> {
   try {
-    return (await priceLookupOn()) ? [{ url: `${siteUrl}${PRICE_CHECK_PATH}`, changeFrequency: "monthly", priority: 0.7 }] : [];
+    return (await priceLookupOn()) ? [
+      { url: `${siteUrl}${PRICE_CHECK_PATH}`, changeFrequency: "monthly", priority: 0.7 },
+      { url: `${siteUrl}${SELLER_PRICE_PATH}`, changeFrequency: "monthly", priority: 0.7 },
+    ] : [];
   } catch {
     return [];
   }

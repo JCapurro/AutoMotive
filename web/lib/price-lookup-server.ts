@@ -53,6 +53,19 @@ export async function logLookupCar(car: {
   await logLookupEvent("price_lookup_car", car);
 }
 
+/** The catalog's spelling of a make and model typed in any case; else as typed. */
+export async function canonicalCar(make: string, model: string): Promise<{ make: string; model: string }> {
+  const like = (s: string) => s.replace(/[\\%_]/g, "\\$&");
+  const { data } = await createAdminClient()
+    .from("vehicle_catalog")
+    .select("make, model")
+    .is("trim", null)
+    .ilike("make", like(make))
+    .ilike("model", like(model))
+    .limit(1);
+  return data?.[0] ?? { make, model };
+}
+
 /** The listing of a pasted link in the base, of an enabled source. */
 export async function findListing(link: Extract<PastedLink, { kind: "mercadolibre" | "source" }>): Promise<number | null> {
   const tries = link.kind === "mercadolibre"

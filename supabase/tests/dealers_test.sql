@@ -748,6 +748,9 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "d1000000-0000-0000-0000-00000000000b", "role": "authenticated"}';
 select is((select demand from public.dealer_stock_insights() where model = 'Demand'), '{"approved": false}'::jsonb,
           'an unapproved dealer sees no demand');
+select is((select array[market, model_days_to_sell] from public.dealer_stock_insights() where model = 'Demand'),
+          array[jsonb_build_object('approved', false, 'blue', 1600), '{"approved": false}'::jsonb],
+          '... nor the market (20270218120000): only the blue rate, for its own margin');
 reset role;
 
 set local role authenticated;
@@ -828,9 +831,16 @@ reset role;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d1000000-0000-0000-0000-00000000000b", "role": "authenticated"}';
+select throws_ok($$select * from public.dealer_market_listings(current_setting('dt.item_mref')::bigint)$$, 'P0001', 'not_approved',
+                 '... an agency without its plan active: not_approved (20270218120000)');
+reset role;
+update public.dealers set approved_at = now() where id = current_setting('dt.dealer_b')::bigint;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d1000000-0000-0000-0000-00000000000b", "role": "authenticated"}';
 select throws_ok($$select * from public.dealer_market_listings(current_setting('dt.item_mref')::bigint)$$, 'P0001', 'not_found',
                  '... another dealer''s item: not_found');
 reset role;
+update public.dealers set approved_at = null where id = current_setting('dt.dealer_b')::bigint;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d1000000-0000-0000-0000-000000000001", "role": "authenticated"}';

@@ -25,6 +25,7 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
   const { itemId: raw } = await params;
   if (!/^\d+$/.test(raw)) notFound();
   const itemId = Number(raw);
+  if (!dealer.approved) return <NeedsPlan />;
   const supabase = await createClient();
   const [insights, contexts, { data, error }, { data: sources }] = await Promise.all([
     stockInsights(),
@@ -85,6 +86,22 @@ export default async function ItemMarketPage({ params }: PageProps<"/agencia/sto
           priceShown: insight.currency === "ARS" && insight.price_usd ? `${money(insight.price, "ARS")} ≈ ${money(insight.price_usd, "USD")}` : money(insight.price, insight.currency),
         }}
       />
+    </div>
+  );
+}
+
+/** The market of my cars is part of the agencies' plan: dealer_market_listings() refuses it without one (not_approved). */
+function NeedsPlan() {
+  return (
+    <div className="space-y-5">
+      <Link href="/agencia/stock" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+        <ArrowLeft className="size-4" aria-hidden /> Tu stock
+      </Link>
+      <h1 className="type-heading text-[1.9rem] leading-tight">El mercado de tu auto</h1>
+      <p role="status" data-testid="market-needs-plan" className="rounded-lg bg-muted p-4 text-[15px]">
+        Vas a ver los avisos contra los que se compara con el plan Pro activo.{" "}
+        <Link href="/planes#plan-agencias" className="font-semibold underline underline-offset-2">Ver el plan Pro</Link>
+      </p>
     </div>
   );
 }

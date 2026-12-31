@@ -14,12 +14,12 @@ import {
   itemSending,
   margin,
   marketBasisText,
+  marketBlue,
   parseDemand,
-  parseMarket,
-  parseModelDays,
   PRICE_CHECK_TEXT,
   priceCheck,
   priceVsMarketText,
+  rowMarket,
   SUGGESTED_PRICE_NOTE,
   suggestedPrice,
 } from "@/lib/dealer-insights";
@@ -52,16 +52,17 @@ export default async function ItemPage({ params }: PageProps<"/agencia/stock/[it
     ? await supabase.from("listings").select("title, make, model, year, url, sources(name)").eq("id", item.duplicate_listing_id).maybeSingle().then(({ data }) => data)
     : null;
 
-  const market = parseMarket(insight?.market);
+  // Against the market only with the plan active (rowMarket): without it, neither the numbers nor the reads behind them.
+  const { approved, market, modelDays } = insight ? rowMarket(insight) : { approved: dealer.approved, market: null, modelDays: null };
   const onSale = item.status === "available" || item.status === "reserved";
-  const [why, condition] = insight && onSale
+  const [why, condition] = insight && onSale && approved
     ? await Promise.all([priceContexts().then((c) => whyOf(insight, c)), marketCondition(itemId, insight.price_usd)])
     : [null, null];
   const demand = parseDemand(insight?.demand);
   const check = priceCheck(market);
   const suggested = item.status === "sold" || item.status === "archived" ? null
-    : suggestedPrice(market, parseModelDays(insight?.model_days_to_sell), item.currency);
-  const own = margin(item.price, item.currency, priv?.purchase_price ?? null, priv?.purchase_currency ?? null, market?.blue);
+    : suggestedPrice(market, modelDays, item.currency);
+  const own = margin(item.price, item.currency, priv?.purchase_price ?? null, priv?.purchase_currency ?? null, marketBlue(insight?.market));
   // No insight row for an archived car: its stock status, not «Lo estamos cargando».
   const sending = itemSending({ status: item.status, sync_state: item.sync_state, hidden_reason: insight ? insight.hidden_reason : undefined }, dealerProgram.manualConfirmDays);
   const name = vehicle({ make: insight?.make ?? item.make, model: insight?.model ?? item.model, trim: insight?.trim ?? item.trim, year: insight?.year ?? item.year });
@@ -96,10 +97,16 @@ export default async function ItemPage({ params }: PageProps<"/agencia/stock/[it
 
       <section className="space-y-3">
         <h2 className="type-heading text-[21px] leading-tight">Precio contra el mercado</h2>
-        <p className="text-[15px]" data-testid="item-market">
-          {priceVsMarketText(market)}
-          {check ? <b className="ml-2 font-semibold text-warn">{PRICE_CHECK_TEXT}</b> : null}
-        </p>
+        {approved ? (
+          <p className="text-[15px]" data-testid="item-market">
+            {priceVsMarketText(market)}
+            {check ? <b className="ml-2 font-semibold text-warn">{PRICE_CHECK_TEXT}</b> : null}
+          </p>
+        ) : (
+          <p className="text-[15px] text-muted-foreground" data-testid="item-market">
+            El precio contra el mercado se ve con el plan Pro activo. <Link href="/planes#plan-agencias" className="font-semibold underline underline-offset-2">Ver el plan Pro</Link>
+          </p>
+        )}
         {market && market.n > 0 ? (
           <dl className="grid max-w-xl grid-cols-2 gap-x-6 border-t sm:grid-cols-4">
             <Fact label="Comparables">{number(market.n)}</Fact>
@@ -108,14 +115,16 @@ export default async function ItemPage({ params }: PageProps<"/agencia/stock/[it
             <Fact label="25 % piden más de">{money(market.p75, "USD")}</Fact>
           </dl>
         ) : null}
-        <p className="text-sm text-muted-foreground">
-          {insight?.price_usd ? `Tu precio: ${money(insight.price_usd, "USD")}. ` : ""}
-          {marketBasisText(market) ?? "Mismo modelo, año ±1."} Vistos en los últimos 30 días, todas las fuentes; pesos al blue{market?.blue ? ` (${money(market.blue, "ARS")})` : ""}.
-        </p>
+        {approved ? (
+          <p className="text-sm text-muted-foreground">
+            {insight?.price_usd ? `Tu precio: ${money(insight.price_usd, "USD")}. ` : ""}
+            {marketBasisText(market) ?? "Mismo modelo, año ±1."} Vistos en los últimos 30 días, todas las fuentes; pesos al blue{market?.blue ? ` (${money(market.blue, "ARS")})` : ""}.
+          </p>
+        ) : null}
         {market && market.n > 0 ? (
           <p><Link href={`/agencia/stock/${itemId}/mercado`} className="text-sm font-semibold underline underline-offset-2">Ver el mercado: los {number(market.n)} avisos contra los que se compara</Link></p>
         ) : null}
-        <p className="text-sm text-muted-foreground">{daysInStockText(insight?.days_in_stock ?? null, parseModelDays(insight?.model_days_to_sell))}</p>
+        <p className="text-sm text-muted-foreground">{daysInStockText(insight?.days_in_stock ?? null, modelDays)}</p>
       </section>
 
       <PriceWhyBlock why={why} />

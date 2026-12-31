@@ -1,5 +1,5 @@
 -- PAR-01: app_config.cost_estimator and plan_limits.{pass,free}.total_cost
--- (migration 20261127120000_par01_cost_estimator). The re-run below repeats
+-- (migration 20261127120000_par01_cost_estimator; Pro's is 20270216120000's). The re-run below repeats
 -- the migration's statements to check they are idempotent.
 begin;
 select no_plan();
@@ -45,12 +45,12 @@ select is((select value #> '{pass,total_cost}' from public.app_config where key 
           'plan_limits: Particular has the total cost');
 select is((select value #> '{free,total_cost}' from public.app_config where key = 'plan_limits'), 'true'::jsonb,
           '... and the free plan, during the pilot');
-select is((select value #> '{pro,total_cost}' from public.app_config where key = 'plan_limits'), null,
-          '... not Pro (PRO-02 shows its transfer costs)');
+select is((select value #> '{pro,total_cost}' from public.app_config where key = 'plan_limits'), 'true'::jsonb,
+          '... and Pro (20270216120000)');
 select is((select value #- '{pass,total_cost}' #- '{free,total_cost}' from public.app_config where key = 'plan_limits')
             ->'pass'->'max_profiles', '3'::jsonb, 'the rest of plan_limits is untouched');
 
--- plan_feature: pass and free yes, Pro no, an admin always.
+-- plan_feature: the three plans, an admin always.
 insert into auth.users (instance_id, id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-000000000000', 'c0100000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'free@par01.test', now(), now()),
   ('00000000-0000-0000-0000-000000000000', 'c0100000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'pass@par01.test', now(), now()),
@@ -64,12 +64,11 @@ update public.profiles p set plan = v.plan::public.user_plan, plan_expires_at = 
     ('c0100000-0000-0000-0000-000000000004'::uuid, 'pro',  null, 'admin')
   ) as v (id, plan, expires, role)
  where p.id = v.id;
--- The admin row is a Pro row without the key: the admin gets it anyway.
 select is(array[public.plan_feature('c0100000-0000-0000-0000-000000000001', 'total_cost'),
                 public.plan_feature('c0100000-0000-0000-0000-000000000002', 'total_cost'),
                 public.plan_feature('c0100000-0000-0000-0000-000000000003', 'total_cost'),
                 public.plan_feature('c0100000-0000-0000-0000-000000000004', 'total_cost')],
-          array[true, true, false, true], 'plan_feature total_cost: free and pass yes, Pro no, admin yes');
+          array[true, true, true, true], 'plan_feature total_cost: free, pass, Pro and admin yes');
 
 -- Values edited from /admin/config survive a re-run.
 update public.app_config set value = jsonb_set(value, '{dnrpa,min_mrpa}', '40') where key = 'cost_estimator';

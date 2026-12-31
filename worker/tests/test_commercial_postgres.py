@@ -205,10 +205,14 @@ class CommercialTests(CommercialCase):
         self.assertEqual((await self.access())['state'], 'trial')
         self.assertEqual(await cap(self.user), 3)
         self.assertEqual((await notifications.profile_audiences([pid]))[pid]['frequency'], 'immediate')
+        # The paid plans have no daily cap (null): the largest integer.
         await self.pay()
-        self.assertEqual(await cap(self.user), 10)
+        self.assertEqual(await cap(self.user), 2_147_483_647)
         agency = await self.account()
         await self.pay('pro_monthly', 'tx-agency', user=agency)
+        self.assertEqual(await cap(agency), 2_147_483_647)
+        self.assertEqual((await notifications.alert_caps([agency]))[agency], 2_147_483_647)
+        await self.rows("UPDATE app_config SET value=jsonb_set(value,'{pro,immediate_alerts_per_day}','50') WHERE key='plan_limits'")
         self.assertEqual(await cap(agency), 50)
         # The open pilot keeps the global alerts_max_per_user_day.
         await self.rows("UPDATE app_config SET value=jsonb_set(value,'{enforced}','false') WHERE key='plan_limits'")

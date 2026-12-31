@@ -7,7 +7,8 @@ Needs migrations 20261228120000_dealer_program.sql and
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -23,6 +24,7 @@ pytestmark = [pytest.mark.db, requires_db]
 
 ALERTS = {**ON, "channel_enabled": False, "alerts_enabled": True, "alerts_every_hours": 24}
 NEAR = (-34.73, -58.26)
+BUENOS_AIRES = ZoneInfo("America/Argentina/Buenos_Aires")
 
 
 class Phase1Case(DealersCase):
@@ -44,7 +46,8 @@ class Phase1Case(DealersCase):
 class AlertsTests(Phase1Case):
     async def corolla(self, d: int, *, days: int = 0) -> int:
         return await self.item(d, make="Toyota", model="Corolla", trim="XEI", year=2019, mileage_km=60_000,
-                               price=21_000, currency="USD", in_stock_since=date.today() - timedelta(days=days))
+                               price=21_000, currency="USD",
+                               in_stock_since=datetime.now(BUENOS_AIRES).date() - timedelta(days=days))   # as the SQL counts them
 
     async def test_off_by_default_nothing_is_scanned(self):
         await self.program({**ALERTS, "alerts_enabled": False})

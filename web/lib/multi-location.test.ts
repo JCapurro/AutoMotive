@@ -70,7 +70,8 @@ describe("the plan's cap on places", () => {
   it("is the plan's when enforced and none otherwise", () => {
     expect(locationCap(access(3))).toBe(3);
     expect(locationCap(access())).toBeNull();
-    expect(locationCap({ enforced: true, plan: "free", limits: {} } as never)).toBe(3);
+    expect(locationCap({ enforced: true, plan: "free", limits: {} } as never)).toBeNull();
+    expect(locationCap({ enforced: true, plan: "free", limits: { max_locations: null } } as never)).toBeNull();
     expect(locationCap({ enforced: true, plan: "pass", limits: {} } as never)).toBeNull();
     expect(locationCap({ enforced: false, limits: { max_locations: 3 } } as never)).toBeNull();
     expect(locationCap(null)).toBeNull();

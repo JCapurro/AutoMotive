@@ -136,10 +136,12 @@ function wholeNumber(raw: string): number | null {
   return /^\d{1,12}$/.test(clean) ? Number(clean) : null;
 }
 
-export function parseManualCar(
-  input: Record<ManualField | "currency", string>,
-  thisYear = new Date().getFullYear(),
-): { car: ManualCar } | { field: ManualField } {
+/** The car itself, without a price: what the seller's page asks (lib/seller-price.ts). */
+export type TypedCar = Pick<ManualCar, "make" | "model" | "year" | "km">;
+export type CarField = Exclude<ManualField, "price">;
+export const CAR_FIELDS: CarField[] = ["make", "model", "year", "km"];
+
+export function parseTypedCar(input: Record<CarField, string>, thisYear = new Date().getFullYear()): { car: TypedCar } | { field: CarField } {
   const make = input.make.trim().replace(/\s+/g, " ");
   if (!make || make.length > 40) return { field: "make" };
   const model = input.model.trim().replace(/\s+/g, " ");
@@ -148,10 +150,19 @@ export function parseManualCar(
   if (year == null || year < 1950 || year > thisYear + 1) return { field: "year" };
   const km = input.km.trim() ? wholeNumber(input.km) : null;
   if (input.km.trim() && (km == null || km > 2_000_000)) return { field: "km" };
+  return { car: { make, model, year, km } };
+}
+
+export function parseManualCar(
+  input: Record<ManualField | "currency", string>,
+  thisYear = new Date().getFullYear(),
+): { car: ManualCar } | { field: ManualField } {
+  const typed = parseTypedCar(input, thisYear);
+  if ("field" in typed) return typed;
   const currency = input.currency === "ARS" ? "ARS" : "USD";
   const price = wholeNumber(input.price);
   if (price == null || price < (currency === "USD" ? 500 : 500_000)) return { field: "price" };
-  return { car: { make, model, year, km, price, currency } };
+  return { car: { ...typed.car, price, currency } };
 }
 
 /** Why a link got no page. */

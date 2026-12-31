@@ -2,6 +2,7 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
+import { HomePrices } from "@/components/home-prices";
 import { LandingAlert } from "@/components/landing-alert";
 import { LandingFeedList } from "@/components/landing-feed";
 import { LandingSearch } from "@/components/landing-search";
@@ -10,6 +11,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { activeSourceNames } from "@/lib/active-sources";
+import { listingsLastDay } from "@/lib/home-coverage";
 import { sourcesCopy } from "@/lib/home-sources";
 import { MODEL_FINDER_COPY, MODEL_FINDER_PATH } from "@/lib/model-finder";
 import { currentUser } from "@/lib/auth";
@@ -19,6 +21,7 @@ import { siteUrl } from "@/lib/env";
 import { jsonLdScript } from "@/lib/guides";
 import { landingFeed } from "@/lib/landing-feed";
 import { type FeedAlert, HERO_COOKIE, heroBucket, heroModels, heroVariant } from "@/lib/landing-hero";
+import { priceLookupOn } from "@/lib/price-lookup-server";
 import { homeFaq, homeJsonLd } from "@/lib/site-jsonld";
 
 // §50: hero, an example of what we flag, how it works (with a real alert) and
@@ -84,7 +87,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
   // Counted only while the test runs, and only visitors who were given a bucket.
   const counted = cfg.landingHero?.enabled && !user && heroBucket(bucket) !== null ? variant : undefined;
   // Both heroes show a real alert in «Cómo funciona»; only b lists the rows.
-  const [feed, sourceNames] = await Promise.all([landingFeed(), activeSourceNames()]);
+  const [feed, sourceNames, lastDay, priceTools] = await Promise.all([landingFeed(), activeSourceNames(), listingsLastDay(), priceLookupOn()]);
   const sources = sourcesCopy(sourceNames);
   const faq = homeFaq(sourceNames);
   const number = new Intl.NumberFormat("es-AR");
@@ -170,6 +173,12 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             <Button asChild className="mt-8 h-11 px-4.5 text-(length:--text-ui) leading-(--text-ui--line-height)">
               <a href="#crear-busqueda">Crear mi búsqueda</a>
             </Button>
+          </div>
+        </section>
+
+        <section data-testid="home-prices" className="border-t py-16">
+          <div className={WRAP}>
+            <HomePrices lastDay={lastDay} sites={sourceNames?.length ?? 0} tools={priceTools} />
           </div>
         </section>
 

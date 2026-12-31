@@ -48,13 +48,17 @@ describe("«Guías» in the public header and footer", () => {
     expect(guides).not.toContain('href="/precio"');
   });
 
-  it("links to /precio only while price_lookup is on", async () => {
+  it("links to /precio and the seller's page only while price_lookup is on", async () => {
     vi.mocked(priceLookupOn).mockResolvedValueOnce(true);
-    const html = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "precio" }));
-    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/precio">¿Está bien de precio\?<\/a>/);
+    const html = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "vender" }));
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>Herramientas/);
+    expect(html).toMatch(/<a[^>]*href="\/precio"[^>]*>.*¿Está bien de precio\?/);
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/a-cuanto-publico-mi-auto"|<a[^>]*href="\/a-cuanto-publico-mi-auto"[^>]*aria-current="page"/);
+    const off = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "home" }));
+    expect(off).not.toContain("/a-cuanto-publico-mi-auto");
   });
 
-  it("with both tools on they go under «Herramientas», each link in the page's HTML", async () => {
+  it("with every tool on they go under «Herramientas», each link in the page's HTML", async () => {
     vi.mocked(priceLookupOn).mockResolvedValueOnce(true);
     vi.mocked(modelFinderOn).mockResolvedValueOnce(true);
     const html = await renderStatic(createElement(SiteHeader, { signedIn: false, page: "elegir" }));

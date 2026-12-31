@@ -10,7 +10,7 @@ import { addItemPhotos, confirmStock, setItemStatus } from "@/app/agencia/action
 import { BUCKET, shrink } from "@/components/agencia/photo-uploader";
 import { askSaleSource } from "@/components/agencia/sale-question";
 import { Button } from "@/components/ui/button";
-import { type StockFacts, SUGGESTED_PRICE_NOTE } from "@/lib/dealer-insights";
+import { NEEDS_PLAN_TEXT, type StockFacts, SUGGESTED_PRICE_NOTE } from "@/lib/dealer-insights";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +61,7 @@ const TONE: Record<StockFacts["tone"], string> = {
 const GROUPS = [
   { id: "check", title: "Revisá el precio", hint: "Lejos del mercado: puede ser un error de carga o una oportunidad de ajustar." },
   { id: "wanted", title: "Los están buscando", hint: "Hay gente en tu zona con una búsqueda que los acepta." },
-  { id: "slow", title: "Tardan más que su modelo", hint: "Llevan en stock bastante más de lo que suele tardar ese modelo en venderse." },
+  { id: "slow", title: "Tardan más que su modelo", hint: "Llevan en stock bastante más de lo que suelen durar publicados los avisos de ese modelo." },
   { id: "rest", title: "El resto", hint: "" },
 ] as const;
 
@@ -175,13 +175,13 @@ function StatusButtons({ row, pending, onChange }: { row: StockRow; pending: boo
   );
 }
 
-/** «27 días» and, under it, «Lo habitual: 25 días» (what the model usually takes to sell): in words, never a bare ratio. */
+/** «27 días» and, under it, «Avisos del modelo: 25 días» (how long its listings usually stay published): in words, never a bare ratio. */
 function DaysCell({ f }: { f: StockFacts }) {
   if (f.daysInStock == null) return <span className="text-muted-foreground">Sin fecha</span>;
   return (
     <>
       <p className={cn("font-semibold whitespace-nowrap", f.slow && "text-warn")}>{f.daysInStock <= 0 ? "Entró hoy" : days(f.daysInStock)}</p>
-      {f.modelDays != null ? <p className="text-xs whitespace-nowrap text-muted-foreground">Lo habitual: {days(f.modelDays)}</p> : null}
+      {f.modelDays != null ? <p className="text-xs whitespace-nowrap text-muted-foreground">Avisos del modelo: {days(f.modelDays)}</p> : null}
     </>
   );
 }
@@ -236,9 +236,12 @@ export function StockTable({ rows, unconfirmed, dealerId }: { rows: StockRow[]; 
 
   if (rows.length === 0) return <p className="rounded-lg bg-muted p-8 text-center text-sm text-muted-foreground">No hay autos en esta lista.</p>;
 
+  // Without the plan there is nothing to group by: one list.
+  const approved = rows[0].facts.approved;
+
   return (
     <div className="space-y-4">
-      <Summary rows={rows} />
+      {approved ? <Summary rows={rows} /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={confirmAll} disabled={pending} className="h-9" data-testid="confirm-stock">
           {busy === "all" ? "Confirmando…" : "Confirmar stock"}
@@ -255,7 +258,7 @@ export function StockTable({ rows, unconfirmed, dealerId }: { rows: StockRow[]; 
           if (!list.length) return null;
           return (
             <section key={g.id}>
-              <h2 className="type-heading text-lg">{g.title} <span className="font-normal text-muted-foreground">· {list.length}</span></h2>
+              <h2 className="type-heading text-lg">{approved ? g.title : "Tus autos"} <span className="font-normal text-muted-foreground">· {list.length}</span></h2>
               {g.hint ? <p className="text-[13px] text-muted-foreground">{g.hint}</p> : null}
               <div className="-mx-4 mt-2 overflow-x-auto px-4">
                 <table className="w-full min-w-[820px] border-t-2 border-foreground text-sm">
@@ -294,10 +297,12 @@ export function StockTable({ rows, unconfirmed, dealerId }: { rows: StockRow[]; 
                           ) : null}
                         </td>
                         <td className="px-3 py-2.5" data-testid="stock-market">
-                          <span className={cn("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[r.facts.tone])}>
-                            {r.facts.tone === "check" ? <AlertTriangle className="size-3.5" aria-hidden /> : null}
-                            {r.facts.priceLabel}
-                          </span>
+                          {r.facts.approved ? (
+                            <span className={cn("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[r.facts.tone])}>
+                              {r.facts.tone === "check" ? <AlertTriangle className="size-3.5" aria-hidden /> : null}
+                              {r.facts.priceLabel}
+                            </span>
+                          ) : <span className="text-xs whitespace-nowrap text-muted-foreground">{NEEDS_PLAN_TEXT}</span>}
                           <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">
                             {r.suggested ? <span data-testid="stock-suggested" title={SUGGESTED_PRICE_NOTE}>{r.suggested} · </span>
                               : r.facts.enough ? <>Mediana {usd(r.facts.medianUsd)} · </> : null}
@@ -319,12 +324,12 @@ export function StockTable({ rows, unconfirmed, dealerId }: { rows: StockRow[]; 
                           ) : null}
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap" data-testid="stock-demand">
-                          {r.facts.demandApproved ? (
+                          {r.facts.approved ? (
                             <>
                               <p className="font-semibold">{r.facts.demand.zone} en tu zona</p>
                               <p className="text-xs text-muted-foreground">{r.facts.demand.fits} en todo el país</p>
                             </>
-                          ) : <span className="text-xs text-muted-foreground">Con el plan Pro activo</span>}
+                          ) : <span className="text-xs text-muted-foreground">{NEEDS_PLAN_TEXT}</span>}
                         </td>
                         <td className="px-3 py-2.5"><DaysCell f={r.facts} /></td>
                         <td className="py-2.5 pl-3">

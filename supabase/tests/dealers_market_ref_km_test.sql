@@ -67,6 +67,7 @@ select lives_ok($$select public.dealer_upsert_item(null, '{"make": "Pgkm", "mode
 select lives_ok($$select public.dealer_upsert_item(null, '{"make": "Pgkm", "model": "Dos", "year": 2017,
                                                          "price": 8460, "currency": "USD"}')$$, 'and one without km');
 reset role;
+update public.dealers set approved_at = now() where name = 'Mkm A';   -- the market needs the plan (20270218120000)
 select set_config('mk.base', (select id::text from public.dealer_stock_items where model = 'Dos' and "trim" = 'Base'), true);
 select set_config('mk.full', (select id::text from public.dealer_stock_items where model = 'Dos' and "trim" = 'Full'), true);
 select set_config('mk.bare', (select id::text from public.dealer_stock_items where model = 'Dos' and mileage_km is null), true);
