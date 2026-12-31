@@ -30,7 +30,7 @@ export default async function StockPage({ searchParams }: PageProps<"/agencia/st
   const supabase = await createClient();
   const [insights, contexts, { dealerProgram }, { data: photoRows }, { data: costRows }] = await Promise.all([
     stockInsights(),
-    priceContexts(),
+    dealer.approved ? priceContexts() : new Map(),
     webConfig(),
     // The cover: the car's own photos, or its portal listing's for a synced one.
     supabase.from("dealer_stock_items").select("id, images, listings!dealer_stock_items_listing_id_fkey(images)").eq("dealer_id", dealer.id),
@@ -55,8 +55,14 @@ export default async function StockPage({ searchParams }: PageProps<"/agencia/st
         <div>
           <h1 className="type-heading text-[1.9rem] leading-tight">Tu stock</h1>
           <p className="text-sm text-muted-foreground">
-            Precio contra autos del mismo modelo, año ±1 y kilómetros parecidos (y de la misma versión cuando hay suficientes), vistos en
-            los últimos 30 días en todas las fuentes. Pesos al dólar blue del día.
+            {dealer.approved ? (
+              "Precio contra autos del mismo modelo, año ±1 y kilómetros parecidos (y de la misma versión cuando hay suficientes), vistos en los últimos 30 días en todas las fuentes. Pesos al dólar blue del día."
+            ) : (
+              <>
+                Con el plan Pro activo ves cómo está cada auto contra el mercado y cuánta gente lo busca.{" "}
+                <Link href="/planes#plan-agencias" className="font-semibold underline underline-offset-2">Ver el plan Pro</Link>
+              </>
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -79,11 +85,13 @@ export default async function StockPage({ searchParams }: PageProps<"/agencia/st
           ))}
         </ul>
       </nav>
-      <MissingDataNotice
-        where="stock"
-        cars={onSale.map((r) => ({ km: r.mileage_km, trim: r.trim }))}
-        firstHref={firstIncomplete ? `/agencia/stock/${firstIncomplete.item_id}` : null}
-      />
+      {dealer.approved ? (
+        <MissingDataNotice
+          where="stock"
+          cars={onSale.map((r) => ({ km: r.mileage_km, trim: r.trim }))}
+          firstHref={firstIncomplete ? `/agencia/stock/${firstIncomplete.item_id}` : null}
+        />
+      ) : null}
       <StockTable rows={rows} unconfirmed={dealer.counts.unconfirmed} dealerId={dealer.id} />
     </div>
   );

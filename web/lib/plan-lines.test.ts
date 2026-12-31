@@ -75,7 +75,10 @@ describe("planComparison", () => {
   });
   it("has the agencies' rows only while their panel is on", () => {
     expect(row("Tu stock contra el mercado")).toBeUndefined();
-    expect(row("Tu stock contra el mercado", { enabled: true, channelEnabled: false })).toEqual({ free: true, pass: true, pro: true });
+    expect(row("Tu stock contra el mercado", { enabled: true, channelEnabled: false })).toEqual({ free: false, pass: false, pro: true });
+    // Everything for agencies is in their plan, Pro.
+    const agency = planComparison(LIMITS, { enabled: true, channelEnabled: true }).find((g) => g.title === "Si tenés agencia")!;
+    for (const r of agency.rows) expect(r.cells, r.label).toEqual({ free: false, pass: false, pro: true });
     expect(row("Tus autos les llegan a los compradores que los buscan", { enabled: true, channelEnabled: false })).toBeUndefined();
     expect(row("Tus autos les llegan a los compradores que los buscan", { enabled: true, channelEnabled: true })).toEqual({ free: false, pass: false, pro: true });
     expect(dealerLines({ enabled: false, channelEnabled: true })).toEqual([]);

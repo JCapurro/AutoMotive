@@ -5,8 +5,6 @@
  * role; every write goes through public.admin_prospect_action.
  */
 
-/** The agencies' panel: their stock spreadsheet against the market, without Pro. */
-export const AGENCY_LINK = "https://www.eseauto.com.ar/agencia";
 export const FOUNDER_LINK = "https://www.eseauto.com.ar/fundador/f2458e22c59b";
 /** Juan's guardrail: WhatsApp flags numbers that message many strangers a day. */
 export const DAILY_CAP = 30;
@@ -173,15 +171,14 @@ export const REPLIES: Reply[] = [
       "• Solo particulares: filtrás para que no te lleguen avisos de otras agencias.\n" +
       "• Mensaje listo para el vendedor, con las preguntas que conviene hacerle.\n" +
       "• Señales de riesgo: un «particular» con muchos avisos, el mismo auto en otro portal o fotos repetidas.\n\n" +
-      `Si me pasás tu stock, te mando a mano cómo está cada auto contra los parecidos de tu zona, sin costo. O lo ves vos: subís tu planilla en ${AGENCY_LINK} y te lo muestra auto por auto.`,
+      "Si me pasás tu stock, te mando a mano cómo está cada auto contra los parecidos de tu zona, sin costo.",
   },
   {
     key: "stock",
     label: "«Mandame lo del stock»",
     text: () =>
       "Dale. Pasame los autos que tenés a la venta con modelo, versión, año, km y precio publicado (una foto de la lista también me sirve).\n\n" +
-      "Te devuelvo cada auto contra los avisos parecidos de tu zona: cuántos hay, a qué precios están publicados y si apareció alguno más barato en los últimos días. Son precios publicados, no de venta.\n\n" +
-      `Si ya tenés la planilla en Excel, la podés subir vos en ${AGENCY_LINK}: es gratis mientras dure el piloto.`,
+      "Te devuelvo cada auto contra los avisos parecidos de tu zona: cuántos hay, a qué precios están publicados y si apareció alguno más barato en los últimos días. Son precios publicados, no de venta.",
   },
   {
     key: "contratar",

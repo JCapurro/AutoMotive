@@ -16,7 +16,7 @@ import { SELLER_PRICE_COPY as COPY, sellerBasis } from "@/lib/seller-price";
 
 const noop = () => () => {};
 
-/** The seller's form and what cars like theirs are published at. `agencyHref`: the stock spreadsheet's way in, while the agencies' panel is on. */
+/** The seller's form and what cars like theirs are published at. `agencyHref`: what the agencies' plan gives (/planes), while their panel is on. */
 export function SellerPrice({ makes, minN, window, agencyHref }: {
   makes: Make[]; minN: number; window: { yearTol: number; maxAgeDays: number }; agencyHref: string | null;
 }) {

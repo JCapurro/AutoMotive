@@ -80,7 +80,7 @@ export default async function DealerDataPage() {
           <VisitHoursForm initial={parseVisitHours(visiting?.visit_hours)} initialNote={visitHoursNote(visiting?.visit_hours_note)} />
         </section>
       ) : null}
-      {dealerProgram.alertsEnabled ? (
+      {dealerProgram.alertsEnabled && dealer.approved ? (
         <section className="space-y-3" id="avisos">
           <h2 className="type-heading text-[21px] leading-tight">Avisos de tu stock</h2>
           <DealerAlertsToggle initial={prefs?.alerts_email ?? true} every={dealerProgram.alertsEveryHours} />

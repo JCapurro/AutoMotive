@@ -47,7 +47,7 @@ export default async function SellerPricePage() {
             makes={catalog.map((m) => ({ make: m.make, models: m.models.map((x) => x.model) }))}
             minN={cfg.minComparables}
             window={cfg.comparables}
-            agencyHref={cfg.dealerProgram.enabled ? "/agencia" : null}
+            agencyHref={cfg.dealerProgram.enabled ? "/planes#plan-agencias" : null}
           />
           <p className="text-sm text-muted-foreground">
             {PRICE_CHECK_COPY.method}{" "}

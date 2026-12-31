@@ -39,6 +39,7 @@ select lives_ok($$select public.dealer_upsert_item(null, '{"make": "Pgsm", "mode
 select lives_ok($$select public.dealer_upsert_item(null, '{"make": "Pgsm", "model": "Ruta", "year": 2017, "mileage_km": 100000, "price": 10400, "currency": "USD"}')$$,
                 'and one whose reference (similar km) is smaller than its model');
 reset role;
+update public.dealers set approved_at = now() where name = 'Msm A';   -- the market needs the plan (20270218120000)
 select set_config('ms.km', (select id::text from public.dealer_stock_items where model = 'Ruta'), true);
 select set_config('ms.many', (select id::text from public.dealer_stock_items where model = 'Mucho'), true);
 select set_config('ms.few', (select id::text from public.dealer_stock_items where model = 'Poco'), true);
@@ -70,7 +71,7 @@ select is((select array[min(market_n), min(ref_n), count(*) filter (where model_
              from public.dealer_market_listings(current_setting('ms.km')::bigint)),
           array[800, 20, 500, 20, 20], 'a reference of 20 in a model of 800: 500 of the model, all 20 of the reference');
 select is((select array_agg(listing_id order by listing_id) from public.dealer_market_listings(current_setting('ms.km')::bigint) where ref_sample),
-          (select array_agg(9920000 + g order by g) from generate_series(40, 800, 40) g),
+          (select array_agg((9920000 + g)::bigint order by g) from generate_series(40, 800, 40) g),
           '... the 20 near 100.000 km, every one');
 select ok((select count(*) between 500 and 520 from public.dealer_market_listings(current_setting('ms.km')::bigint)),
           '... the rows are the two samples together');

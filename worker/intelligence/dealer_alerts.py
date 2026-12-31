@@ -16,8 +16,8 @@ the alerts to queue and the new reference. Four kinds, each told once:
                  days when we don't know the model. Once per car.
 * new_demand     the searches that accept the car in the dealer's zone grew by
                  at least demand_min_count people since the high-water mark
-                 (privacy, C2: never fewer than 3 people; only an approved
-                 dealer gets demand at all, the SQL leaves it null otherwise).
+                 (privacy, C2: never fewer than 3 people; the scan has
+                 no rows for an agency without its plan active).
                  The mark moves only when we tell, so searches that come and
                  go never repeat the alert.
 

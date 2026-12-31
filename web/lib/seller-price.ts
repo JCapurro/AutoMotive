@@ -58,7 +58,7 @@ export const SELLER_PRICE_COPY = {
   spread: "Los precios publicados de ese auto son demasiado distintos entre sí para darte una referencia.",
   nextTitle: "¿Después buscás otro?",
   nextText: "Decinos cuál y te avisamos por mail cuando aparezca.",
-  agency: "¿Tenés agencia? Subí tu planilla y mirá todo tu stock contra el mercado",
+  agency: "¿Tenés agencia? Con el plan Pro mirás todo tu stock contra el mercado",
   toBuyer: "¿Estás por comprar uno? Mirá si está bien de precio",
   toSeller: "¿Vendés el tuyo? Mirá a cuánto publicarlo",
 } as const;

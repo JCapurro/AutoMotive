@@ -33,7 +33,7 @@ const CATALOG_ISSUES = new Set(["no_make", "no_model", "not_in_catalog"]);
  * A CSV/XLSX goes through the same reader, as text (requestSheetRead); if the
  * reader can't take it, it is read by columns as before and the page says so.
  */
-export function SheetImport({ catalog, photo = false }: { catalog: Catalog; photo?: boolean }) {
+export function SheetImport({ catalog, photo = false, approved }: { catalog: Catalog; photo?: boolean; approved: boolean }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState<number | null>(null);
@@ -223,7 +223,7 @@ export function SheetImport({ catalog, photo = false }: { catalog: Catalog; phot
         ) : null}
       </div>
 
-      {loaded !== null ? <p role="status" className="rounded-lg bg-muted p-4 text-[15px] font-semibold">Listo: cargamos {loaded} {loaded === 1 ? "auto" : "autos"}. En unos minutos aparecen con sus precios contra el mercado.</p> : null}
+      {loaded !== null ? <p role="status" className="rounded-lg bg-muted p-4 text-[15px] font-semibold">Listo: cargamos {loaded} {loaded === 1 ? "auto" : "autos"}. {approved ? "En unos minutos aparecen con sus precios contra el mercado." : "Ya están en tu stock. Cómo están contra el mercado lo ves con el plan Pro activo."}</p> : null}
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {pending && !preview ? <p className="text-sm text-muted-foreground">Leyendo la planilla…</p> : null}
       {reading ? <p role="status" className="text-sm text-muted-foreground">Leyendo e interpretando tu lista… puede tardar un minuto.</p> : null}

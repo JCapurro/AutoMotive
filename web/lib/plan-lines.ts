@@ -159,7 +159,7 @@ export function planComparison(limits: PlanLimitsConfig, program?: Pick<DealerPr
     ...(program?.enabled ? [{
       title: "Si tenés agencia",
       rows: [
-        { label: "Tu stock contra el mercado", hint: "Lo cargás con tu planilla o a mano.", cells: all },
+        { label: "Tu stock contra el mercado", hint: "Lo cargás con tu planilla o a mano.", cells: onlyPro },
         { label: "Cuánta gente busca cada auto tuyo", cells: onlyPro },
         { label: "Qué comprar según lo que buscan en tu zona", cells: onlyPro },
         ...(program.channelEnabled ? [{ label: "Tus autos les llegan a los compradores que los buscan", cells: onlyPro }] : []),

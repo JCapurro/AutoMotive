@@ -633,8 +633,8 @@ class TotalCostTests(NotificationsCase):
         self.assertIs(a["total_cost"], True)
         self.assertEqual((a["origin_lat"], a["origin_lon"], a["location_label"]), (-34.5875, -58.42, "Palermo, CABA"))
         self.assertEqual(a["extra_locations"], [{"label": "Córdoba", "lat": -31.4201, "lon": -64.1888, "radius_km": 40}])
-        await self.plan("pro")
-        self.assertIs((await repo.profile_audiences([self.profile]))[self.profile]["total_cost"], False)
+        await self.plan("pro")   # since 20270216120000
+        self.assertIs((await repo.profile_audiences([self.profile]))[self.profile]["total_cost"], True)
         # The free plan has it during the pilot; the toggle takes it away without a deploy.
         async with db.connection() as cx:
             await cx.execute("UPDATE profiles SET plan = 'free', plan_expires_at = NULL WHERE id = %s", (self.user,))

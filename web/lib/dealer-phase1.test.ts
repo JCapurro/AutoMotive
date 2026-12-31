@@ -77,7 +77,7 @@ describe("stock row", () => {
   const row = {
     item_id: 1, origin: "manual", status: "available", sync_state: "ok", make: "Toyota", model: "Corolla", trim: null,
     year: 2019, mileage_km: 50_000, price: 20_000, currency: "USD", price_usd: 20_000, hidden_reason: null,
-    market: market(), days_in_stock: 10, model_days_to_sell: { median: 20, n: 9 }, demand: null,
+    market: market(), days_in_stock: 10, model_days_to_sell: { median: 20, n: 9 }, demand: { approved: true, levels: {} },
   };
   it("carries the suggested price, and the margin only when the cost is passed", () => {
     const v = stockRowView(row, 7);
@@ -86,5 +86,13 @@ describe("stock row", () => {
     const own = stockRowView(row, 7, null, { purchase_price: 21_000, purchase_currency: "USD" });
     expect(own.margin).toBe("Margen -USD 1.000 (-4,8 % sobre el costo)");
     expect(own.marginNegative).toBe(true);
+  });
+  it("without the plan active, the market is not there even if it came: the stock and its own margin stay", () => {
+    for (const raw of [{ ...market(), blue: 1_200 }, { approved: false, blue: 1_200 }]) {
+      const v = stockRowView({ ...row, market: raw, demand: { approved: false } }, 7, null, { purchase_price: 19_200_000, purchase_currency: "ARS" });
+      expect(v).toMatchObject({ market: "Con el plan Pro activo", suggested: null, priceCheck: false, basisNote: null, days: "En stock hace 10 días" });
+      expect(v.facts).toMatchObject({ approved: false, tone: "none", n: 0, pct: null, medianUsd: null, modelDays: null, slow: false, demandRank: 0 });
+      expect(v.margin).toBe("Margen USD 4.000 (25 % sobre el costo)");
+    }
   });
 });

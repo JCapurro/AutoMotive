@@ -247,17 +247,22 @@ it("tells the trial as its 50 publicaciones in notice mode, and keeps today's te
     .toContain("De ese cupo, como máximo 30 son publicaciones que ya estaban al activar la búsqueda; el resto queda para las nuevas.");
 });
 
-it("adds the agencies' lines and the spreadsheet's entry only while their panel is on", () => {
+it("adds the agencies' lines and what Pro gives them only while their panel is on", () => {
   const cfg = { proOffer: DEFAULT_PRO_OFFER, planLimits: DEFAULT_PLAN_LIMITS, automaticPayments: true, commercialPilot: true, dealerProgram: { ...DEFAULT_DEALER_PROGRAM, enabled: true } };
   const html = renderToStaticMarkup(createElement(PublicPlans, { cfg, signedIn: false }));
   expect(html).toContain("Si tenés agencia:");
   expect(html).toContain("Tu stock contra el mercado: precio, días en stock y cuánta gente lo busca");
   expect(html).not.toContain("Tus autos les llegan a los compradores que los buscan");
-  expect(html).toMatch(/<a [^>]*href="\/login\?next=%2Fagencia"[^>]*>Subir mi stock<\/a>/);
+  // The stock against the market is in the agencies' plan: the button goes to Pro, never «gratis».
+  const entry = html.slice(html.indexOf('aria-labelledby="plan-agencias"')).split("</section>")[0];
+  expect(entry).toContain("¿Tenés agencia? Con Pro mirás tu stock contra el mercado");
+  expect(entry).toMatch(/<a [^>]*href="\/login\?next=%2Fapp%2Fpro%3Fplan%3Dpro_monthly"[^>]*>Suscribirme Pro<\/a>/);
+  expect(entry).toMatch(/<a [^>]*href="\/login\?next=%2Fagencia"[^>]*>Ya tengo Pro: subir mi stock<\/a>/);
+  expect(entry).not.toMatch(/gratis|les llegan/i);
   const channel = renderToStaticMarkup(createElement(PublicPlans, { cfg: { ...cfg, dealerProgram: { ...cfg.dealerProgram, channelEnabled: true } }, signedIn: true, compact: true }));
   expect(channel).toContain("Tus autos les llegan a los compradores que los buscan");
   // On the landing, one line that goes to /planes instead of the whole entry.
-  expect(channel).not.toContain("Subir mi stock");
+  expect(channel).not.toContain("subir mi stock");
   expect(channel).toContain('href="/planes#plan-agencias"');
 });
 

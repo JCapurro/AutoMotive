@@ -106,11 +106,11 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
 
       <PlanComparison groups={planComparison(cfg.planLimits, cfg.dealerProgram)} folded={compact} />
 
-      {!compact && cfg.dealerProgram?.enabled ? <AgencyEntry href={signedIn ? "/agencia" : `/login?next=${encodeURIComponent("/agencia")}`} /> : null}
+      {!compact && cfg.dealerProgram?.enabled ? <AgencyEntry pro={proPlan.href} panel={signedIn ? "/agencia" : `/login?next=${encodeURIComponent("/agencia")}`} channel={cfg.dealerProgram.channelEnabled} /> : null}
 
       {compact && cfg.dealerProgram?.enabled ? (
         <p className="mt-6 text-base font-semibold">
-          <Link href="/planes#plan-agencias" className="underline underline-offset-4">¿Tenés agencia? Subí tu planilla y mirá tu stock contra el mercado</Link>
+          <Link href="/planes#plan-agencias" className="underline underline-offset-4">¿Tenés agencia? Con {PLAN_NAMES.pro} mirás tu stock contra el mercado</Link>
         </p>
       ) : null}
 
@@ -161,20 +161,23 @@ export function PublicPlans({ cfg, signedIn, pass = "pass_30", compact = false, 
   );
 }
 
-/** The stock spreadsheet as the agencies' way in: prices against the market need no Pro (dealers not approved see them). */
-function AgencyEntry({ href }: { href: string }) {
+/** What an agency gets with Pro, their plan: the stock against the market is part of it (Juan, 31/12), so the button goes to Pro and not to the panel. */
+function AgencyEntry({ pro, panel, channel }: { pro: string; panel: string; channel: boolean }) {
   return (
     <section aria-labelledby="plan-agencias" className="mt-12 grid gap-5 border-t-2 border-foreground pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,14rem)] lg:items-center lg:gap-10">
       <div>
-        <h3 id="plan-agencias" className="type-heading text-[1.4rem] leading-tight text-balance md:text-2xl">¿Tenés agencia? Subí tu planilla y mirá tu stock contra el mercado</h3>
+        <h3 id="plan-agencias" className="type-heading text-[1.4rem] leading-tight text-balance md:text-2xl">¿Tenés agencia? Con {PLAN_NAMES.pro} mirás tu stock contra el mercado</h3>
         <p className="mt-2 max-w-[68ch] text-base text-pretty text-muted-foreground">
-          La planilla que ya usás, en Excel o CSV. Por cada auto te mostramos si está arriba, abajo o en línea con lo que piden por otros parecidos.
-          Es gratis mientras dure el piloto. Con Pro ves también cuánta gente busca cada uno y tus autos les llegan a esos compradores.
+          Subís la planilla que ya usás, en Excel o CSV. Por cada auto te mostramos si está arriba, abajo o en línea con lo que piden por otros parecidos,
+          y cuánta gente lo busca.{channel ? " Y tus autos les llegan a esos compradores." : ""}
         </p>
       </div>
-      <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
-        <Link href={href}>Subir mi stock</Link>
-      </Button>
+      <div className="space-y-2 text-center">
+        <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center text-(length:--text-ui) leading-(--text-ui--line-height)">
+          <Link href={pro}>Suscribirme {PLAN_NAMES.pro}</Link>
+        </Button>
+        <Link href={panel} className="inline-flex min-h-11 items-center text-ui underline underline-offset-4">Ya tengo {PLAN_NAMES.pro}: subir mi stock</Link>
+      </div>
     </section>
   );
 }
