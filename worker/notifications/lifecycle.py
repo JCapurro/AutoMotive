@@ -52,9 +52,12 @@ log = logging.getLogger("lifecycle")
 # The extra trial's offer goes before 2.5: on day 7 it replaces that day's count.
 # trial_complete (docs/PRUEBA_COMPLETA.md) is the pay notice while the
 # trial still runs: right after the welcome.
+# sell_reference_ready (docs/BACKLOG_TUPROXIMOAUTO_2026-12.md, TPA-14) is the notice
+# the person asked for: once per account, before the ones that offer something.
 # The winback emails (one-off, app_config.winback) go last, the car before
 # «¿Encontraste tu …?»: an account with a car never gets the second one.
-KINDS = ("pass_expires_today", "search_activated", "trial_complete", "trial_ended", "bonus_trial_ended", "pass_expiring",
+KINDS = ("pass_expires_today", "search_activated", "trial_complete", "sell_reference_ready",
+         "trial_ended", "bonus_trial_ended", "pass_expiring",
          "trial_no_matches", "bonus_trial_ending", "bonus_trial_offer", "count_after_expiry",
          "search_abandoned", "search_not_started", "search_feedback",
          "winback_seen_car", "winback_found")
@@ -71,6 +74,8 @@ DEFAULTS: dict[str, Any] = {"enabled": True, "send_from": "09:00", "send_until":
                                       "bonus_trial_ended": False,
                                       # The trial's completion (docs/PRUEBA_COMPLETA.md): off until Juan turns it on.
                                       "trial_complete": False,
+                                      # The reference of published prices, to whoever asked: off until Juan approves the text.
+                                      "sell_reference_ready": False,
                                       # Reactivación (one-off): off; also needs app_config.winback.send_at.
                                       "winback_seen_car": False, "winback_found": False}}
 # Why the last tick did nothing without config (logged once, not every tick).

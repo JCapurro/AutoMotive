@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { webConfig } from "@/lib/config";
+import { priceLookupOn } from "@/lib/price-lookup-server";
 import { fichaReturnPath, sellIntentAnswer, sellIntentEmailId } from "@/lib/sell-intent";
 import { resolveViewer, saveAnswer, saveNotice } from "@/lib/sell-intent-server";
 
@@ -40,13 +41,13 @@ export async function answerSellIntent(formData: FormData): Promise<void> {
   redirect(pagePath(id, signature));
 }
 
-/** «Avisame cuando esté», with the agencies box only while its flag is on. */
+/** The form after «Sí»: the agencies box (only while its flag is on) and, while the reference is off, «Avisame cuando esté». */
 export async function requestSellNotice(formData: FormData): Promise<void> {
   const id = sellIntentEmailId(formData.get("e"));
   const signature = text(formData, "s");
   const viewer = await resolveViewer(id, signature);
   if (!viewer) redirect(pagePath(id, signature));
-  const config = (await webConfig()).sellIntent;
-  await saveNotice(viewer, formData.get("agencias") === "on", config);
-  redirect(pagePath(id, signature));
+  const [config, referenceOn] = await Promise.all([webConfig(), priceLookupOn()]);
+  const saved = await saveNotice(viewer, formData.get("agencias") === "on", config.sellIntent, referenceOn);
+  redirect(pagePath(id, signature, saved && referenceOn ? { guardado: "1" } : {}));
 }

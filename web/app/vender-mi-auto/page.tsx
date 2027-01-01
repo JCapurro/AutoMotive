@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
-import { SellIntentConfirm, SellIntentNotice } from "@/components/sell-intent";
+import { SellIntentConfirm, SellIntentNotice, SellIntentReference } from "@/components/sell-intent";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { webConfig } from "@/lib/config";
+import { priceLookupOn } from "@/lib/price-lookup-server";
 import { SELL_INTENT, type SellIntentAnswer, sellIntentAnswer, sellIntentEmailId } from "@/lib/sell-intent";
 import { currentAnswer, resolveViewer } from "@/lib/sell-intent-server";
 import { sharePreview } from "@/lib/share-preview";
@@ -15,14 +16,15 @@ export const dynamic = "force-dynamic";
 /**
  * PAR-05, Prueba B: «¿Tenés que vender tu auto actual para comprar?». From the
  * welcome email (?e=<id>&r=si|no&s=<signature>) or from the listing page's
- * line (a session). Nothing is shared with anyone.
+ * line (a session). «Sí» leads to the reference of published prices (TPA-14).
+ * Nothing is shared with anyone.
  */
 export default async function SellIntentPage({ searchParams }: PageProps<"/vender-mi-auto">) {
   const query = await searchParams;
   const id = sellIntentEmailId(query.e);
   const signature = typeof query.s === "string" ? query.s : null;
   const chosen = sellIntentAnswer(query.r);
-  const [viewer, config] = await Promise.all([resolveViewer(id, signature), webConfig()]);
+  const [viewer, config, referenceOn] = await Promise.all([resolveViewer(id, signature), webConfig(), priceLookupOn()]);
   const row = viewer ? await currentAnswer(viewer) : null;
   const confirm = viewer && (row == null || (chosen != null && chosen !== row.answer));
 
@@ -42,6 +44,8 @@ export default async function SellIntentPage({ searchParams }: PageProps<"/vende
           </CardHeader>
         ) : confirm || !row ? (
           <SellIntentConfirm viewer={viewer} chosen={chosen ?? (row?.answer as SellIntentAnswer | undefined) ?? null} />
+        ) : row.answer === "yes" && referenceOn ? (
+          <SellIntentReference viewer={viewer} row={row} agenciesContact={config.sellIntent.agenciesContact} saved={query.guardado === "1"} />
         ) : row.answer === "yes" ? (
           <SellIntentNotice viewer={viewer} row={row} agenciesContact={config.sellIntent.agenciesContact} />
         ) : (

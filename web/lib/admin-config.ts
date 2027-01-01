@@ -49,6 +49,8 @@ export const LIFECYCLE_KINDS = {
   bonus_trial_ended: { label: "Fin de la prueba adicional", enabled: false },
   // Prueba de 50 publicaciones (docs/PRUEBA_COMPLETA.md): sent only with trial_reserve.notice_since.
   trial_complete: { label: "Prueba completa", enabled: false },
+  // TPA-14: once, to whoever asked to be told when the reference of published prices existed.
+  sell_reference_ready: { label: "Referencia de precios lista, a quien la pidió", enabled: false },
   // Reactivación (one-off, docs/MAILS_DE_PLAN.md): sent only inside app_config.winback's window.
   winback_seen_car: { label: "Reactivación: el auto que miraste", enabled: false },
   winback_found: { label: "Reactivación: ¿encontraste tu auto?", enabled: false },

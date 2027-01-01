@@ -568,7 +568,8 @@ LIFECYCLE_EYEBROW = {"trial_no_matches": "TU PRUEBA GRATIS", "trial_ended": "TU 
                      "pass_expiring": "TU PLAN PARTICULAR", "pass_expires_today": "TU PLAN PARTICULAR",
                      "count_after_expiry": "TU BÚSQUEDA", "search_activated": "TU BÚSQUEDA",
                      "bonus_trial_offer": "7 DÍAS GRATIS", "bonus_trial_ending": "TUS 7 DÍAS GRATIS",
-                     "bonus_trial_ended": "TUS 7 DÍAS GRATIS", "trial_complete": "TU PRUEBA GRATIS"}
+                     "bonus_trial_ended": "TUS 7 DÍAS GRATIS", "trial_complete": "TU PRUEBA GRATIS",
+                     "sell_reference_ready": "VENDER TU AUTO"}
 # The free-trial ones reach email-only accounts too (nobody confirmed the
 # address), so they don't say the reader created the search.
 LIFECYCLE_FOOTER = {
@@ -582,6 +583,7 @@ LIFECYCLE_FOOTER = {
     "bonus_trial_offer": "Recibís este email porque hubo una búsqueda activa en Ese Auto con esta dirección.",
     "bonus_trial_ending": "Recibís este email porque se activaron 7 días gratis en Ese Auto con esta dirección.",
     "bonus_trial_ended": "Recibís este email porque se activaron 7 días gratis en Ese Auto con esta dirección.",
+    "sell_reference_ready": "Recibís este email porque pediste este aviso en Ese Auto. Es el único que te mandamos sobre esto.",
 }
 
 # search_activated: the first email an account gets, 45 minutes after its first search.
@@ -621,6 +623,17 @@ WELCOME_CAR_BELOW = "{d}% debajo de publicaciones comparables"
 # is on. Each answer opens /vender-mi-auto, which asks to confirm it.
 SELL_INTENT_QUESTION = "¿Tenés que vender tu auto actual para comprar?"
 SELL_INTENT_ANSWERS = (("si", "Sí"), ("no", "No"))
+
+# sell_reference_ready (TPA-14): the notice promised after «Sí» («¿Querés que te
+# avisemos cuando esté?»). The button leads to /a-cuanto-publico-mi-auto, free and
+# without signing in. Published prices, never an appraisal.
+SELL_REFERENCE_SUBJECT = "Ya podés ver a cuánto publicar tu auto"
+SELL_REFERENCE_LINES = (
+    "Nos pediste que te avisáramos cuando estuviera la referencia de precios para el auto que vas a vender. Ya está.",
+    "Cargás marca, modelo, año y kilómetros, y ves cuánto piden hoy por autos parecidos. Es gratis.",
+    "Son precios publicados, no de venta cerrada. Te sirven para decidir a cuánto publicar; no son una valuación de tu auto.",
+)
+SELL_REFERENCE_CTA = "Ver cuánto piden"
 
 NO_MATCHES_SUBJECT = "Tu búsqueda de {model} todavía no tuvo coincidencias nuevas"
 NO_MATCHES_SUBJECT_ANY = "Tu búsqueda todavía no tuvo coincidencias nuevas"
@@ -994,6 +1007,9 @@ def lifecycle_content(kind: str, payload: Mapping[str, Any], url: str, *,
         both = _week_offer(payload, offer)
         cta = TRIAL_ENDED_CTA_WEEK.format(price=both[0][0]) if both else TRIAL_ENDED_CTA
         return Content(BONUS_ENDED_TITLE, subject, lines=[line], link=Link(cta, url)), BONUS_ENDED_TITLE
+    if kind == "sell_reference_ready":
+        return Content(SELL_REFERENCE_SUBJECT, SELL_REFERENCE_SUBJECT, lines=list(SELL_REFERENCE_LINES),
+                       link=Link(SELL_REFERENCE_CTA, url)), SELL_REFERENCE_SUBJECT
     raise ValueError(f"unknown plan email kind: {kind}")
 
 

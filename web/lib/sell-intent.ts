@@ -1,11 +1,20 @@
 /**
  * PAR-05, Prueba B (docs/BACKLOG_PRODUCTO_2026-10.md): «¿Tenés que vender tu
  * auto actual para comprar?», asked in the welcome email and as one line in
- * the listing page. A «Sí» leads to /vender-mi-auto, which only offers to let
- * the person know when the reference of published prices exists: it never
- * promises a price, an amount or that the reference is ready. Nothing is
- * shared with anyone. Pure: tests, pages and actions import it.
+ * the listing page. A «Sí» leads to /vender-mi-auto, which since TPA-14 links
+ * the reference of published prices (/a-cuanto-publico-mi-auto, SELL_REFERENCE).
+ * While that page is off (/precio's switches) it offers to let the person know
+ * when it exists, as before, without promising a price or a date; those who
+ * asked get one email (lifecycle_emails.kinds.sell_reference_ready). Nothing
+ * is shared with anyone. Pure: tests, pages and actions import it.
  */
+
+/** After «Sí», with the reference on. */
+export const SELL_REFERENCE = {
+  title: "Mirá a cuánto publicar tu auto",
+  text: "Cargá marca, modelo, año y kilómetros y mirá cuánto piden hoy por autos parecidos. Son precios publicados, no una valuación de tu auto.",
+  saved: "Guardamos tu preferencia.",
+} as const;
 
 export const SELL_INTENT = {
   question: "¿Tenés que vender tu auto actual para comprar?",
@@ -85,9 +94,12 @@ export function answerRow(answer: SellIntentAnswer, source: SellIntentSource) {
     : { answer, source };
 }
 
-/** The notice's columns, after «Sí». The agencies box only counts with the flag on. */
-export function noticeRow(agencies: boolean, config: SellIntentConfig): { wants_notice: true; agencies_contact_ok?: boolean } {
-  return config.agenciesContact ? { wants_notice: true, agencies_contact_ok: agencies } : { wants_notice: true };
+/**
+ * The columns of the form after «Sí». The notice is only asked for while the
+ * reference is off; the agencies box only counts with the flag on.
+ */
+export function noticeRow(agencies: boolean, config: SellIntentConfig, referenceOn: boolean): { wants_notice?: true; agencies_contact_ok?: boolean } {
+  return { ...(referenceOn ? {} : { wants_notice: true as const }), ...(config.agenciesContact ? { agencies_contact_ok: agencies } : {}) };
 }
 
 /** Where the ficha line goes back to after «No»: only a listing page. */

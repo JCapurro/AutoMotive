@@ -4,7 +4,7 @@ Fecha: 30/12/2026. Sale de comparar las páginas públicas de [tuproximoauto.com
 
 Pedido de Juan (30/12/2026): las zonas en **todos** los planes, implementar los cambios propuestos y armar este backlog con lo que falta agregar.
 
-Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 están construidos TPA-10, TPA-11 y TPA-13; el resto espera el OK de Juan, ítem por ítem.
+Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 están construidos TPA-10, TPA-11, TPA-13 y TPA-14; el resto espera el OK de Juan, ítem por ítem.
 
 ## 1. Lo que ya teníamos y ahora se cuenta (hecho)
 
@@ -26,8 +26,8 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 | — | TPA-10 | Pro | Reporte de mercado con la demanda de Ese Auto. **Hecho y prendido en producción el 31/12/2026** | F-03 | M |
 | — | TPA-11 | Todos | Que las guías lleven a crear una búsqueda. **Construido el 01/01/2027; faltan dos semanas de datos** | — | S |
 | 3 | TPA-12 | Todos | Páginas de precio por modelo | TPA-11 | M |
-| — | TPA-13 | Particular | Comparador lado a lado. **Construido el 01/01/2027; falta publicarlo** | — | M |
-| 5 | TPA-14 | Particular | Cerrar la promesa de «te avisamos cuando esté la referencia» | TPA-04 | S |
+| — | TPA-13 | Particular | Comparador lado a lado. **Publicado en Particular y Pro el 01/01/2027** | — | M |
+| — | TPA-14 | Particular | Cerrar la promesa de «te avisamos cuando esté la referencia». **Construido el 01/01/2027; falta publicarlo, y que Juan apruebe el texto del mail** | TPA-04 | S |
 | 6 | TPA-15 | Pro | Avisos por WhatsApp | Decisión de Juan, cuenta de Meta | L |
 
 ### TPA-10 · Reporte de mercado en Pro
@@ -80,7 +80,7 @@ Construido el 01/01/2027 (Juan: «arrancá con el próximo item del backlog»).
 
 ### TPA-13 · Comparador lado a lado
 
-Construido el 01/01/2027 (Juan: «Hacer el comparador»). En producción falta la migración, publicar la web y que Juan elija en qué planes va.
+Construido el 01/01/2027 (Juan: «Hacer el comparador») y publicado ese mismo día en Particular y Pro («Publicar en los pagos»).
 
 - **Por qué.** Es la función nueva más clara para quien compra su auto, y ellos la anuncian.
 - **Cómo se usa.** En Guardados, cada aviso que sigue publicado tiene una casilla «Comparar». Con 2 a 4 elegidos, la barra de abajo abre `/app/saved/comparar?autos=…`. Con menos de dos publicados guardados no aparece nada.
@@ -90,15 +90,20 @@ Construido el 01/01/2027 (Juan: «Hacer el comparador»). En producción falta l
 - **No elige un ganador.** No muestra el puntaje ni ordena; un test revisa que los textos no recomienden.
 - **Privado.** Solo compara lo que esa cuenta guardó o sigue: otro número en la dirección se ignora. Un auto dado de baja conserva sus datos, sin comparar su precio con parecidos.
 - **Quién lo ve.** Los planes con `plan_limits.<plan>.compare_saved` y los admins. La migración lo prende en Particular y Pro. La prueba ve qué hace y qué planes lo traen. Se cambia por plan en /admin/config, sin deploy, y las tarjetas y la tabla de planes se actualizan solas.
-- **Para decidir.** Desde Particular (recomendado: hoy Particular suma solo cantidad y carrocería) o en todos. El 01/01/2027, 20 cuentas tenían guardados y 7 tenían dos o más (4, con dos todavía publicados): 6 en la prueba y 1 en Particular. Desde Particular, entonces, al principio lo usa muy poca gente.
+- **Por qué solo en los pagos.** Lo eligió Juan: Particular sumaba solo cantidad y carrocería. El 01/01/2027, 20 cuentas tenían guardados y 7 tenían dos o más (4, con dos todavía publicados): 6 en la prueba y 1 en Particular. Al principio, entonces, lo usa muy poca gente.
 - **Se mide** con `saved_compared` (cuántos autos y si son del mismo modelo).
 - **Qué quedó afuera.** El margen de reventa de Pro como fila. Si cambiás el filtro de estado en Guardados, la selección se pierde.
 - **Dónde.** `20270221120000_compare_saved.sql`, `web/lib/compare.ts`, `web/lib/compare-data.ts`, `web/app/app/saved/comparar`, `web/components/compare`. Orden para producción: la migración y después la web.
 
 ### TPA-14 · Avisar que la referencia ya está
 
-- **Por qué.** A quien contesta que tiene que vender su auto le decimos «Estamos armando una referencia de precios publicados […] ¿Querés que te avisemos cuando esté?». Con TPA-04 esa referencia existe. Al 30/12, 10 personas contestaron que sí y 5 pidieron el aviso.
-- **Qué se entrega.** Un mail único a quienes lo pidieron, con el link, y el texto de `web/lib/sell-intent.ts` cambiado para llevar directo a la página. El mail sale solo con el OK de Juan sobre el texto.
+Construido el 01/01/2027 (Juan: «Seguir con ese aviso»). En producción faltan la migración, publicar la web y actualizar el worker del VPS. El mail queda apagado hasta que Juan apruebe el texto.
+
+- **Por qué.** A quien contesta que tiene que vender su auto le decíamos «Estamos armando una referencia de precios publicados […] ¿Querés que te avisemos cuando esté?». Con TPA-04 esa referencia existe. Al 01/01/2027, 10 personas contestaron que sí y 5 pidieron el aviso; las 5 siguen aceptando mails.
+- **En `/vender-mi-auto`, después de «Sí».** Un botón lleva directo a `/a-cuanto-publico-mi-auto`. Ya no se ofrece avisar. La casilla de las agencias queda aparte, con su botón «Guardar», mientras `sell_intent.agencies_contact` esté prendido. Si la página de la referencia se apaga (`price_check` o `price_lookup`), vuelve el ofrecimiento anterior.
+- **El mail (`sell_reference_ready`).** Uno por cuenta, solo a quien pidió el aviso. Texto, audiencia y cómo se prende: [MAILS_DE_PLAN](MAILS_DE_PLAN.md#la-referencia-de-precios-está-lista).
+- **Se mide** con los clics del mail (`lifecycle_email_clicked`, `kind = 'sell_reference_ready'`).
+- **Dónde.** `20270222120000_sell_reference_ready.sql`, `web/lib/sell-intent.ts`, `web/components/sell-intent.tsx`, `worker/notifications/templates.py`. Orden para producción: la migración, la web, el worker y, con el texto aprobado, prender el tipo en /admin/config.
 - Es parte de PAR-05 del backlog de producto. Lo que queda de ese ítem (que las agencias contacten a quien vende) sigue aparte.
 
 ### TPA-15 · Avisos por WhatsApp, primero en Pro

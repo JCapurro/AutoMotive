@@ -11,6 +11,7 @@ Son los mails de la fase 2 de [planes](PLANES_2026-10.md), los que llevan a paga
 | Bienvenida | 45 minutos después de la primera búsqueda de la cuenta | Listo |
 | Remarketing 1A o 1B | Cuentas sin búsqueda: 24 h después de pedirla o de registrarse; una sola vez por cuenta, sin seguimiento | Listo, apagado |
 | Prueba extra de 7 días | Oferta 7 días después de la prueba de 72 h; aviso al día 5 y al terminar | Listo, apagado |
+| La referencia de precios está lista | Una sola vez, a quien contestó que tiene que vender su auto y pidió el aviso | Listo, apagado |
 | Reactivación (campañas 1 y 5) | Una sola tanda, en la ventana de `app_config.winback`, a pruebas que terminaron hace más de 22 días sin compra | Listo, apagado |
 
 ## Reglas para todos
@@ -180,6 +181,19 @@ Lo que recibe una prueba que terminó sin compra: el fin de la prueba (2.2), a l
 - **Prueba extra.** Sigue como estaba. Apagar `kinds.bonus_trial_offer` deja el conteo del día 7 en su lugar; `bonus_trial_ending` y `bonus_trial_ended` tienen que seguir prendidos para las que ya la activaron.
 - **Código.** [`20270212120000_post_trial_week.sql`](../supabase/migrations/20270212120000_post_trial_week.sql): `claim_lifecycle_emails` anterior queda como `claim_lifecycle_emails_renewal`.
 
+## La referencia de precios está lista
+
+El aviso que prometimos en `/vender-mi-auto` («¿Querés que te avisemos cuando esté?»), [TPA-14](BACKLOG_TUPROXIMOAUTO_2026-12.md). Es el tipo `sell_reference_ready`. **Apagado hasta que Juan apruebe el texto.**
+
+- **A quién.** Cuentas con `sell_intent.answer = 'yes'` y `wants_notice`, que no son admin y aceptan mails. Solo mientras la página responde: `price_check.enabled` y `price_lookup.enabled` en `true`. Una vez por cuenta, sin importar cuándo lo pidió: `window_hours` no corta a quien espera hace semanas, solo lo que queda reservado sin mandar.
+- **Asunto y título.** «Ya podés ver a cuánto publicar tu auto».
+- **Cuerpo.** «Nos pediste que te avisáramos cuando estuviera la referencia de precios para el auto que vas a vender. Ya está.» «Cargás marca, modelo, año y kilómetros, y ves cuánto piden hoy por autos parecidos. Es gratis.» «Son precios publicados, no de venta cerrada. Te sirven para decidir a cuánto publicar; no son una valuación de tu auto.»
+- **Botón.** «Ver cuánto piden», a `/a-cuanto-publico-mi-auto`. Es pública: se abre sin entrar a la cuenta.
+- **Pie.** «Recibís este email porque pediste este aviso en Ese Auto. Es el único que te mandamos sobre esto.», con el link de baja.
+- **Prender.** Con la migración aplicada y el worker actualizado, `lifecycle_emails.kinds.sell_reference_ready = true` en /admin/config. Un worker anterior no lo conoce y no manda nada. Apagarlo deja lo pendiente `skipped`.
+- **Después.** Desde TPA-14 la web ya no ofrece este aviso mientras la página esté prendida, así que no se suma gente. Si se apaga y alguien lo pide, le llega cuando vuelva.
+- **Código.** [`20270222120000_sell_reference_ready.sql`](../supabase/migrations/20270222120000_sell_reference_ready.sql): `claim_lifecycle_emails` anterior queda como `claim_lifecycle_emails_winback` y `lifecycle_email_eligible` como `lifecycle_email_eligible_winback`. Tests: `supabase/tests/sell_reference_ready_test.sql`, `SellReferenceTests` de `test_lifecycle_emails_postgres.py`.
+
 ## Reactivación (campañas 1 y 5)
 
 Una tanda única para las pruebas que terminaron sin compra (diseño en `docs/marketing/reactivacion-2026-12-26/`). Juan aprobó los textos y un mail de remarketing más por cuenta, además del de la regla de una vez por cuenta (26/12/2026). Cada cuenta recibe uno de los dos, una sola vez (`event_key = 'winback-2026-12'`).
@@ -220,7 +234,7 @@ Se edita desde `/admin/config`. Un valor inválido se reemplaza por su valor por
 | Campo | Por defecto | Qué hace |
 | --- | --- | --- |
 | `enabled` | `true` | `false` apaga todos los tipos. |
-| `kinds` | Prendidos: 2.1, 2.2, 2.3, 2.5 y `search_activated` (bienvenida). Apagados: `search_abandoned`, `search_not_started` y `search_feedback` (remarketing), los de la prueba extra, `trial_complete` (prueba completa) y `winback_seen_car` y `winback_found` (reactivación) | Prende o apaga cada tipo. Apagar `count_after_expiry` también corta su rastreo. |
+| `kinds` | Prendidos: 2.1, 2.2, 2.3, 2.5 y `search_activated` (bienvenida). Apagados: `search_abandoned`, `search_not_started` y `search_feedback` (remarketing), los de la prueba extra, `trial_complete` (prueba completa), `sell_reference_ready` (la referencia de precios, a quien la pidió) y `winback_seen_car` y `winback_found` (reactivación) | Prende o apaga cada tipo. Apagar `count_after_expiry` también corta su rastreo. |
 | `send_from` / `send_until` | `"09:00"` / `"21:00"` | Horario de envío, hora argentina. |
 | `window_hours` | `48` | Plazo para mandar una fila reservada. Pasado ese plazo queda `skipped` (`outside_window`). Tiene que superar la noche sin envíos. |
 | `max_per_day` | `30` | Mails reservados por día calendario argentino, entre todos los tipos. Resend gratis permite 100 por día entre alertas y estos mails. En producción está en `100` desde el 14/11/2026 (decisión de Juan, con Resend pago): en 30 se llenaba todos los días desde el 01/11. |
