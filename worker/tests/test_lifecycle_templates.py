@@ -36,7 +36,7 @@ ALL_ON = {"trial_no_matches": True, "trial_ended": True, "pass_expiring": True, 
           "count_after_expiry": True, "search_activated": True,
           "search_abandoned": False, "search_not_started": False, "search_feedback": False,
           "bonus_trial_offer": False, "bonus_trial_ending": False, "bonus_trial_ended": False,
-          "trial_complete": False, "winback_seen_car": False, "winback_found": False}
+          "trial_complete": False, "sell_reference_ready": False, "winback_seen_car": False, "winback_found": False}
 
 
 def render(msg: templates.EmailMessage) -> str:
@@ -128,6 +128,7 @@ class PlanEmailSnapshotTests(unittest.TestCase):
                           "lifecycle_winback_seen_car_drop": email("winback_seen_car", SEEN_CAR),
                           "lifecycle_winback_seen_car": email("winback_seen_car", SEEN_CAR_SAME),
                           "lifecycle_winback_found": email("winback_found", {"model": "Golf"}),
+                          "lifecycle_sell_reference_ready": email("sell_reference_ready", {}),
                           "lifecycle_search_activated_trial_notice": email(
                               "search_activated", {"model": "Ford Focus", "found": 40, "below": 2, "hidden": 38,
                                                    "trial_limit": 50, "trial_left": 10, "trial_notice": True}),
@@ -738,6 +739,33 @@ class BonusTrialEmailTests(unittest.TestCase):
             text = normalize_text(f"{msg.subject} {msg.text} {msg.html}")
             for term in BANNED + FORBIDDEN_TERMS:
                 self.assertNotRegex(text, rf"\b{normalize_text(term)}\b", term)
+
+
+class SellReferenceEmailTests(unittest.TestCase):
+    """TPA-14: the notice promised to whoever has to sell a car (docs/BACKLOG_TUPROXIMOAUTO_2026-12.md)."""
+
+    def test_says_it_is_ready_and_leads_to_the_page(self):
+        msg = email("sell_reference_ready", {})
+        self.assertEqual(msg.subject, "Ya podés ver a cuánto publicar tu auto")
+        body = msg.text.split("\n—\n")
+        self.assertEqual(body[0].splitlines(), [msg.subject, *templates.SELL_REFERENCE_LINES,
+                                                "Ver cuánto piden: https://automotive.app/m/41"])
+        self.assertIn(templates.LIFECYCLE_FOOTER["sell_reference_ready"], body[1])
+        self.assertIn("Dejar de recibir estos emails: https://automotive.app/baja?t=", body[1])
+        self.assertIn("VENDER TU AUTO", msg.html)
+        self.assertIn('href="https://automotive.app/m/41"', msg.html)
+        # It is the answer to the question, not the question again.
+        self.assertNotIn(templates.SELL_INTENT_QUESTION, email("sell_reference_ready", {}, sell_intent={"ask": True}).text)
+
+    def test_published_prices_never_an_appraisal(self):
+        msg = email("sell_reference_ready", {})
+        self.assertIn("Son precios publicados, no de venta cerrada.", msg.text)
+        text = normalize_text(f"{msg.subject} {msg.text} {msg.html}")
+        for term in (*BANNED, *FORBIDDEN_TERMS, "cuanto vale", "garantiz", "te pagamos"):
+            self.assertNotRegex(text, rf"\b{normalize_text(term)}\b", term)
+
+    def test_off_by_default(self):
+        self.assertFalse(settings({})["kinds"]["sell_reference_ready"])
 
 
 class WinbackEmailTests(unittest.TestCase):

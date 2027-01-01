@@ -77,11 +77,13 @@ export async function saveAnswer(viewer: SellIntentViewer, answer: SellIntentAns
   if (error) throw new Error(`sell_intent: ${error.message}`);
 }
 
-/** Only after «Sí»: false when there is no «Sí» to add the notice to. */
-export async function saveNotice(viewer: SellIntentViewer, agencies: boolean, config: SellIntentConfig): Promise<boolean> {
+/** Only after «Sí»: false when there is no «Sí» to add it to, or nothing to save. */
+export async function saveNotice(viewer: SellIntentViewer, agencies: boolean, config: SellIntentConfig, referenceOn: boolean): Promise<boolean> {
+  const row = noticeRow(agencies, config, referenceOn);
+  if (!Object.keys(row).length) return false;
   const { data, error } = await (await clientFor(viewer))
     .from("sell_intent")
-    .update(noticeRow(agencies, config))
+    .update(row)
     .eq("user_id", viewer.userId)
     .eq("answer", "yes")
     .select("user_id");

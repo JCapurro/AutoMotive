@@ -1254,6 +1254,47 @@ class BonusTrialTests(LifecycleCase):
 SECRET_LINKS = Links("https://automotive.app", "w" * 32)
 
 
+class SellReferenceTests(LifecycleCase):
+    """TPA-14: one email to each account that asked to be told when the reference existed."""
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        async with db.connection() as cx:
+            self.saved += await (await cx.execute(
+                "SELECT key, value FROM app_config WHERE key IN ('price_check', 'price_lookup')")).fetchall()
+            for key in ("price_check", "price_lookup"):
+                await cx.execute("INSERT INTO app_config (key, value) VALUES (%s, '{\"enabled\": true}') ON CONFLICT (key) "
+                                 "DO UPDATE SET value = app_config.value || '{\"enabled\": true}'", (key,))
+        await self.config(kinds={**{k: False for k in DEFAULTS["kinds"]}, "sell_reference_ready": True})
+
+    async def asked(self, *, wants: bool = True) -> str:
+        user = await self.account(trial_ended_hours_ago=None)
+        await self.rows("INSERT INTO sell_intent (user_id, answer, source, wants_notice) VALUES (%s, 'yes', 'ficha', %s)",
+                        user, wants)
+        return user
+
+    async def test_once_to_whoever_asked_and_never_again(self) -> None:
+        user = await self.asked()
+        await self.asked(wants=False)
+        self.assertEqual(await run_lifecycle_emails(self.channel, LINKS, now=art(10)), 1)
+        [row] = await self.rows("SELECT user_id::text AS user_id, kind, status, target FROM lifecycle_emails")
+        self.assertEqual(row, {"user_id": user, "kind": "sell_reference_ready", "status": "sent",
+                               "target": "/a-cuanto-publico-mi-auto"})
+        body = json.loads(self.requests[0].content)
+        self.assertEqual(body["subject"], "Ya podés ver a cuánto publicar tu auto")
+        self.assertEqual(await run_lifecycle_emails(self.channel, LINKS, now=art(11)), 0)
+        self.assertEqual(len(self.requests), 1)
+
+    async def test_off_or_with_the_page_off_nothing_goes_out(self) -> None:
+        await self.asked()
+        await self.rows("UPDATE app_config SET value = value || '{\"enabled\": false}' WHERE key = 'price_lookup'")
+        self.assertEqual(await run_lifecycle_emails(self.channel, LINKS, now=art(10)), 0)
+        await self.rows("UPDATE app_config SET value = value || '{\"enabled\": true}' WHERE key = 'price_lookup'")
+        await self.config(kinds={k: False for k in DEFAULTS["kinds"]})
+        self.assertEqual(await run_lifecycle_emails(self.channel, LINKS, now=art(10)), 0)
+        self.assertEqual(self.requests, [])
+
+
 class WinbackTests(LifecycleCase):
     """Reactivación, campaigns 1 and 5 (docs/MAILS_DE_PLAN.md, «Reactivación»): one-off,
     app_config.winback's window, one of the two per account, re-checked before sending."""

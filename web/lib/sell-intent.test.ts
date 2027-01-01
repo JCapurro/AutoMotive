@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
   saveAnswer: vi.fn(),
   saveNotice: vi.fn(),
   revalidatePath: vi.fn(),
+  referenceOn: vi.fn(),
 }));
 vi.mock("@/lib/config", () => ({ webConfig: mocks.config }));
+vi.mock("@/lib/price-lookup-server", () => ({ priceLookupOn: mocks.referenceOn }));
 vi.mock("@/lib/sell-intent-server", () => ({
   resolveViewer: mocks.resolveViewer,
   currentAnswer: mocks.currentAnswer,
@@ -27,7 +29,7 @@ vi.mock("next/navigation", () => ({
 import { answerSellIntent, requestSellNotice } from "@/app/vender-mi-auto/actions";
 import SellIntentPage from "@/app/vender-mi-auto/page";
 import { SellIntentLine } from "@/components/app/sell-intent-line";
-import { FORBIDDEN_TERMS } from "@/lib/copy";
+import { FORBIDDEN_TERMS, forbiddenTermsIn } from "@/lib/copy";
 import {
   answerRow,
   canAnswer,
@@ -36,6 +38,7 @@ import {
   noticeRow,
   SELL_INTENT,
   SELL_INTENT_PRIVACY_LINE,
+  SELL_REFERENCE,
   sellIntentAnswer,
   sellIntentConfig,
   sellIntentEmailId,
@@ -73,6 +76,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.config.mockResolvedValue({ sellIntent: ON });
   mocks.saveNotice.mockResolvedValue(true);
+  mocks.referenceOn.mockResolvedValue(true);
 });
 
 describe("config and parsing", () => {
@@ -111,9 +115,13 @@ describe("config and parsing", () => {
   it("«No» clears the notice; the agencies box counts only with its flag", () => {
     expect(answerRow("no", "ficha")).toEqual({ answer: "no", source: "ficha", wants_notice: false, agencies_contact_ok: false });
     expect(answerRow("yes", "email")).toEqual({ answer: "yes", source: "email" });
-    expect(noticeRow(true, ON)).toEqual({ wants_notice: true });
-    expect(noticeRow(true, { ask: true, agenciesContact: true })).toEqual({ wants_notice: true, agencies_contact_ok: true });
-    expect(noticeRow(false, { ask: true, agenciesContact: true })).toEqual({ wants_notice: true, agencies_contact_ok: false });
+    const agencies = { ask: true, agenciesContact: true };
+    expect(noticeRow(true, ON, false)).toEqual({ wants_notice: true });
+    expect(noticeRow(true, agencies, false)).toEqual({ wants_notice: true, agencies_contact_ok: true });
+    expect(noticeRow(false, agencies, false)).toEqual({ wants_notice: true, agencies_contact_ok: false });
+    // With the reference on there is nothing to be told about: only the agencies preference.
+    expect(noticeRow(true, ON, true)).toEqual({});
+    expect(noticeRow(false, agencies, true)).toEqual({ agencies_contact_ok: false });
   });
 
   it("goes back only to a listing page", () => {
@@ -133,7 +141,14 @@ describe("config and parsing", () => {
 });
 
 describe("copy", () => {
-  it("never promises a price, an amount or that the reference exists", () => {
+  it("of the reference describes published prices, never an appraisal", () => {
+    const all = Object.values(SELL_REFERENCE).join(" ");
+    expect(forbiddenTermsIn(all)).toEqual([]);
+    expect(all).toContain("Son precios publicados, no una valuación de tu auto.");
+    expect(all).not.toMatch(/te pagamos|ganá|garantiz|usd|\$/i);
+  });
+
+  it("while the reference is off, never promises a price, an amount or that it exists", () => {
     const all = [...Object.values(SELL_INTENT), SELL_INTENT_PRIVACY_LINE].join(" ").toLowerCase();
     for (const term of [...FORBIDDEN_TERMS, "cuánto", "te pagamos", "ganá", "garantiz", "ya está lista", "usd"]) {
       expect(all).not.toMatch(new RegExp(`(^|[^\\p{L}])${term}($|[^\\p{L}])`, "u"));
@@ -166,7 +181,34 @@ describe("/vender-mi-auto", () => {
     expect(mocks.resolveViewer).toHaveBeenCalledWith(41, "sig");
   });
 
-  it("after «Sí»: the honest offer with the email, and no agencies box while its flag is off", async () => {
+  it("after «Sí»: straight to the reference, and nothing to ask for", async () => {
+    mocks.resolveViewer.mockResolvedValue(EMAIL_VIEWER);
+    for (const wants_notice of [false, true]) {
+      mocks.currentAnswer.mockResolvedValue({ ...YES, wants_notice });
+      const html = await page({ e: "41", s: "sig" });
+      expect(html).toContain(SELL_REFERENCE.title);
+      expect(html).toContain('href="/a-cuanto-publico-mi-auto"');
+      expect(html).not.toContain(SELL_INTENT.pitch);
+      expect(html).not.toContain(SELL_INTENT.notify);
+      expect(html).not.toContain(SELL_INTENT.notified);
+      expect(html).not.toContain("agencias");
+    }
+  });
+
+  it("with the agencies flag on, its box goes apart, as it was left, and says when it was saved", async () => {
+    mocks.config.mockResolvedValue({ sellIntent: { ask: true, agenciesContact: true } });
+    mocks.resolveViewer.mockResolvedValue(EMAIL_VIEWER);
+    mocks.currentAnswer.mockResolvedValue({ ...YES, agencies_contact_ok: true });
+    const html = await page({ e: "41", s: "sig" });
+    expect(html).toContain('href="/a-cuanto-publico-mi-auto"');
+    expect(html).toMatch(/<input type="checkbox"[^>]*checked=""[^>]*name="agencias"\/>|<input type="checkbox"[^>]*name="agencias"[^>]*checked=""/);
+    expect(html).toContain('name="e" value="41"');
+    expect(html).not.toContain(SELL_REFERENCE.saved);
+    expect(await page({ e: "41", s: "sig", guardado: "1" })).toContain(SELL_REFERENCE.saved);
+  });
+
+  it("while the reference is off: the honest offer with the email, and no agencies box while its flag is off", async () => {
+    mocks.referenceOn.mockResolvedValue(false);
     mocks.resolveViewer.mockResolvedValue(EMAIL_VIEWER);
     mocks.currentAnswer.mockResolvedValue(YES);
     const html = await page({ e: "41", s: "sig" });
@@ -176,7 +218,8 @@ describe("/vender-mi-auto", () => {
     expect(html).not.toContain("agencias");
   });
 
-  it("with the flag on, the agencies box is there and unchecked", async () => {
+  it("while it is off, with the flag on, the agencies box is there and unchecked", async () => {
+    mocks.referenceOn.mockResolvedValue(false);
     mocks.config.mockResolvedValue({ sellIntent: { ask: true, agenciesContact: true } });
     mocks.resolveViewer.mockResolvedValue(SESSION_VIEWER);
     mocks.currentAnswer.mockResolvedValue({ ...YES, source: "ficha" });
@@ -186,7 +229,8 @@ describe("/vender-mi-auto", () => {
     expect(html).not.toMatch(/name="agencias"[^>]*checked/);
   });
 
-  it("after asking for the notice it says so, without promising anything else", async () => {
+  it("while it is off, after asking for the notice it says so, without promising anything else", async () => {
+    mocks.referenceOn.mockResolvedValue(false);
     mocks.resolveViewer.mockResolvedValue(SESSION_VIEWER);
     mocks.currentAnswer.mockResolvedValue({ ...YES, wants_notice: true });
     const html = await page({});
@@ -228,7 +272,18 @@ describe("actions", () => {
   it("the notice passes the agencies box to the config-aware writer", async () => {
     mocks.resolveViewer.mockResolvedValue(EMAIL_VIEWER);
     await redirectOf(requestSellNotice(form({ e: "41", s: "sig", agencias: "on" })));
-    expect(mocks.saveNotice).toHaveBeenCalledWith(EMAIL_VIEWER, true, ON);
+    expect(mocks.saveNotice).toHaveBeenCalledWith(EMAIL_VIEWER, true, ON, true);
+    mocks.referenceOn.mockResolvedValue(false);
+    await redirectOf(requestSellNotice(form({ e: "41", s: "sig" })));
+    expect(mocks.saveNotice).toHaveBeenLastCalledWith(EMAIL_VIEWER, false, ON, false);
+  });
+
+  it("says it was saved only when something was", async () => {
+    mocks.resolveViewer.mockResolvedValue(EMAIL_VIEWER);
+    const save = () => redirectOf(requestSellNotice(form({ e: "41", s: "sig" })));
+    expect(await save()).toBe("/vender-mi-auto?e=41&s=sig&guardado=1");
+    mocks.saveNotice.mockResolvedValue(false);
+    expect(await save()).toBe("/vender-mi-auto?e=41&s=sig");
   });
 });
 
