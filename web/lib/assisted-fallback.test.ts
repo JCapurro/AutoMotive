@@ -16,6 +16,12 @@ describe("roughDraft", () => {
     });
   });
 
+  it("reads a guide's search as its builder writes it", () => {
+    expect(roughDraft("Busco un Ford Fiesta 2011 a 2019 hasta USD 10.000 en todo el país", catalog)).toMatchObject({
+      make: "Ford", model: "Fiesta", year_min: 2011, year_max: 2019, price_max: 10000, currency: "USD",
+    });
+  });
+
   it("prefers the longest model and reads 'mil dólares' and 'en adelante'", () => {
     expect(roughDraft("focus rs 2017 en adelante, hasta 12 mil dólares", catalog)).toEqual({
       make: "Ford", model: "Focus RS", year_min: 2017, price_max: 12000, currency: "USD",

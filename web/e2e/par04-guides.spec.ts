@@ -8,8 +8,9 @@ import { signUp, resetAuthBrakes } from "./support/auth";
  * PAR-04 · Guías por modelo (docs/superpowers/specs/2026-11-03-par04-guias-design.md):
  *   * a published guide is seen with the «Guía orientativa» notice, its
  *     sections, the questions and no price;
- *   * its «Crear mi búsqueda» opens the email-only signup with the model
- *     prefilled (signed out) and goes to /app/searches/new?prompt=… (signed in);
+ *   * its search has the model already in it, budget and zone are tapped, and
+ *     «Crear mi búsqueda» opens the email-only signup (signed out) and goes to
+ *     /app/searches/new?prompt=… (signed in), each step with its event;
  *   * a draft is a 404 and /guias lists only the published one;
  *   * /admin/guides creates, edits and publishes a guide by hand with the
  *     generation switched off; «Publicar» on a page older than the guide
@@ -88,15 +89,28 @@ test("PAR-04: la guía publicada se ve con el aviso y su CTA abre el alta con el
     expect(html).toContain('"@type":"FAQPage"');
     expect(html).toMatch(/<link rel="canonical" href="[^"]*\/guias\/ford\/courier"/);
     expect(html).not.toMatch(/reviewed_by|llm_version|llm_job/);
-    // No price anywhere the visitor reads (the search box's placeholder is the landing's example).
-    expect(await page.locator("main").innerText()).not.toMatch(/USD|\$\s?\d/);
+    // No price in the guide: the only amounts are the ceilings to tap in its search.
+    const guideText = await page.locator("main").evaluate((main) => {
+      const copy = main.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("#crear-busqueda, script").forEach((el) => el.remove());
+      return copy.textContent ?? "";
+    });
+    expect(guideText).toContain("Guía orientativa");
+    expect(guideText).not.toMatch(/USD|\$\s?\d/);
     await expectNoHorizontalScroll(page);
     await expect.poll(async () => (await events("guide_viewed", "Courier")).length).toBeGreaterThan(0);
+    await page.keyboard.press("Tab");
+    await expect.poll(async () => (await events("guide_read", "Courier")).length).toBeGreaterThan(0);
   });
 
-  await test.step("deslogueado: «Crear mi búsqueda» abre el alta con el texto prellenado", async () => {
+  await test.step("deslogueado: se toca el precio y la zona, y «Crear mi búsqueda» abre el alta", async () => {
     const form = page.locator("#landing-search");
-    await expect(form.getByLabel("¿Qué auto buscás?")).toHaveValue("Busco un Ford Courier 2003 a 2013");
+    await expect(form.getByLabel("Tu búsqueda")).toHaveValue("Busco un Ford Courier 2003 a 2013");
+    await expect(form.getByRole("button", { name: "Crear mi búsqueda" })).toBeEnabled();
+    await form.getByRole("button", { name: "USD 7.000" }).click();
+    await form.getByRole("button", { name: "Todo el país" }).click();
+    await expect(form.getByLabel("Tu búsqueda")).toHaveValue("Busco un Ford Courier 2003 a 2013 hasta USD 7.000 en todo el país");
+    await expect.poll(async () => (await events("guide_search_started", "Courier")).length).toBeGreaterThan(0);
     await form.getByRole("button", { name: "Crear mi búsqueda" }).click();
     const dialog = page.getByRole("dialog", { name: "¿A qué email te avisamos?" });
     await expect(dialog).toBeVisible();

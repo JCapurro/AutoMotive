@@ -81,40 +81,46 @@ function useClientSession(skip: boolean): boolean | null {
  * password, no confirmation, no login page: startFreeSearch). An email that
  * already has a password is asked for it in the same pop-up.
  *
- * PAR-04: a guide page passes `initialText` (the prefilled search), leaves
- * `signedIn` out (the session is read here, in the browser) and `onStart`
- * (guide_cta_clicked).
+ * The static pages leave `signedIn` out (the session is read here, in the
+ * browser) and pass `initialText` (the prefilled search) and `onStart` (their
+ * own event of «Crear mi búsqueda»).
  *
  * The home passes `hero`, the variant of its hero test (lib/landing-hero.ts),
  * so both are counted the same way, and with variant b also `quick`: the
  * search is then built by tapping (LandingBuilder) instead of typed.
+ *
+ * A guide passes `quick` too, with the search its page is about (`start`) in
+ * place of the home's models, and `onFirstTouch`: the first thing done to the
+ * form, sent before `onStart` when that thing is «Crear mi búsqueda» itself.
  *
  * /elegir passes `cta`: only the button is drawn, with its label, and the
  * search is `initialText` as it is. Signed in it goes to the search's review;
  * signed out, the same email pop-up comes first. Either way the search is
  * shown to confirm there, not saved at once (reviewFirstHref).
  */
-export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onStart, hero, quick, cta }: {
+export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onStart, onFirstTouch, hero, quick, cta }: {
   signedIn?: boolean;
   initialText?: string;
   onStart?: () => void;
+  onFirstTouch?: () => void;
   hero?: HeroVariant;
-  quick?: { models: string[] };
+  quick?: { models: string[] } | { start: Builder; budgets: number[] };
   cta?: { label: string; className?: string; testId?: string };
 }) {
   const clientSignedIn = useClientSession(serverSignedIn !== undefined);
   const signedIn = serverSignedIn ?? Boolean(clientSignedIn);
   const sessionKnown = serverSignedIn !== undefined || clientSignedIn !== null;
   const [text, setText] = useState(initialText);
-  const [builder, setBuilder] = useState<Builder>(EMPTY_BUILDER);
+  const [builder, setBuilder] = useState<Builder>(quick && "start" in quick ? quick.start : EMPTY_BUILDER);
   /** What is sent to be read: the box as typed, or the builder's text without «cerca de mi ubicación». */
   const prompt = quick ? builderPrompt(builder) : text;
   const started = useRef(false);
   const startedOnce = useCallback((how: LandingHow) => {
-    if (started.current || !hero) return;
+    if (started.current) return;
     started.current = true;
-    logLandingEvent("landing_search_started", hero, how);
-  }, [hero]);
+    if (hero) logLandingEvent("landing_search_started", hero, how);
+    onFirstTouch?.();
+  }, [hero, onFirstTouch]);
   useEffect(() => {
     if (hero) logLandingEvent("landing_viewed", hero);
   }, [hero]);
@@ -208,6 +214,7 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
       <form ref={formRef} id={cta ? undefined : "landing-search"} className={cta ? "mt-3 space-y-2" : "mt-4 space-y-3 sm:mt-6 sm:space-y-4"} onSubmit={(event) => {
         event.preventDefault();
         if (pending || !sessionKnown) return;
+        if (onFirstTouch) startedOnce("typed");
         onStart?.();
         if (signedIn) {
           start(() => router.push(cta ? reviewFirstHref(searchStartHref(true, prompt)) : searchStartHref(true, prompt)));
@@ -231,7 +238,8 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
         if (hero) logLandingEvent("landing_dialog_opened", hero);
       }}>
         {cta ? null : quick ? (
-          <LandingBuilder state={builder} onState={(update) => { setBuilder(update); setPromptError(""); }} models={quick.models} disabled={pending}
+          <LandingBuilder state={builder} onState={(update) => { setBuilder(update); setPromptError(""); }} disabled={pending}
+            {...("start" in quick ? { budgets: quick.budgets } : { models: quick.models })}
             invalid={Boolean(promptError)} describedBy={promptError ? promptErrorId : undefined} onStarted={startedOnce} />
         ) : (
           <SearchPromptInput value={text} onChange={(value) => { if (value.trim()) startedOnce("typed"); setText(value); setPromptError(""); }} disabled={pending} showExamples={false} compact
@@ -243,9 +251,9 @@ export function LandingSearch({ signedIn: serverSignedIn, initialText = "", onSt
             {pending && signedIn ? "Continuando…" : cta.label}
           </Button>
         ) : quick ? (
-          // Once there is a search the button follows the screen while the form is in view.
+          // On the home, once there is a search the button follows the screen while the form is in view.
           // Sizes on a Button go as text-(length:…): its own cn reads text-ui as a colour (app/globals.css).
-          <div className={prompt.trim().length >= ASSISTED_MIN_CHARS
+          <div className={"models" in quick && prompt.trim().length >= ASSISTED_MIN_CHARS
             ? "sticky bottom-0 z-10 -mx-4 bg-[linear-gradient(to_bottom,transparent,var(--background)_10px)] px-4 py-2.5 sm:static sm:mx-0 sm:bg-none sm:p-0"
             : ""}>
             <Button type="submit" disabled={pending || !hydrated || !sessionKnown} className="h-13 w-full text-base sm:h-11 sm:w-auto sm:px-4.5 sm:text-(length:--text-ui) sm:leading-(--text-ui--line-height)">

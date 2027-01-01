@@ -1414,7 +1414,7 @@ isOneToOne: false
             admin_set_model_guide_status: { Args: { p_id: number; p_status: string; p_actor_id: string; p_expected_updated_at?: string | null }; Returns: Json },
             admin_request_model_guide: { Args: { p_guide_id: number; p_force: boolean; p_actor_id: string }; Returns: number },
             admin_guide_candidates: { Args: { p_limit?: number }; Returns: { make: string; model: string; year_from: number | null; year_to: number | null; active_searches: number; guide_id: number | null; guide_status: string | null }[] },
-            admin_guide_event_counts: { Args: { p_days?: number }; Returns: { guide_id: number; viewed: number; cta_clicked: number; questions_copied: number }[] },
+            admin_guide_event_counts: { Args: { p_days?: number }; Returns: { guide_id: number; viewed: number; reads: number; search_started: number; cta_clicked: number; searches_created: number; questions_copied: number }[] },
             model_guide_jobs_since: { Args: { p_since: string }; Returns: number },
             log_guide_event: { Args: { p_name: string; p_slug_make: string; p_slug_model: string }; Returns: undefined },
             // Guide prices (20270127120000): service role only; null when too few years qualify.

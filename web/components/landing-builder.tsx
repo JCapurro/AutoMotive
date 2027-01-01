@@ -37,12 +37,15 @@ const usd = (n: number) => `USD ${new Intl.NumberFormat("es-AR").format(n)}`;
 /**
  * The landing's search built by tapping (lib/landing-hero.ts): a model chip
  * (or «Otro» and typing it), then budget and zone, all of it written into the
- * same box the old hero had, which stays editable by hand.
+ * same box the old hero had, which stays editable by hand. Without `models` the
+ * page already knows the car (a guide): the box comes written and only budget
+ * and zone are tapped.
  */
-export function LandingBuilder({ state, onState, models, disabled = false, invalid = false, describedBy, onStarted }: {
+export function LandingBuilder({ state, onState, models, budgets = HERO_BUDGETS, disabled = false, invalid = false, describedBy, onStarted }: {
   state: Builder;
   onState: (update: (current: Builder) => Builder) => void;
-  models: string[];
+  models?: string[];
+  budgets?: number[];
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
@@ -55,7 +58,10 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
   const modelRow = useRef<HTMLUListElement>(null);
   const picking = builderPicking(state);
   // A row's model that is not among the chips joins them, pressed, so the pick shows.
-  const chips = state.model && !models.includes(state.model) ? [state.model, ...models] : models;
+  const chips = models && state.model && !models.includes(state.model) ? [state.model, ...models] : models;
+
+  // Budget and zone: on the home a model comes before them (already counted); in a guide they can be the first tap.
+  const tapped = () => onStarted("model");
 
   // The coordinates wait for the search only while «Mi ubicación» is the zone.
   useEffect(() => {
@@ -101,7 +107,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
 
   return (
     <div className="space-y-3.5">
-      <div>
+      {chips ? <div>
         <p className="text-ui font-bold">
           {/* Label merges with the default cn, which reads text-ui as a colour (app/globals.css). */}
           <Label htmlFor={id} className="inline text-(length:--text-ui) font-bold">¿Qué auto buscás?</Label>{" "}
@@ -128,16 +134,17 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
             </button>
           </li>
         </ul>
-      </div>
+      </div> : null}
 
       {picking ? (
         <>
           <div>
             <p className="text-ui font-bold">¿Hasta cuánto? <span className="text-meta font-medium text-muted-foreground">Opcional.</span></p>
             <ul aria-label="Presupuesto" className={ROW}>
-              {HERO_BUDGETS.map((budget) => (
+              {budgets.map((budget) => (
                 <li key={budget} className="shrink-0">
-                  <button type="button" className={CHIP} aria-pressed={state.budget === budget} disabled={disabled} onClick={() => onState((s) => pickBudget(s, budget))}>
+                  <button type="button" className={CHIP} aria-pressed={state.budget === budget} disabled={disabled}
+                    onClick={() => { tapped(); onState((s) => pickBudget(s, budget)); }}>
                     {usd(budget)}
                   </button>
                 </li>
@@ -148,7 +155,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
             <p className="text-ui font-bold">¿Dónde? <span className="text-meta font-medium text-muted-foreground">Opcional.</span></p>
             <ul aria-label="Zona" className={ROW}>
               <li className="shrink-0">
-                <button type="button" className={CHIP} aria-pressed={state.zone === HERE} disabled={disabled || locating} onClick={() => void here()}>
+                <button type="button" className={CHIP} aria-pressed={state.zone === HERE} disabled={disabled || locating} onClick={() => { tapped(); void here(); }}>
                   <MapPin aria-hidden className="size-[15px]" strokeWidth={2.4} />
                   {locating ? "Buscando…" : HERE}
                 </button>
@@ -156,7 +163,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
               {HERO_ZONES.map((zone) => (
                 <li key={zone} className="shrink-0">
                   <button type="button" className={CHIP} aria-pressed={state.zone === zone} disabled={disabled}
-                    onClick={() => { setGeoError(false); onState((s) => pickZone(s, zone)); }}>
+                    onClick={() => { tapped(); setGeoError(false); onState((s) => pickZone(s, zone)); }}>
                     {zone}
                   </button>
                 </li>
@@ -168,6 +175,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
       ) : null}
 
       <div>
+        {chips ? null : <p className="mb-2 text-ui font-bold"><Label htmlFor={id} className="inline text-(length:--text-ui) font-bold">Tu búsqueda</Label></p>}
         {/* Fixed size, like the old hero's: long text scrolls inside. */}
         <Textarea
           id={id}
@@ -179,7 +187,7 @@ export function LandingBuilder({ state, onState, models, disabled = false, inval
           rows={2}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={[`${id}-help`, picking ? `${id}-more` : null, describedBy].filter(Boolean).join(" ")}
+          aria-describedby={[chips ? `${id}-help` : null, picking ? `${id}-more` : null, describedBy].filter(Boolean).join(" ")}
           className="h-[68px] resize-none bg-background text-base field-sizing-fixed md:text-base"
         />
         {picking ? (

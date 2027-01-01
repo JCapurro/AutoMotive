@@ -74,4 +74,34 @@ describe("guide events", () => {
     server.guideViewItem("toyota", "corolla", "Toyota Corolla");
     expect(server.gtag).not.toHaveBeenCalled();
   });
+
+  it("rememberGuide leaves the guide's cookie for a day, unless the visitor rejected the measurement cookies", async () => {
+    const allowed = await load("", "");
+    allowed.rememberGuide("volkswagen", "gol-trend");
+    expect(document.cookie).toBe("ea_guide=volkswagen.gol-trend; path=/; max-age=86400; samesite=lax");
+    const denied = await load("", "ads_consent=denied");
+    denied.rememberGuide("volkswagen", "gol-trend");
+    expect(document.cookie).toBe("ads_consent=denied");
+  });
+
+  it("onHumanSign waits for a real touch, move, wheel or key, calls once and stops listening", async () => {
+    const { onHumanSign } = await load("", "");
+    const listeners = new Map<string, (event: Partial<Event>) => void>();
+    vi.stubGlobal("window", {
+      addEventListener: (name: string, listener: (event: Partial<Event>) => void) => listeners.set(name, listener),
+      removeEventListener: (name: string) => listeners.delete(name),
+    });
+    const sign = vi.fn();
+    onHumanSign(sign);
+    // A scroll can be a script's, and so can an event made by one.
+    expect([...listeners.keys()].sort()).toEqual(["keydown", "pointerdown", "pointermove", "touchstart", "wheel"]);
+    listeners.get("pointermove")!({ isTrusted: false });
+    expect(sign).not.toHaveBeenCalled();
+    listeners.get("pointermove")!({ isTrusted: true });
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(listeners.size).toBe(0);
+    // Leaving the page before any sign: nothing is left behind.
+    onHumanSign(sign)();
+    expect(listeners.size).toBe(0);
+  });
 });

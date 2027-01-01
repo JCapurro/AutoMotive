@@ -12,7 +12,8 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: vi.fn() }));
 // The CTA pulls the signup's server actions; the page test only needs its prompt.
 vi.mock("@/components/guides/guide-cta", () => ({
-  GuideCta: ({ prompt }: { prompt: string }) => createElement("div", { "data-testid": "guide-cta", "data-prompt": prompt }, "Crear mi búsqueda"),
+  GuideCta: ({ name, prompt, budgets }: { name: string; prompt: string; budgets: number[] }) =>
+    createElement("div", { "data-testid": "guide-cta", "data-name": name, "data-prompt": prompt, "data-budgets": budgets.join(" ") }, "Crear mi búsqueda"),
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -365,15 +366,21 @@ describe("/guias/<marca>/<modelo>", () => {
     }
   });
 
-  it("puts «En resumen» and a «Crear mi búsqueda» link before the sections, and the FAQ, Article and breadcrumb JSON-LD", async () => {
+  it("puts the search right after «En resumen», before the sections, with the end's link leading to it, and the FAQ, Article and breadcrumb JSON-LD", async () => {
     vi.mocked(createPublicClient).mockReturnValue(client({ data: [ROW], error: null }).client);
     const html = await renderStatic(await GuidePage(params("toyota", "corolla")));
     const summary = html.indexOf('data-testid="guide-summary"');
-    const top = html.indexOf('data-testid="guide-cta-top"');
+    const search = html.indexOf('id="crear-busqueda"');
+    const end = html.indexOf('data-testid="guide-cta-end"');
     const sections = html.indexOf("¿Qué fallas conocidas tiene el Toyota Corolla?</h2>");
     expect(summary).toBeGreaterThan(-1);
     expect(summary).toBeLessThan(sections);
-    expect(top).toBeLessThan(sections);
+    expect(search).toBeGreaterThan(summary);
+    expect(search).toBeLessThan(sections);
+    expect(html).toContain('data-name="Toyota Corolla"');
+    // A single signup form per page; the other «Avisame» is a link to it.
+    expect(html.match(/data-testid="guide-cta"/g)).toHaveLength(1);
+    expect(end).toBeGreaterThan(sections);
     expect(html).toMatch(/<a href="#crear-busqueda"[^>]*>Avisame<\/a>/);
     // The one highlight: what to check first, inside «En resumen».
     expect(html).toMatch(/<mark class="mark[^"]*">[^<]+<\/mark>/);
@@ -388,7 +395,6 @@ describe("/guias/<marca>/<modelo>", () => {
     // The visit is to tick: one 56 px button per line, nothing ticked on the server.
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain("https://wa.me/?text=");
-    expect(html).toContain('id="crear-busqueda"');
     const scripts = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as { "@type": string });
     expect(scripts.map((ld) => ld["@type"])).toEqual(["FAQPage", "Article", "BreadcrumbList"]);
     expect(scripts[1]).toMatchObject({ datePublished: ROW.published_at, dateModified: ROW.content_updated_at });
