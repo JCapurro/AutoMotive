@@ -10,7 +10,8 @@ describe("planBlock", () => {
       "Varias zonas en cada búsqueda, o todo el país", "Precio comparado con autos parecidos", "Señales para revisar y preguntas para el vendedor",
       "Costo total estimado, con transferencia y patente", "Histórico de precio y favoritos"] });
     expect(planBlock(LIMITS, "pass")).toEqual({ lead: "Todo lo de la prueba, más:", items: [
-      "Hasta 3 búsquedas activas", "Todos los resultados disponibles", "Avisos inmediatos sin tope", "Búsqueda por carrocería, sin elegir modelo"] });
+      "Hasta 3 búsquedas activas", "Todos los resultados disponibles", "Avisos inmediatos sin tope", "Búsqueda por carrocería, sin elegir modelo",
+      "Comparador: hasta 4 favoritos lado a lado"] });
     expect(planBlock(LIMITS, "pro")).toEqual({ lead: "Todo lo de Particular, más:", items: [
       "Hasta 20 búsquedas activas", "Avisos inmediatos sin tope; si querés, solo desde el descuento que elijas",
       "Margen estimado de reventa, y avisos desde el margen que elijas", "Filtro estricto: solo particulares",

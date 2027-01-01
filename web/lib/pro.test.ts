@@ -98,8 +98,8 @@ describe("planLimits", () => {
       pro: { max_profiles: 15, immediate_alerts_per_day: 50, threshold_alerts: true, model_less_search: true },
     })).toEqual({
       free: { ...DEFAULT_PLAN_LIMITS.free, totalCost: false },
-      pass: { ...DEFAULT_PLAN_LIMITS.pass, immediateAlertsPerDay: 10, totalCost: false },
-      pro: { maxProfiles: 15, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, maxLocations: null } });
+      pass: { ...DEFAULT_PLAN_LIMITS.pass, immediateAlertsPerDay: 10, totalCost: false, compareSaved: false },
+      pro: { maxProfiles: 15, maxVisibleResults: null, immediateAlertsPerDay: 50, thresholdAlerts: true, modelLessSearch: true, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, compareSaved: false, maxLocations: null } });
   });
   it("caps the immediate alerts of no paid plan, unless plan_limits says so", () => {
     expect([DEFAULT_PLAN_LIMITS.free, DEFAULT_PLAN_LIMITS.pass, DEFAULT_PLAN_LIMITS.pro].map((p) => p.immediateAlertsPerDay)).toEqual([3, null, null]);
@@ -138,13 +138,13 @@ describe("planLimits", () => {
       pass: { max_profiles: 3, immediate_alerts: true },
       pro: { max_profiles: 10, immediate_alerts: true },
     }, 10);
-    expect(legacy.free).toEqual({ maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, maxLocations: null });
-    expect(legacy.pro).toEqual({ maxProfiles: 10, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, maxLocations: null });
+    expect(legacy.free).toEqual({ maxProfiles: 1, maxVisibleResults: 50, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, compareSaved: false, maxLocations: null });
+    expect(legacy.pro).toEqual({ maxProfiles: 10, maxVisibleResults: null, immediateAlertsPerDay: 10, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, compareSaved: false, maxLocations: null });
   });
   it("keeps the defaults for a missing config or plan, and rejects junk", () => {
     expect(planLimits(null)).toEqual(DEFAULT_PLAN_LIMITS);
     expect(planLimits({ free: { max_profiles: "1", immediate_alerts_per_day: -2 } }).free)
-      .toEqual({ maxProfiles: 1, maxVisibleResults: null, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, maxLocations: null });
+      .toEqual({ maxProfiles: 1, maxVisibleResults: null, maxTotalResults: 50, immediateAlertsPerDay: 0, thresholdAlerts: false, modelLessSearch: false, sellerFilter: false, dealerMargin: false, totalCost: false, contactEmail: false, marketRadar: false, compareSaved: false, maxLocations: null });
   });
   it("words the per-plan alert caps for the plans page and terms", () => {
     expect(alertCapsText(DEFAULT_PLAN_LIMITS)).toBe("Particular y Pro incluyen avisos inmediatos de nuevas coincidencias, sin tope por día.");

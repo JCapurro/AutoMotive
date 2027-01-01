@@ -14,6 +14,13 @@ export function selectableStatuses(): { value: InteractionStatus; label: string 
   return SELECTABLE.map((value) => ({ value, label: STATUS[value] }));
 }
 
+/**
+ * What the saved list shows besides the saved ones: the worker's watchlist
+ * refresher checks these too (sección 5.6). X-01 adds purchased here only, so
+ * a purchase stays in sight; the worker's list doesn't change.
+ */
+export const FOLLOWED: InteractionStatus[] = ["interested", "contacted", "visit_scheduled", "purchased"];
+
 /** States that mean the user is following the listing past "Guardada". */
 const FOLLOW_UP: InteractionStatus[] = ["contacted", "visit_scheduled"];
 

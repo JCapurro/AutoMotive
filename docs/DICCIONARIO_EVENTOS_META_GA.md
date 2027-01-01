@@ -77,7 +77,7 @@ Los nombres son los recomendados de GA4 salvo los marcados «propio».
 
 ## 5. Eventos internos
 
-La tabla `events` de Supabase guarda eventos propios (por ejemplo `signup_completed`, `seller_filter_set`, `guide_viewed`, `guide_read`, `guide_search_started`, `guide_cta_clicked`, `guide_search_created`, `guide_questions_copied`, `listing_detail_viewed`). Sirven para métricas internas. Los que figuran en §6 además salen a Meta, X y GA4 desde el servidor; el resto no.
+La tabla `events` de Supabase guarda eventos propios (por ejemplo `signup_completed`, `seller_filter_set`, `guide_viewed`, `guide_read`, `guide_search_started`, `guide_cta_clicked`, `guide_search_created`, `guide_questions_copied`, `listing_detail_viewed`, `saved_compared`). Sirven para métricas internas. Los que figuran en §6 además salen a Meta, X y GA4 desde el servidor; el resto no.
 
 ## 6. Eventos del servidor (API de Conversiones, Conversion API de X, Measurement Protocol de GA4)
 

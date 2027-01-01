@@ -129,7 +129,7 @@ describe("the plan card and the table", () => {
     expect(DEFAULT_PLAN_LIMITS.pro.marketRadar).toBe(false);
     expect(planBlock(DEFAULT_PLAN_LIMITS, "pro").items).not.toContain(LINE);
     expect(row(DEFAULT_PLAN_LIMITS)).toBeUndefined();
-    const on = { ...DEFAULT_PLAN_LIMITS, pro: planLimits({ pro: { max_profiles: 20, max_locations: null, threshold_alerts: true, model_less_search: true, total_cost: true, immediate_alerts_per_day: null, market_radar: true } }).pro };
+    const on = { ...DEFAULT_PLAN_LIMITS, pro: planLimits({ pro: { max_profiles: 20, max_locations: null, threshold_alerts: true, model_less_search: true, total_cost: true, compare_saved: true, immediate_alerts_per_day: null, market_radar: true } }).pro };
     expect(on.pro.marketRadar).toBe(true);
     expect(planBlock(on, "pro")).toMatchObject({ lead: "Todo lo de Particular, más:", items: expect.arrayContaining([LINE]) });
     expect(row(on)?.cells).toEqual({ free: false, pass: false, pro: true });

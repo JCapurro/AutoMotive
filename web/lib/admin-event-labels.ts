@@ -30,6 +30,7 @@ export const EVENT_LABEL: Record<string, string> = {
   market_radar_viewed: "Abrió el reporte de mercado",
   market_radar_filtered: "Cambió el modelo o la zona del reporte de mercado",
   listing_detail_viewed: "Abrió la ficha de un auto",
+  saved_compared: "Comparó autos guardados",
   listing_outbound_clicked: "Fue al aviso original",
   listing_shared: "Compartió un auto",
   price_lookup_viewed: "Abrió /precio (pegar un link)",

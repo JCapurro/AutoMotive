@@ -4,7 +4,7 @@ Fecha: 30/12/2026. Sale de comparar las páginas públicas de [tuproximoauto.com
 
 Pedido de Juan (30/12/2026): las zonas en **todos** los planes, implementar los cambios propuestos y armar este backlog con lo que falta agregar.
 
-Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 están construidos TPA-10 y TPA-11; el resto espera el OK de Juan, ítem por ítem.
+Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 están construidos TPA-10, TPA-11 y TPA-13; el resto espera el OK de Juan, ítem por ítem.
 
 ## 1. Lo que ya teníamos y ahora se cuenta (hecho)
 
@@ -26,7 +26,7 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 | — | TPA-10 | Pro | Reporte de mercado con la demanda de Ese Auto. **Hecho y prendido en producción el 31/12/2026** | F-03 | M |
 | — | TPA-11 | Todos | Que las guías lleven a crear una búsqueda. **Construido el 01/01/2027; faltan dos semanas de datos** | — | S |
 | 3 | TPA-12 | Todos | Páginas de precio por modelo | TPA-11 | M |
-| 4 | TPA-13 | Particular | Comparador lado a lado | — | M |
+| — | TPA-13 | Particular | Comparador lado a lado. **Construido el 01/01/2027; falta publicarlo** | — | M |
 | 5 | TPA-14 | Particular | Cerrar la promesa de «te avisamos cuando esté la referencia» | TPA-04 | S |
 | 6 | TPA-15 | Pro | Avisos por WhatsApp | Decisión de Juan, cuenta de Meta | L |
 
@@ -80,10 +80,20 @@ Construido el 01/01/2027 (Juan: «arrancá con el próximo item del backlog»).
 
 ### TPA-13 · Comparador lado a lado
 
+Construido el 01/01/2027 (Juan: «Hacer el comparador»). En producción falta la migración, publicar la web y que Juan elija en qué planes va.
+
 - **Por qué.** Es la función nueva más clara para quien compra su auto, y ellos la anuncian.
-- **Qué se entrega.** En Favoritos, elegir de 2 a 4 autos y verlos en columnas: precio contra parecidos, costo total, año, kilómetros, versión, señales para revisar, días publicado y bajas. Las diferencias van marcadas y lo que el aviso no informa dice «no lo informa».
-- **Se da por hecho cuando** en 375 px se comparan de a dos sin scroll horizontal de la página, y el resultado describe sin elegir un ganador.
-- **Para decidir.** Si va en todos los planes o desde Particular (recomendado: desde Particular, que hoy suma solo cantidad y carrocería).
+- **Cómo se usa.** En Guardados, cada aviso que sigue publicado tiene una casilla «Comparar». Con 2 a 4 elegidos, la barra de abajo abre `/app/saved/comparar?autos=…`. Con menos de dos publicados guardados no aparece nada.
+- **Qué muestra.** Precio, precio frente a autos parecidos, costo total, bajas, año, kilómetros, versión, caja, combustible, color, vendedor, ubicación, días publicado y qué conviene verificar. Son los mismos números que la tarjeta y la ficha.
+- **Diferencias.** Lo que cambia va en negrita; precio, año y kilómetros dicen además de cuánto es la diferencia entre el más alto y el más bajo, si todos tienen el dato. Lo igual dice «Igual» y se puede ocultar. Lo que el aviso no trae dice «No lo informa»; lo que no podemos calcular, «Sin datos suficientes».
+- **En el celular** se ven de a dos, elegidos arriba con dos listas; desde 768 px, todos. En 375, 768 y 1280 px la página no tiene scroll horizontal.
+- **No elige un ganador.** No muestra el puntaje ni ordena; un test revisa que los textos no recomienden.
+- **Privado.** Solo compara lo que esa cuenta guardó o sigue: otro número en la dirección se ignora. Un auto dado de baja conserva sus datos, sin comparar su precio con parecidos.
+- **Quién lo ve.** Los planes con `plan_limits.<plan>.compare_saved` y los admins. La migración lo prende en Particular y Pro. La prueba ve qué hace y qué planes lo traen. Se cambia por plan en /admin/config, sin deploy, y las tarjetas y la tabla de planes se actualizan solas.
+- **Para decidir.** Desde Particular (recomendado: hoy Particular suma solo cantidad y carrocería) o en todos. El 01/01/2027, 20 cuentas tenían guardados y 7 tenían dos o más (4, con dos todavía publicados): 6 en la prueba y 1 en Particular. Desde Particular, entonces, al principio lo usa muy poca gente.
+- **Se mide** con `saved_compared` (cuántos autos y si son del mismo modelo).
+- **Qué quedó afuera.** El margen de reventa de Pro como fila. Si cambiás el filtro de estado en Guardados, la selección se pierde.
+- **Dónde.** `20270221120000_compare_saved.sql`, `web/lib/compare.ts`, `web/lib/compare-data.ts`, `web/app/app/saved/comparar`, `web/components/compare`. Orden para producción: la migración y después la web.
 
 ### TPA-14 · Avisar que la referencia ya está
 
