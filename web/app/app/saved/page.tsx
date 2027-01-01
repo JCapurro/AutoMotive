@@ -5,14 +5,18 @@ import Link from "next/link";
 import { LISTING_ROWS, ListingCard } from "@/components/app/listing-card";
 import { ListingStatusSelect } from "@/components/app/listing-status-select";
 import { PhoneAsk } from "@/components/app/phone-ask";
+import { CompareLocked } from "@/components/compare/compare-locked";
+import { CompareCheck, ComparePicker } from "@/components/compare/compare-picker";
 import { requireUser } from "@/lib/auth";
+import { COMPARE_MIN, comparePlans, parseCompareIds } from "@/lib/compare";
 import { webConfig } from "@/lib/config";
 import { costLinesFor } from "@/lib/cost-estimate-data";
 import { channelOn } from "@/lib/dealer-program";
 import { dealerBadges } from "@/lib/dealer-server";
 import { marginAccess, marginLinesFor, marginTeasersFor } from "@/lib/margin-data";
-import { FOLLOW_EMPTY, FOLLOW_FILTERS, FOLLOW_LABEL, type FollowFilter, type InteractionStatus, type Level } from "@/lib/copy";
-import { daysSince, dayMonth, money, pct } from "@/lib/format";
+import { FOLLOW_EMPTY, FOLLOW_FILTERS, FOLLOW_LABEL, type FollowFilter, type Level } from "@/lib/copy";
+import { daysSince, dayMonth, money, pct, vehicle } from "@/lib/format";
+import { FOLLOWED } from "@/lib/listing-tracking";
 import { sinceRestate } from "@/lib/price-check";
 import { strictSellerFilterOn, strictSellerUnknown } from "@/lib/seller";
 import { createClient } from "@/lib/supabase/server";
@@ -20,17 +24,14 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Guardados" };
 
-// Followed statuses: the worker's watchlist refresher checks these too (sección 5.6).
-// X-01 adds purchased here only, so a purchase stays in sight; the worker's list doesn't change.
-const FOLLOWED: InteractionStatus[] = ["interested", "contacted", "visit_scheduled", "purchased"];
-
 type Snapshot = { observed_at: string; price: number | null; currency: string | null; price_usd: number | null; change_kind: string };
 
 /**
  * §30 Watchlist: saved listings (and the ones being followed), with what
  * Ese Auto noticed since: price drops, changes, "ya no está", days online.
  * X-01: filtered by follow-up status with ?e=, each card with a compact
- * status select.
+ * status select. TPA-13: with plan_limits.<plan>.compare_saved each card can
+ * be ticked to see 2 to 4 of them side by side (?autos= brings the ticks back).
  */
 export default async function SavedPage({ searchParams }: PageProps<"/app/saved">) {
   const user = await requireUser();
@@ -99,7 +100,7 @@ export default async function SavedPage({ searchParams }: PageProps<"/app/saved"
     );
   }
 
-  const [{ data: listings }, { data: snapshots }, { data: matches }, { data: ownProfile }] = await Promise.all([
+  const [{ data: listings }, { data: snapshots }, { data: matches }, { data: ownProfile }, { data: canCompare }] = await Promise.all([
     supabase
       .from("listings")
       .select("id, title, make, model, trim, year, price, currency, price_usd, mileage_km, location_text, published_at, first_seen_at, images, status, probable_repost_of, body_type, color, color_method:attributes->_color->>method")
@@ -115,6 +116,7 @@ export default async function SavedPage({ searchParams }: PageProps<"/app/saved"
       .in("listing_id", ids)
       .order("score", { ascending: false }),
     supabase.from("profiles").select("seller_filter_access").eq("id", user.id).maybeSingle(),
+    supabase.rpc("my_plan_feature", { p_feature: "compare_saved" }),
   ]);
 
   const byId = new Map((listings ?? []).map((l) => [l.id, l]));
@@ -149,10 +151,15 @@ export default async function SavedPage({ searchParams }: PageProps<"/app/saved"
     cfg.dealerProgram && channelOn(cfg.dealerProgram) ? dealerBadges(ids) : Promise.resolve(new Map<number, string>()),
   ]);
 
-  return (
-    <div className="space-y-4">
-      {header}
-      <PhoneAsk place="saved" />
+  // TPA-13: a listing that is gone has no offer to compare. Nothing is said until there are two to compare.
+  const comparable = (listings ?? []).filter((l) => l.status !== "gone").map((l) => l.id);
+  const enough = comparable.length >= COMPARE_MIN;
+  const comparing = enough && canCompare === true;
+  const lockedPlans = enough && canCompare === false ? comparePlans(cfg.planLimits) : null;
+
+  const list = (
+    <>
+      {lockedPlans ? <CompareLocked plans={lockedPlans} /> : null}
       <div className={LISTING_ROWS}>
         {(interactions ?? []).map((i) => {
           const l = byId.get(i.listing_id);
@@ -180,8 +187,9 @@ export default async function SavedPage({ searchParams }: PageProps<"/app/saved"
               footer={
                 <>
                   {/* Above the card's stretched link, so picking a status doesn't open the detail. */}
-                  <div className="relative z-10 mt-1.5 flex items-center gap-2">
+                  <div className="relative z-10 mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                     <ListingStatusSelect key={i.status} listingId={l.id} status={i.status} profileId={m?.profileId ?? null} size="sm" />
+                    {comparing && l.status !== "gone" ? <CompareCheck id={l.id} name={vehicle(l)} /> : null}
                   </div>
                   {events.length ? (
                     <ul className="mt-1.5 space-y-0.5 border-t pt-1.5 text-xs" data-testid="watch-events">
@@ -198,6 +206,14 @@ export default async function SavedPage({ searchParams }: PageProps<"/app/saved"
           );
         })}
       </div>
+    </>
+  );
+
+  return (
+    <div className="space-y-4">
+      {header}
+      <PhoneAsk place="saved" />
+      {comparing ? <ComparePicker initial={parseCompareIds(query.autos).filter((id) => comparable.includes(id))}>{list}</ComparePicker> : list}
     </div>
   );
 }

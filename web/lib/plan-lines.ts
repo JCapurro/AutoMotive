@@ -15,6 +15,7 @@ export const PLAN_LINES = {
   history: "Histórico de precio y favoritos",
   totalCost: "Costo total estimado, con transferencia y patente",
   modelLess: "Búsqueda por carrocería, sin elegir modelo",
+  compare: "Comparador: hasta 4 favoritos lado a lado",
   margin: "Margen estimado de reventa, y avisos desde el margen que elijas",
   seller: "Filtro estricto: solo particulares",
   contactEmail: "Mensaje listo para el vendedor en el mail de cada oportunidad",
@@ -32,6 +33,7 @@ const PREVIOUS_NAME: Record<PlanTier, string> = { free: "la prueba", pass: PLAN_
 const FLAGS: [keyof PlanCaps, string][] = [
   ["totalCost", PLAN_LINES.totalCost],
   ["modelLessSearch", PLAN_LINES.modelLess],
+  ["compareSaved", PLAN_LINES.compare],
   ["dealerMargin", PLAN_LINES.margin],
   ["sellerFilter", PLAN_LINES.seller],
   ["contactEmail", PLAN_LINES.contactEmail],
@@ -149,6 +151,7 @@ export function planComparison(limits: PlanLimitsConfig, program?: Pick<DealerPr
         { label: PLAN_LINES.signals, cells: all },
         { label: PLAN_LINES.history, cells: all },
         { label: "Costo total estimado", hint: "Con transferencia y patente.", cells: cells((c) => c.totalCost) },
+        { label: "Comparar favoritos lado a lado", hint: "De 2 a 4 autos.", cells: cells((c) => c.compareSaved) },
       ],
     },
     {

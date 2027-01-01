@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   listings: [] as Record<string, unknown>[],
   matches: [] as Record<string, unknown>[],
   profile: { seller_filter_access: false } as Record<string, unknown>,
+  canCompare: null as boolean | null,
 }));
 // PAR-01: the cards' total cost line has its own tests (lib/cost-estimate.test.ts).
 // An async server component (it reads the profile): these pages render synchronously here.
@@ -16,10 +17,14 @@ vi.mock("@/lib/cost-estimate-data", () => ({ costLinesFor: async () => new Map()
 vi.mock("@/lib/margin-data", () => ({ marginAccess: async () => null, marginLinesFor: async () => new Map(), marginTeasersFor: async () => new Set() }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "account" }) }));
 vi.mock("@/lib/dealer-server", () => ({ dealerBadges: vi.fn(async () => new Map()) }));
-vi.mock("@/lib/config", () => ({ webConfig: async () => ({ watchlistStaleDays: 30 }) }));
+vi.mock("@/lib/config", async () => {
+  const { DEFAULT_PLAN_LIMITS } = await import("@/lib/pro");
+  return { webConfig: async () => ({ watchlistStaleDays: 30, planLimits: DEFAULT_PLAN_LIMITS }) };
+});
 vi.mock("@/app/app/listings/actions", () => ({ setStatus: vi.fn(), setSaved: vi.fn(), recordPurchase: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
+    rpc: async () => ({ data: state.canCompare }),
     from: (table: string) => {
       const rows = () =>
         table === "user_listing_interactions" ? state.interactions : table === "listings" ? state.listings
@@ -52,10 +57,11 @@ beforeEach(() => {
   state.listings = [listing];
   state.matches = [];
   state.profile = { seller_filter_access: false };
+  state.canCompare = null;
 });
 
-async function render(e?: string) {
-  return renderToStaticMarkup(await SavedPage({ params: Promise.resolve({}), searchParams: Promise.resolve(e ? { e } : {}) }));
+async function render(e?: string, autos?: string) {
+  return renderToStaticMarkup(await SavedPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ ...(e ? { e } : {}), ...(autos ? { autos } : {}) }) }));
 }
 const interactionCalls = () => state.calls.filter((c) => c[0] === "user_listing_interactions");
 
@@ -127,4 +133,45 @@ it("not once the strict filter stopped applying: stale reasons of a sold listing
   state.profile = { seller_filter_access: true };
   state.matches = [{ ...stale, search_profiles: { name: "Fiesta", filters: {} } }];   // seller_types removed
   expect(await render()).not.toContain("card-seller-unknown");
+});
+
+// TPA-13: ticking saved cars to see them side by side (lib/compare-page.test.ts has the page).
+function saved(...listings: { id: number; status?: string }[]) {
+  state.listings = listings.map((l) => ({ ...listing, ...l }));
+  state.interactions = listings.map((l) => ({ listing_id: l.id, status: "interested", saved: true, updated_at: "2026-10-28" }));
+}
+
+it("offers to compare only with the plan's key and two cars still published", async () => {
+  state.canCompare = true;
+  expect(await render()).not.toContain('role="checkbox"');
+  saved({ id: 5 }, { id: 6, status: "gone" });
+  expect(await render()).not.toContain('role="checkbox"');
+  saved({ id: 5 }, { id: 6 }, { id: 7, status: "gone" });
+  const html = await render();
+  expect(html.match(/role="checkbox"/g)).toHaveLength(2);
+  expect(html).not.toContain("compare-bar");
+  expect(html).not.toContain("compare-locked");
+});
+
+it("comes back from the comparison with the same cars ticked, and none that isn't there", async () => {
+  state.canCompare = true;
+  saved({ id: 5 }, { id: 6 }, { id: 7, status: "gone" });
+  const html = await render(undefined, "6,5,7,999");
+  expect(html.match(/aria-checked="true"/g)).toHaveLength(2);
+  expect(html).toContain("2 de 4 elegidos");
+  expect(html).toContain('href="/app/saved/comparar?autos=6,5"');
+  const one = await render(undefined, "5");
+  expect(one).toContain("Elegí otro para comparar");
+  expect(one).not.toContain("/app/saved/comparar");
+});
+
+it("tells a plan without it once there are two to compare, and says nothing when the check failed", async () => {
+  state.canCompare = false;
+  expect(await render()).not.toContain("compare-locked");
+  saved({ id: 5 }, { id: 6 });
+  const html = await render();
+  expect(html).toContain("Disponible con Particular y Pro.");
+  expect(html).not.toContain('role="checkbox"');
+  state.canCompare = null;
+  expect(await render()).not.toContain("compare-locked");
 });
