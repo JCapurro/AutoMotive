@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { guideKm, guidePrice, guidePriceRange, guidePricesDate, guidePricesEnabled, parseGuidePriceTable } from "@/lib/guide-prices";
+import { guideBudgets, guideKm, guidePrice, guidePriceRange, guidePricesDate, guidePricesEnabled, parseGuidePriceTable } from "@/lib/guide-prices";
 import { forbiddenTermsIn } from "@/lib/copy";
 import { GUIDE_PRICES_COPY, hasMoney } from "@/lib/guides";
+import { HERO_BUDGETS } from "@/lib/landing-hero";
 
 /** «Precios publicados» in the guides (20270127120000_guide_prices). */
 const year = (y: number, extra: Record<string, unknown> = {}) => ({ year: y, n: 10, median: 10574, p25: 9927, p75: 11480, median_km: 78000, ...extra });
@@ -42,6 +43,32 @@ describe("parseGuidePriceTable", () => {
     ]) {
       expect(parseGuidePriceTable(value)).toBeNull();
     }
+  });
+});
+
+describe("guideBudgets (the ceilings the guide's search offers)", () => {
+  const table = (low: number, high: number) => ({
+    asOf: "2027-01-01", n: 20,
+    years: [{ year: 2019, n: 10, median: high, p25: high - 500, p75: high, medianKm: null }, { year: 2012, n: 10, median: low, p25: low, p75: low + 500, medianKm: null }],
+  });
+
+  it("are round figures of this model's own prices, five at most, the dearest one covered", () => {
+    expect(guideBudgets(table(2632, 5493))).toEqual([3000, 4000, 5000, 6000]); // Corsa
+    expect(guideBudgets(table(5263, 12025))).toEqual([6000, 8000, 9000, 12000, 14000]); // Fiesta
+    expect(guideBudgets(table(25066, 41390))).toEqual([30000, 35000, 40000, 50000]); // Maverick
+    for (const [low, high] of [[2310, 7719], [11994, 27750], [3000, 100000]]) {
+      const budgets = guideBudgets(table(low, high));
+      expect(budgets.length).toBeLessThanOrEqual(5);
+      expect(new Set(budgets).size).toBe(budgets.length);
+      expect(budgets[0]).toBeGreaterThan(low);
+      expect(budgets.at(-1)).toBeGreaterThanOrEqual(high);
+    }
+  });
+
+  it("are the home's without a table, or with one too narrow to choose from", () => {
+    expect(guideBudgets(null)).toBe(HERO_BUDGETS);
+    expect(guideBudgets(table(15000, 15500))).toBe(HERO_BUDGETS);
+    expect(guideBudgets(table(90000, 300000))).toBe(HERO_BUDGETS);
   });
 });
 

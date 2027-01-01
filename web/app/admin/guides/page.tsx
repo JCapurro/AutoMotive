@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { CreateGuideButton, CreateOtherGuide, GenerateMissingButton, GuideStatusButton, RequestGuideButton } from "@/components/admin/guide-buttons";
 import { EmptyRow, PageHeader, Pill, Section, Stat, Table, Td, TextLink, Th } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin";
-import { type GuideCounts, type GuideJob, type GuideRow, loadGuidesOverview } from "@/lib/admin-guides";
+import { GUIDE_DAYS, GUIDE_STEPS, type GuideCounts, guideDays, guideFunnel, type GuideJob, type GuideRow, loadGuidesOverview } from "@/lib/admin-guides";
+import { number } from "@/lib/format";
 import { guidePath, yearsText } from "@/lib/guides";
 
 export const metadata: Metadata = { title: "Guías" };
@@ -30,8 +31,57 @@ function JobState({ job }: { job: GuideJob | undefined }) {
   );
 }
 
-function Counts({ c }: { c: GuideCounts | undefined }) {
-  return <span className="tabular-nums">{c ? `${c.viewed} · ${c.cta_clicked} · ${c.questions_copied}` : "0 · 0 · 0"}</span>;
+/** Each step as a share of the loads with a person (reads); nothing to compare before there are any. */
+function share(counts: GuideCounts, step: (typeof GUIDE_STEPS)[number]): string {
+  return step === "viewed" || step === "reads" || !counts.reads ? "" : `${number((counts[step] / counts.reads) * 100)} %`;
+}
+
+function Funnel({ guides, counts, days }: { guides: GuideRow[]; counts: Map<number, GuideCounts>; days: number }) {
+  const { rows, total } = guideFunnel(guides, counts);
+  return (
+    <Section title="De leer una guía a tener la búsqueda"
+      description="Cargas cuenta todas las veces que se abrió la página, robots incluidos. Leyeron: las cargas donde alguien movió el mouse, tocó la pantalla o escribió. Los porcentajes son sobre «Leyeron». Búsquedas: las que se guardaron hasta un día después de tocar «Crear mi búsqueda» en la guía.">
+      <form method="get" className="flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="guide-days" className="font-medium">Período</label>
+        <select id="guide-days" name="days" defaultValue={days} className="h-9 rounded-md border bg-background px-2">
+          {GUIDE_DAYS.map((n) => <option key={n} value={n}>Últimos {n} días</option>)}
+        </select>
+        <button type="submit" className="h-9 rounded-md bg-primary px-3 font-medium text-primary-foreground">Aplicar</button>
+      </form>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Guía</Th>
+            <Th numeric>Cargas</Th>
+            <Th numeric>Leyeron</Th>
+            <Th numeric>Empezaron</Th>
+            <Th numeric>Tocaron «Crear»</Th>
+            <Th numeric>Búsquedas</Th>
+            <Th numeric>Copiaron preguntas</Th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-testid="guide-funnel-total">
+            <Td><span className="font-semibold">Todas</span></Td>
+            {GUIDE_STEPS.map((step) => (
+              <Td key={step} numeric>
+                <span className="font-semibold">{number(total[step])}</span>
+                <span className="block text-xs text-muted-foreground">{share(total, step)}</span>
+              </Td>
+            ))}
+          </tr>
+          {rows.map(({ guide, counts: c }) => (
+            <tr key={guide.id} data-testid="guide-funnel-row">
+              <Td>
+                <TextLink href={guidePath(guide.slug_make, guide.slug_model)}>{guide.make} {guide.model}</TextLink>
+              </Td>
+              {GUIDE_STEPS.map((step) => <Td key={step} numeric>{number(c[step])}</Td>)}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Section>
+  );
 }
 
 function Actions({ guide, generationOn }: { guide: GuideRow; generationOn: boolean }) {
@@ -46,13 +96,14 @@ function Actions({ guide, generationOn }: { guide: GuideRow; generationOn: boole
 }
 
 /**
- * PAR-04 /admin/guides: the 30 models with the most active searches and their
+ * PAR-04 /admin/guides: how the guides lead to a search (TPA-11), the 30 models with the most active searches and their
  * guide, the other guides, and the generation's switch and caps. Nothing goes
  * public until Juan publishes it here.
  */
-export default async function GuidesAdmin() {
+export default async function GuidesAdmin({ searchParams }: PageProps<"/admin/guides">) {
   await requireAdmin();
-  const data = await loadGuidesOverview();
+  const days = guideDays((await searchParams).days);
+  const data = await loadGuidesOverview(days);
   if (data.missing) {
     return (
       <>
@@ -82,7 +133,9 @@ export default async function GuidesAdmin() {
         <Stat label="Borradores este mes" value={`${generation.usedMonth} de ${generation.perMonth}`} />
       </div>
 
-      <Section title="Los 30 modelos con más búsquedas activas" description="Búsquedas prendidas y vigentes, por modelo del catálogo. Vistas · clics en «Crear mi búsqueda» · copias de preguntas, últimos 30 días.">
+      <Funnel guides={guides} counts={counts} days={days} />
+
+      <Section title="Los 30 modelos con más búsquedas activas" description="Búsquedas prendidas y vigentes, por modelo del catálogo.">
         {generation.enabled ? <GenerateMissingButton /> : null}
         <Table>
           <thead>
@@ -91,7 +144,6 @@ export default async function GuidesAdmin() {
               <Th numeric>Búsquedas</Th>
               <Th>Guía</Th>
               <Th>Último borrador</Th>
-              <Th>30 días</Th>
               <Th>Acciones</Th>
             </tr>
           </thead>
@@ -107,12 +159,11 @@ export default async function GuidesAdmin() {
                   <Td numeric>{c.active_searches}</Td>
                   <Td><GuideState guide={guide} pilot={guide ? pilot.has(guide.id) : false} /></Td>
                   <Td><JobState job={guide ? jobs.get(guide.id) : undefined} /></Td>
-                  <Td><Counts c={guide ? counts.get(guide.id) : undefined} /></Td>
                   <Td>{guide ? <Actions guide={guide} generationOn={generation.enabled} /> : <CreateGuideButton make={c.make} model={c.model} yearFrom={c.year_from} yearTo={c.year_to} />}</Td>
                 </tr>
               );
             })}
-            {!candidates.length ? <EmptyRow colSpan={6}>No hay búsquedas activas con modelo.</EmptyRow> : null}
+            {!candidates.length ? <EmptyRow colSpan={5}>No hay búsquedas activas con modelo.</EmptyRow> : null}
           </tbody>
         </Table>
       </Section>
@@ -124,7 +175,6 @@ export default async function GuidesAdmin() {
               <Th>Modelo</Th>
               <Th>Guía</Th>
               <Th>Último borrador</Th>
-              <Th>30 días</Th>
               <Th>Acciones</Th>
             </tr>
           </thead>
@@ -137,11 +187,10 @@ export default async function GuidesAdmin() {
                 </Td>
                 <Td><GuideState guide={g} pilot={pilot.has(g.id)} /></Td>
                 <Td><JobState job={jobs.get(g.id)} /></Td>
-                <Td><Counts c={counts.get(g.id)} /></Td>
                 <Td><Actions guide={g} generationOn={generation.enabled} /></Td>
               </tr>
             ))}
-            {!others.length ? <EmptyRow colSpan={5}>Ninguna.</EmptyRow> : null}
+            {!others.length ? <EmptyRow colSpan={4}>Ninguna.</EmptyRow> : null}
           </tbody>
         </Table>
         <CreateOtherGuide />

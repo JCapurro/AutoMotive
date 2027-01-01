@@ -13,6 +13,7 @@
 import { z } from "zod";
 
 import { foldText, forbiddenTermsIn } from "@/lib/copy";
+import { isSlug, SLUG_PATTERN } from "@/lib/guide-origin";
 import { GUIDE_COPY, GUIDE_PRICES_COPY } from "@/lib/guides-copy";
 
 export const GUIDE_SECTIONS = ["known_issues", "visit_checklist", "versions_equipment", "maintenance_costs", "generations"] as const;
@@ -90,10 +91,7 @@ export function slugify(text: string): string {
   return foldText(text).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
-export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-export function isSlug(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 80 && SLUG_PATTERN.test(value);
-}
+export { isSlug, SLUG_PATTERN };
 
 export function guidePath(slugMake: string, slugModel: string): string {
   return `/guias/${slugMake}/${slugModel}`;

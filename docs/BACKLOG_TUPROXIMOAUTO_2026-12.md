@@ -4,7 +4,7 @@ Fecha: 30/12/2026. Sale de comparar las páginas públicas de [tuproximoauto.com
 
 Pedido de Juan (30/12/2026): las zonas en **todos** los planes, implementar los cambios propuestos y armar este backlog con lo que falta agregar.
 
-Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 solo está construido TPA-10; el resto espera el OK de Juan, ítem por ítem.
+Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlog de producto](BACKLOG_PRODUCTO_2026-10.md). De la sección 2 están construidos TPA-10 y TPA-11; el resto espera el OK de Juan, ítem por ítem.
 
 ## 1. Lo que ya teníamos y ahora se cuenta (hecho)
 
@@ -23,8 +23,8 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 
 | Orden | ID | Público | Qué | Depende de | Tamaño |
 |---|---|---|---|---|---|
-| — | TPA-10 | Pro | Reporte de mercado con la demanda de Ese Auto. **Hecho el 31/12/2026, apagado** | F-03 | M |
-| 2 | TPA-11 | Todos | Que las guías lleven a crear una búsqueda | — | S |
+| — | TPA-10 | Pro | Reporte de mercado con la demanda de Ese Auto. **Hecho y prendido en producción el 31/12/2026** | F-03 | M |
+| — | TPA-11 | Todos | Que las guías lleven a crear una búsqueda. **Construido el 01/01/2027; faltan dos semanas de datos** | — | S |
 | 3 | TPA-12 | Todos | Páginas de precio por modelo | TPA-11 | M |
 | 4 | TPA-13 | Particular | Comparador lado a lado | — | M |
 | 5 | TPA-14 | Particular | Cerrar la promesa de «te avisamos cuando esté la referencia» | TPA-04 | S |
@@ -32,7 +32,7 @@ Tamaños: S = hasta 1 día, M = 2–3 días, L = 4–6 días, como en el [backlo
 
 ### TPA-10 · Reporte de mercado en Pro
 
-Construido el 31/12/2026 (Juan: «arrancá con el reporte de mercado para Pro»). Nace apagado: `plan_limits.pro.market_radar = false`.
+Construido el 31/12/2026 (Juan: «arrancá con el reporte de mercado para Pro») y prendido en producción ese mismo día («Publicar y prender»): `plan_limits.pro.market_radar = true`. La migración lo deja apagado. Falta actualizar el worker del VPS antes del lunes 18/01/2027: sin eso no se carga la demanda nueva y ese dato deja de mostrarse.
 
 - **Por qué.** Es lo que más se parece a sus «insights de mercado», y le suma a Pro un dato que ellos no anuncian: cuánta gente busca cada modelo en Ese Auto.
 - **Qué muestra** `/app/mercado`. Al entrar, lo que más buscan en la zona. Con un modelo elegido:
@@ -48,14 +48,33 @@ Construido el 31/12/2026 (Juan: «arrancá con el reporte de mercado para Pro»)
 
 ### TPA-11 · Que las guías lleven a crear una búsqueda
 
-- **Por qué.** En los 30 días anteriores al 30/12 las guías tuvieron 1.411 vistas y se registraron 2 clics hacia la búsqueda (`guide_prices_cta_clicked`). Sumar páginas antes de arreglar esto multiplica visitas que no hacen nada.
-- **Qué se entrega.** Primero, confirmar que el evento mide bien. Después, el buscador dentro de la guía con el modelo ya cargado, en lugar de un link.
-- **Se da por hecho cuando** se puede leer en `/admin` vistas, inicios y búsquedas creadas por guía, y hay dos semanas de datos para comparar.
+Construido el 01/01/2027 (Juan: «arrancá con el próximo item del backlog»).
+
+- **Por qué.** En un mes, las guías sumaron más de 1.300 vistas y 2 clics hacia la búsqueda. Sumar páginas antes de arreglar esto multiplica visitas que no hacen nada.
+- **El evento no medía bien.** En los 30 días hasta el 01/01/2027:
+  - `guide_viewed` contó 1.384, pero casi todo eran robots que cargan la página. Vercel, que los descarta, vio unas 243 páginas vistas de guías; de Argentina, 86 visitantes y 147 páginas vistas.
+  - Los 2 clics eran de «Crear mi búsqueda» (`guide_cta_clicked`), no del link de los precios (`guide_prices_cta_clicked`, 0 desde que existe) como decía este backlog. El «Avisame» de arriba no se registraba.
+  - La tasa real era de unos 2 clics cada 86 personas. En la home, en el mismo mes, se empezó una búsqueda en 1.504 de 5.346 cargas (28 %).
+- **Qué cambió en la guía.** El buscador va justo después de «En resumen», con el modelo y los años ya escritos: queda tocar hasta cuánto y dónde. Los topes salen de los precios publicados de ese modelo (un Corsa empieza en USD 3.000 y una Maverick en USD 30.000); sin esos datos son los de la home. Sigue habiendo un solo formulario por página: el link de los precios y el «Avisame» del final llevan a él.
+- **Qué se mide ahora**, por guía, en `/admin/guides` (7, 14, 30 o 90 días):
+
+  | Paso | Evento | Qué cuenta |
+  |---|---|---|
+  | Cargas | `guide_viewed` | La página se abrió, robots incluidos (como antes) |
+  | Leyeron | `guide_read` | Cargas donde alguien movió el mouse, tocó la pantalla o escribió |
+  | Empezaron | `guide_search_started` | Lo primero que se hace en el buscador |
+  | Tocaron «Crear» | `guide_cta_clicked` | El botón (como antes) |
+  | Búsquedas | `guide_search_created` | La búsqueda guardada hasta un día después, aunque la persona haya cambiado el modelo |
+
+- **Límites.** Un robot que simule un mouse de verdad cuenta como lectura. La búsqueda se atribuye con una cookie propia de un día (`ea_guide`), que no se deja a quien rechazó las cookies: esas búsquedas no se ven. Está dicho en `/privacidad`.
+- **Para cerrarlo** hacen falta dos semanas de datos desde que se publique. `guide_read` no existía antes: la comparación es contra las personas que ve Vercel y los 2 clics de diciembre.
+- **Dónde.** `20270220120000_guide_search_funnel.sql`, `web/components/guides`, `web/components/landing-search.tsx`, `web/lib/guide-origin.ts`, `web/app/admin/guides/page.tsx`. En producción: primero la migración, después la web. Al revés la página anda igual y se pierden los eventos nuevos.
 
 ### TPA-12 · Páginas de precio por modelo
 
 - **Por qué.** Su sitemap tiene 4.990 páginas y el nuestro 52.
 - **Qué se entrega.** Una página por modelo con precios publicados por año: mediana, rango, cuántos avisos y la fecha del dato. Con el buscador de TPA-11 y links a la guía, a `/precio` y a «¿A cuánto publico mi auto?».
+- **Antes de arrancar.** La idea es que más páginas traigan gente de Google, y con las guías eso todavía no pasa: en un mes llegaron 7 visitantes desde Google y 8 desde ChatGPT a 30 guías. Conviene mirar en Search Console si las guías están indexadas y con qué búsquedas aparecen, y los datos de TPA-11, antes de sumar 121 páginas.
 - **Límite.** Solo los modelos con muestra suficiente: 121 al 30/12. Un modelo que pierde la muestra sale del sitemap. No se generan páginas por ciudad ni por versión para sumar cantidad.
 - **Se da por hecho cuando** cada página pasa el lint de copy, tiene datos estructurados y se actualiza sola, como el bloque de precios de las guías ([PRECIOS_EN_GUIAS](PRECIOS_EN_GUIAS.md)).
 

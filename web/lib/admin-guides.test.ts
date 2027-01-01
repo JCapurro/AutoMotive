@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.client }));
 
 import { createGuide, requestGuide, saveGuide, setGuideStatus } from "@/app/admin/guides/actions";
 import { configFieldLabel, MODEL_GUIDE_LIMITS_MESSAGE, MODEL_GUIDES_MESSAGE, validateConfigChange } from "@/lib/admin-config";
-import { argentinaStarts, guideGeneration } from "@/lib/admin-guides";
+import { argentinaStarts, type GuideCounts, guideDays, guideFunnel, guideGeneration } from "@/lib/admin-guides";
 
 const BODY = {
   known_issues: [{ text: "Caja: tirones en primera.", applies_to: null }],
@@ -151,5 +151,26 @@ describe("llm_limits.model_guide and model_guides in /admin/config", () => {
     expect(guideGeneration({})).toEqual({ enabled: false, perDay: 0, perMonth: 0 });
     expect(guideGeneration(limits)).toEqual({ enabled: false, perDay: 30, perMonth: 60 });
     expect(argentinaStarts(new Date("2026-11-03T02:00:00Z"))).toEqual({ today: "2026-11-02T03:00:00.000Z", month: "2026-11-01T03:00:00.000Z" });
+  });
+});
+
+describe("the guides' funnel", () => {
+  const counts = (values: Partial<GuideCounts>): GuideCounts => ({ viewed: 0, reads: 0, search_started: 0, cta_clicked: 0, searches_created: 0, questions_copied: 0, ...values });
+
+  it("lists the published guides, the most read first, with the total of every step", () => {
+    const guides = [{ id: 1, status: "published" }, { id: 2, status: "published" }, { id: 3, status: "draft" }, { id: 4, status: "draft" }, { id: 5, status: "published" }];
+    const { rows, total } = guideFunnel(guides, new Map([
+      [1, counts({ viewed: 90, reads: 2 })],
+      [2, counts({ viewed: 20, reads: 8, search_started: 3, cta_clicked: 2, searches_created: 1, questions_copied: 1 })],
+      // Unpublished in the period: what it had still counts.
+      [4, counts({ viewed: 5, reads: 1 })],
+    ]));
+    expect(rows.map((r) => r.guide.id)).toEqual([2, 1, 4, 5]);
+    expect(total).toEqual({ viewed: 115, reads: 11, search_started: 3, cta_clicked: 2, searches_created: 1, questions_copied: 1 });
+  });
+
+  it("takes only its own periods", () => {
+    expect(guideDays("14")).toBe(14);
+    for (const raw of [undefined, "15", "", ["7"], "7 "]) expect(guideDays(raw)).toBe(30);
   });
 });

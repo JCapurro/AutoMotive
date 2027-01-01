@@ -8,7 +8,7 @@ set local search_path = public, extensions;
 select no_plan();
 
 -- Guide events other runs left (the e2e) would count against the assertions and the caps.
-delete from public.events where name in ('guide_viewed', 'guide_cta_clicked', 'guide_questions_copied', 'guide_prices_cta_clicked');
+delete from public.events where name like 'guide\_%';
 
 insert into auth.users (id, email) values
   ('9a1de000-0000-4000-8000-000000000001', 'guides-admin@example.test'),
@@ -265,18 +265,41 @@ select lives_ok($$select public.log_guide_event('guide_prices_cta_clicked', 'for
 reset role;
 select is((select user_id::text from public.events where name = 'guide_cta_clicked'),
           '9a1de000-0000-4000-8000-000000000002', 'with the user');
+-- 20270220120000: the funnel's public steps. The created search is the user's own event, never this function's.
+set local request.jwt.claims = '{"role": "anon"}';
+set local role anon;
+select lives_ok($$select public.log_guide_event('guide_read', 'ford', 'fiesta')$$, 'a visitor logs guide_read');
+select lives_ok($$select public.log_guide_event('guide_search_started', 'ford', 'fiesta')$$, 'a visitor logs guide_search_started');
+select throws_ok($$select public.log_guide_event('guide_search_created', 'ford', 'fiesta')$$, '22023', 'invalid_guide_event',
+                 'a created search is not a public event');
+select throws_ok($$select * from public.admin_guide_event_counts(30)$$, '42501', null, 'a visitor does not read the counts');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "9a1de000-0000-4000-8000-000000000002", "role": "authenticated"}';
+select throws_ok($$select * from public.admin_guide_event_counts(30)$$, '42501', null, 'nor does a user');
+insert into public.events (user_id, name, props)
+select '9a1de000-0000-4000-8000-000000000002', 'guide_search_created', jsonb_build_object('guide_id', id, 'make', make, 'model', model)
+  from public.model_guides where model = 'Fiesta';
+-- Not a guide's id: never breaks the count.
+insert into public.events (user_id, name, props)
+values ('9a1de000-0000-4000-8000-000000000002', 'guide_search_created', '{"guide_id": "x"}');
+reset role;
 set local role service_role;
-select is((select viewed::int + cta_clicked::int from public.admin_guide_event_counts(30)
-            where guide_id = (select id from public.model_guides where model = 'Fiesta')), 2, 'the admin counts them');
+select is((select row(viewed, reads, search_started, cta_clicked, searches_created, questions_copied)::text
+             from public.admin_guide_event_counts(30)
+            where guide_id = (select id from public.model_guides where model = 'Fiesta')),
+          '(1,1,1,1,1,0)', 'the admin counts every step');
 reset role;
 
 -- 20261205120300: the anon key cannot fill events. Past the cap per guide
 -- and minute nothing is written, and nothing is said.
+delete from public.events where name like 'guide\_%';
 update public.app_config set value = jsonb_set(value, '{events}', '{"per_guide_minute": 3, "per_guide_hour": 300}')
  where key = 'model_guides';
 set local request.jwt.claims = '{"role": "anon"}';
 set local role anon;
-select lives_ok($$select public.log_guide_event('guide_viewed', 'ford', 'fiesta') from generate_series(1, 10)$$,
+select lives_ok($$select public.log_guide_event(case when n % 2 = 0 then 'guide_viewed' else 'guide_read' end, 'ford', 'fiesta')
+                    from generate_series(1, 10) n$$,
                 'a burst does not fail');
 reset role;
 select is((select count(*)::int from public.events where name like 'guide\_%'), 3, 'only the cap is written');

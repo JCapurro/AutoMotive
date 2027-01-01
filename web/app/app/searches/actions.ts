@@ -12,6 +12,7 @@ import { track } from "@/lib/events";
 import { thousands } from "@/lib/format";
 import { cleanResultsViewed } from "@/lib/list-position";
 import { marginAccess } from "@/lib/margin-data";
+import { GUIDE_COOKIE, parseGuideCookie } from "@/lib/guide-origin";
 import { FINDER_COOKIE, parseFinderCookie } from "@/lib/model-finder";
 import { queuePixel } from "@/lib/meta-pixel-server";
 import { type PlanLimits, freeResultQuota, locationCap, locationCapText } from "@/lib/pro";
@@ -324,7 +325,7 @@ async function recordSearchRequest(
   const plan = (access as { plan?: string } | null)?.plan ?? null;
   if (jobId == null) {
     await track(supabase, userId, "search_created", { plan, mode, models_detected: 1, searches_created: 1, by_body_type: byBodyType });
-    await recordFinderSearch(supabase, userId, plan, mode);
+    await recordSearchOrigin(supabase, userId, plan, mode);
     return;
   }
   const job = String(jobId);
@@ -343,25 +344,34 @@ async function recordSearchRequest(
       ? output.data.drafts.some((d) => isModelLess(d.values) && d.values.body_types.length > 0)
       : null,
   });
-  await recordFinderSearch(supabase, userId, plan, mode);
+  await recordSearchOrigin(supabase, userId, plan, mode);
 }
 
 /**
- * A search that came from «Buscar este» in /elegir (its cookie, one day):
- * model_finder_search_created with the model it suggested, once.
+ * Where the search came from, if a page left its cookie in the last day, once:
+ * «Buscar este» in /elegir is model_finder_search_created with the model it
+ * suggested; «Crear mi búsqueda» in a guide, guide_search_created with the
+ * guide (the same one log_guide_event counts for those slugs).
  */
-async function recordFinderSearch(supabase: Client, userId: string, plan: string | null, mode: string): Promise<void> {
-  let pick: { make: string; model: string } | null = null;
+async function recordSearchOrigin(supabase: Client, userId: string, plan: string | null, mode: string): Promise<void> {
+  let pick: ReturnType<typeof parseFinderCookie> = null;
+  let origin: ReturnType<typeof parseGuideCookie> = null;
   try {
     const store = await cookies();
     pick = parseFinderCookie(store.get(FINDER_COOKIE)?.value);
     if (pick) store.delete(FINDER_COOKIE);
+    origin = parseGuideCookie(store.get(GUIDE_COOKIE)?.value);
+    if (origin) store.delete(GUIDE_COOKIE);
   } catch {
     // Outside a request (or cookies unavailable): the search is saved, the event is lost.
     return;
   }
-  if (!pick) return;
-  await track(supabase, userId, "model_finder_search_created", { plan, mode, make: pick.make, model: pick.model });
+  if (pick) await track(supabase, userId, "model_finder_search_created", { plan, mode, make: pick.make, model: pick.model });
+  if (!origin) return;
+  const { data: guide } = await supabase.from("model_guides").select("id, make, model")
+    .eq("slug_make", origin.slugMake).eq("slug_model", origin.slugModel)
+    .order("generation_label", { nullsFirst: true }).order("id").limit(1).maybeSingle();
+  if (guide) await track(supabase, userId, "guide_search_created", { plan, mode, guide_id: guide.id, make: guide.make, model: guide.model });
 }
 
 /** The review of an assisted request ended (models saved, discarded or none fit the plan). */

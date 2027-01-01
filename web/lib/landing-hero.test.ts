@@ -190,6 +190,15 @@ describe("the search built by tapping", () => {
     expect(pickModel(s, "Volkswagen Polo")).toEqual(EMPTY_BUILDER);
   });
 
+  it("starts from a guide's search: budget and zone join the model and its years, and can be let go", () => {
+    const start: Builder = { ...EMPTY_BUILDER, model: "Ford Fiesta", base: "Busco un Ford Fiesta 2011 a 2019" };
+    expect(builderPicking(start)).toBe(true);
+    expect(builderPrompt(start)).toBe("Busco un Ford Fiesta 2011 a 2019");
+    const picked = pickZone(pickBudget(start, 10000), "Córdoba");
+    expect(builderText(picked)).toBe("Busco un Ford Fiesta 2011 a 2019 hasta USD 10.000 en Córdoba");
+    expect(builderPrompt(pickZone(pickBudget(picked, 10000), "Córdoba"))).toBe("Busco un Ford Fiesta 2011 a 2019");
+  });
+
   it("is nothing until there is a car", () => {
     expect(builderPicking(EMPTY_BUILDER)).toBe(false);
     expect(builderPrompt(EMPTY_BUILDER)).toBe("");

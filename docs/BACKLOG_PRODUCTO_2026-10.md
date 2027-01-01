@@ -270,7 +270,7 @@ Criterios de aceptación:
 
 ### PRO-04 · Radar de mercado por zona
 
-**Estado al 31/12:** primera entrega construida y apagada (`plan_limits.pro.market_radar`), como [TPA-10](BACKLOG_TUPROXIMOAUTO_2026-12.md). La demanda va en su propia tabla, `market_demand`, por modelo y zona. La zona es la región de `market_zones`, no la provincia. Falta el resumen mensual por email.
+**Estado al 31/12:** primera entrega en producción y prendida (`plan_limits.pro.market_radar`), como [TPA-10](BACKLOG_TUPROXIMOAUTO_2026-12.md). La demanda va en su propia tabla, `market_demand`, por modelo y zona. La zona es la región de `market_zones`, no la provincia. Falta el resumen mensual por email.
 
 Dolor: decide qué comprar por intuición; no sabe qué rota rápido ni dónde está más barato.
 

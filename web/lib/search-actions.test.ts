@@ -20,6 +20,9 @@ const state = vi.hoisted(() => ({
   track: vi.fn(),
   /** The «Buscar este» cookie of /elegir, if any. */
   finderCookie: undefined as string | undefined,
+  /** The cookie of «Crear mi búsqueda» in a guide, if any, and the guide its slugs find. */
+  guideCookie: undefined as string | undefined,
+  guide: null as Record<string, unknown> | null,
   deletedCookies: [] as string[],
 }));
 
@@ -28,7 +31,10 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    get: (name: string) => (name === "ea_model_finder" && state.finderCookie ? { name, value: state.finderCookie } : undefined),
+    get: (name: string) => {
+      const value = name === "ea_model_finder" ? state.finderCookie : name === "ea_guide" ? state.guideCookie : undefined;
+      return value ? { name, value } : undefined;
+    },
     delete: (name: string) => { state.deletedCookies.push(name); },
   }),
 }));
@@ -52,6 +58,7 @@ vi.mock("@/lib/supabase/server", () => ({
         // The user's active searches, checked for an identical one before inserting.
         if (activeList) return { data: state.activeQueue.shift() ?? state.active };
         if (table === "vehicle_catalog") return { data: state.catalog };
+        if (table === "model_guides") return { data: state.guide };
         if (table === "sources") return { data: [{ id: "mercadolibre" }, { id: "kavak" }] };
         if (table === "profiles") return { data: { default_channels: ["email"] } };
         return { data: state.before ?? { id: 9, filters: {}, preferences: {}, origin_lat: null, origin_lon: null, radius_km: null }, error: state.dbError, count: 1 };
@@ -88,6 +95,8 @@ beforeEach(() => {
   state.rpc = [];
   state.tables = [];
   state.finderCookie = undefined;
+  state.guideCookie = undefined;
+  state.guide = null;
   state.deletedCookies = [];
   state.track.mockClear();
 });
@@ -388,5 +397,32 @@ describe("saveSearch: a search from /elegir («Buscar este»)", () => {
     await saveSearch(null, CORSA);
     expect(state.track).toHaveBeenCalledWith(expect.anything(), "account", "search_created", expect.anything());
     expect(state.track).not.toHaveBeenCalledWith(expect.anything(), "account", "model_finder_search_created", expect.anything());
+  });
+});
+
+describe("saveSearch: a search that started in a guide", () => {
+  const names = () => state.track.mock.calls.map((call) => call[2]);
+
+  it("records guide_search_created with the guide, once, and drops the cookie", async () => {
+    state.catalog = { make: "Chevrolet", model: "Corsa", body_types: ["hatchback"] };
+    state.guideCookie = "chevrolet.corsa";
+    state.guide = { id: 7, make: "Chevrolet", model: "Corsa" };
+    await saveSearch(null, CORSA);
+    expect(state.track).toHaveBeenCalledWith(expect.anything(), "account", "guide_search_created", expect.objectContaining({ guide_id: 7, make: "Chevrolet", model: "Corsa", plan: "pass" }));
+    expect(state.deletedCookies).toEqual(["ea_guide"]);
+    expect(names()).not.toContain("model_finder_search_created");
+  });
+
+  it("records nothing of the sort without the cookie, with a broken one or when the guide is no longer published", async () => {
+    state.catalog = { make: "Chevrolet", model: "Corsa", body_types: ["hatchback"] };
+    await saveSearch(null, CORSA);
+    expect(state.tables).not.toContain("model_guides");
+    state.guideCookie = "Chevrolet|Corsa";
+    await saveSearch(null, CORSA);
+    expect(state.tables).not.toContain("model_guides");
+    state.guideCookie = "chevrolet.corsa";
+    await saveSearch(null, CORSA);
+    expect(names()).toContain("search_created");
+    expect(names()).not.toContain("guide_search_created");
   });
 });

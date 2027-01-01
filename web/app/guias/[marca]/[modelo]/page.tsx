@@ -10,6 +10,7 @@ import { GuideTracker } from "@/components/guides/guide-tracker";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { siteUrl } from "@/lib/env";
+import { guideBudgets } from "@/lib/guide-prices";
 import { guidePriceTable } from "@/lib/guide-prices-data";
 import {
   articleJsonLd,
@@ -139,22 +140,22 @@ export default async function GuidePage({ params }: PageProps<"/guias/[marca]/[m
               </p>
             </section>
           ) : null}
+          {/* The page's only form, where it is seen: everything else that says «Avisame» leads here. */}
+          <section id="crear-busqueda" aria-labelledby="guide-cta" data-testid="guide-search" className="scroll-mt-6 rounded-md border-2 border-foreground p-4 sm:p-6">
+            <h2 id="guide-cta" className="type-display text-[1.6rem] leading-tight text-balance">{GUIDE_COPY.ctaTitle.replace("{name}", name)}</h2>
+            <p className="mt-2 text-[15px] text-muted-foreground">{GUIDE_COPY.ctaText}</p>
+            <GuideCta name={name} prompt={ctaPrompt(make, model, years.from, years.to)} budgets={guideBudgets(prices)} slugMake={marca} slugModel={modelo} />
+          </section>
           {/* Published prices: off with app_config.guide_prices, absent without enough data. */}
           {prices ? <GuidePrices table={prices} name={name} slugMake={marca} slugModel={modelo} /> : null}
           <GuideNotice />
+          <GuideContent guides={guides} slugMake={marca} slugModel={modelo} />
           <p className="flex items-center justify-between gap-3 rounded-md bg-muted p-3.5 text-[15px] leading-snug">
-            <span>{GUIDE_COPY.ctaTopText.replace("{name}", name)}</span>
-            {/* The form is the one at the bottom (a single signup form per page). */}
-            <a href="#crear-busqueda" data-testid="guide-cta-top" className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-primary px-3.5 font-semibold text-primary-foreground">
-              {GUIDE_COPY.ctaTopShort}
+            <span>{GUIDE_COPY.ctaEndText.replace("{name}", name)}</span>
+            <a href="#crear-busqueda" data-testid="guide-cta-end" className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-primary px-3.5 font-semibold text-primary-foreground">
+              {GUIDE_COPY.ctaEnd}
             </a>
           </p>
-          <GuideContent guides={guides} slugMake={marca} slugModel={modelo} />
-          <section id="crear-busqueda" aria-labelledby="guide-cta" className="scroll-mt-6 rounded-md border-2 border-foreground p-4 sm:p-6">
-            <h2 id="guide-cta" className="type-display text-[1.6rem] leading-tight text-balance">{GUIDE_COPY.ctaTitle.replace("{name}", name)}</h2>
-            <p className="mt-2 text-[15px] text-muted-foreground">{GUIDE_COPY.ctaText}</p>
-            <GuideCta prompt={ctaPrompt(make, model, years.from, years.to)} slugMake={marca} slugModel={modelo} />
-          </section>
           {related.length ? (
             <nav aria-labelledby="guide-related" data-testid="guide-related" className="pt-2">
               <h2 id="guide-related" className="type-heading text-lg">{GUIDE_COPY.related}</h2>

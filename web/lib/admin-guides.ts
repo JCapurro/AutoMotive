@@ -7,9 +7,27 @@ import type { Database } from "@/types/database";
 
 export type GuideRow = Database["public"]["Tables"]["model_guides"]["Row"];
 export type GuideCandidate = Database["public"]["Functions"]["admin_guide_candidates"]["Returns"][number];
-export type GuideCounts = { viewed: number; cta_clicked: number; questions_copied: number };
+export const GUIDE_STEPS = ["viewed", "reads", "search_started", "cta_clicked", "searches_created", "questions_copied"] as const;
+export type GuideCounts = Record<(typeof GUIDE_STEPS)[number], number>;
 export type GuideJob = { id: number; status: string; error: string | null; created_at: string; finished_at: string | null; provider: string | null };
 export type GuideGeneration = { enabled: boolean; perDay: number; perMonth: number; usedToday: number; usedMonth: number };
+
+export const GUIDE_DAYS = [7, 14, 30, 90] as const;
+/** The period of the page's funnel, from ?days=; 30 for anything else. */
+export function guideDays(raw: unknown): number {
+  return GUIDE_DAYS.find((days) => String(days) === raw) ?? 30;
+}
+
+const NO_COUNTS: GuideCounts = { viewed: 0, reads: 0, search_started: 0, cta_clicked: 0, searches_created: 0, questions_copied: 0 };
+
+/** The published guides with their steps, the most read first, and the total. */
+export function guideFunnel<G extends { id: number; status: string }>(guides: G[], counts: Map<number, GuideCounts>): { rows: { guide: G; counts: GuideCounts }[]; total: GuideCounts } {
+  const rows = guides.filter((g) => g.status === "published" || counts.has(g.id)).map((guide) => ({ guide, counts: counts.get(guide.id) ?? NO_COUNTS }))
+    .sort((a, b) => b.counts.reads - a.counts.reads || b.counts.viewed - a.counts.viewed);
+  const total = { ...NO_COUNTS };
+  for (const row of rows) for (const step of GUIDE_STEPS) total[step] += row.counts[step];
+  return { rows, total };
+}
 
 /** llm_limits.model_guide as /admin/guides reads it (off without the key). */
 export function guideGeneration(llmLimits: unknown): Omit<GuideGeneration, "usedToday" | "usedMonth"> {
@@ -30,7 +48,7 @@ export type GuidesOverview =
   | { missing: false; candidates: GuideCandidate[]; guides: GuideRow[]; counts: Map<number, GuideCounts>; jobs: Map<number, GuideJob>; pilot: Set<number>; generation: GuideGeneration };
 
 /** Everything /admin/guides lists. Service role: call only after requireAdmin(). */
-export async function loadGuidesOverview(): Promise<GuidesOverview> {
+export async function loadGuidesOverview(days = 30): Promise<GuidesOverview> {
   const admin = createAdminClient();
   const { data: guides, error } = await admin.from("model_guides").select("*").order("make").order("model").order("generation_label", { nullsFirst: true });
   if (missingTable(error)) return { missing: true };
@@ -38,7 +56,7 @@ export async function loadGuidesOverview(): Promise<GuidesOverview> {
   const starts = argentinaStarts();
   const [candidates, counts, jobs, config, today, month] = await Promise.all([
     admin.rpc("admin_guide_candidates", { p_limit: 30 }),
-    admin.rpc("admin_guide_event_counts", { p_days: 30 }),
+    admin.rpc("admin_guide_event_counts", { p_days: days }),
     admin.from("llm_jobs").select("id, status, error, created_at, finished_at, provider, input").eq("kind", "model_guide").order("id", { ascending: false }).limit(500),
     admin.from("app_config").select("key, value").in("key", ["llm_limits", "model_guides"]),
     admin.rpc("model_guide_jobs_since", { p_since: starts.today }),
@@ -55,7 +73,8 @@ export async function loadGuidesOverview(): Promise<GuidesOverview> {
     missing: false,
     candidates: candidates.data ?? [],
     guides: guides ?? [],
-    counts: new Map((counts.data ?? []).map((c) => [Number(c.guide_id), { viewed: Number(c.viewed), cta_clicked: Number(c.cta_clicked), questions_copied: Number(c.questions_copied) }])),
+    // A base without 20270220120000 answers without the new steps: they read as 0.
+    counts: new Map((counts.data ?? []).map((c) => [Number(c.guide_id), Object.fromEntries(GUIDE_STEPS.map((step) => [step, Number(c[step] ?? 0)])) as GuideCounts])),
     jobs: byGuide,
     pilot: new Set(Array.isArray(pilotIds) ? pilotIds.filter((v): v is number => typeof v === "number") : []),
     generation: { ...guideGeneration(value("llm_limits")), usedToday: Number(today.data ?? 0), usedMonth: Number(month.data ?? 0) },

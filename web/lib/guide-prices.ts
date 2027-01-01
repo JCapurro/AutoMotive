@@ -5,6 +5,7 @@
  * (MONEY_WORDS in lib/guides.ts); this block is data, not guide text.
  */
 import { money, number } from "@/lib/format";
+import { HERO_BUDGETS } from "@/lib/landing-hero";
 
 export type GuidePriceYear = {
   year: number;
@@ -60,6 +61,24 @@ export function parseGuidePriceTable(value: unknown): GuidePriceTable | null {
     years.push(year);
   }
   return { asOf: v.as_of, n: v.n, years: years.sort((a, b) => b.year - a.year) };
+}
+
+const BUDGET_STEPS = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60, 80, 100].map((k) => k * 1000);
+const BUDGETS_SHOWN = 5;
+
+/**
+ * The ceilings the guide's search offers to tap: round ones between the cheapest and the
+ * dearest this model is published at, six at most. Without a table, the home's.
+ * A Corsa starts at USD 3.000 and a Maverick at USD 30.000: the same list fits neither.
+ */
+export function guideBudgets(table: GuidePriceTable | null): number[] {
+  if (!table) return HERO_BUDGETS;
+  const low = Math.min(...table.years.map((y) => y.p25)), high = Math.max(...table.years.map((y) => y.p75));
+  const last = BUDGET_STEPS.findIndex((step) => step >= high);
+  const fit = BUDGET_STEPS.slice(0, last < 0 ? undefined : last + 1).filter((step) => step > low);
+  if (fit.length < 2) return HERO_BUDGETS;
+  if (fit.length <= BUDGETS_SHOWN) return fit;
+  return Array.from({ length: BUDGETS_SHOWN }, (_, i) => fit[Math.round((i * (fit.length - 1)) / (BUDGETS_SHOWN - 1))]);
 }
 
 /** Prices to the nearest USD 100: «USD 12.100». */
